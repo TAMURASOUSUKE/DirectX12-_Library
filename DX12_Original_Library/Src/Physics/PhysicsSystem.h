@@ -118,6 +118,9 @@ private:
 	// 通知を一つ一覧へ足す
 	void PushContactEvent(ContactEventType _type, const ContactPair& _pair);
 
+	// 生きているBodyの囲む箱とMorton番号を作り 番号の順に並べ替える
+	void UpdateBroadPhaseEntries();
+
 private:
 	std::vector<BodySlot> slots{}; // bodyの台帳
 	std::stack<int> freeList{}; // 再利用できる番号
@@ -133,6 +136,8 @@ private:
 	Vector3 gravity{ 0.0f, GRAVITY_Y, 0.0f }; // Dynamicへ掛ける重力加速度(向きと大きさ)
 
 	std::vector<ContactSolveData> contactSolveData{}; // contactsと同じ並びの解決用データ
+
+	std::vector<BroadPhaseEntry> broadPhaseEntries{}; // 絞り込みで使うBodyの一覧(Morton番号の順)
 
 	std::vector<ContactEvent> contactEvents{}; // 接触の通知
 	std::vector<ContactPair> previousPairs{}; // 前のStepで触れていた組

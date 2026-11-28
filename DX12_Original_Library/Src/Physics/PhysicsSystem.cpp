@@ -31,6 +31,26 @@ namespace
 		if (_left.indexA != _right.indexA) return _left.indexA < _right.indexA;
 		return _left.indexB < _right.indexB;
 	}
+
+	// 10ビット数の各ビットの間に0を2つずつ挟む
+	std::uint32_t ExpandBits(std::uint32_t _value)
+	{
+		// 早くするために直接計算する
+		_value = (_value * 0x00010001u) & 0xFF0000FFu;
+		_value = (_value * 0x00000101u) & 0x0F00F00Fu;
+		_value = (_value * 0x00000011u) & 0xC30C30C3u;
+		_value = (_value * 0x00000005u) & 0x49249249u;
+		return _value;
+	}
+
+	// 0から1の位置3つからMorton番号を作る(各軸10bit合わせて30bit)
+	std::uint32_t ComputeMortonCode(float _x, float _y, float _z)
+	{
+		const std::uint32_t cellX{ static_cast<std::uint32_t>(std::clamp(_x * MORTON_CELL_COUNT, 0.0f, MORTON_CELL_COUNT - 1)) };
+		const std::uint32_t cellY{ static_cast<std::uint32_t>(std::clamp(_y * MORTON_CELL_COUNT, 0.0f, MORTON_CELL_COUNT - 1)) };
+		const std::uint32_t cellZ{ static_cast<std::uint32_t>(std::clamp(_z * MORTON_CELL_COUNT, 0.0f, MORTON_CELL_COUNT - 1)) };
+		return (ExpandBits(cellX) << 2) | (ExpandBits(cellY) << 1) | ExpandBits(cellZ);
+	}
 }
 
 namespace
@@ -507,7 +527,7 @@ void PhysicsSystem::UpdateContacts()
 			// Dynamicを含む組は押し合うので調べる トリガーを含む組は通知の溜めに調べる(両方staticの組は動かないので除く)
 			const bool hasDynamic{ slotA.data.motionType == MotionType::Dynamic || slotB.data.motionType == MotionType::Dynamic };
 			const bool hasTrigger{ slotA.data.isTrigger || slotB.data.isTrigger };
-			const bool isBothStatic{ slotA.data.motionType == MotionType::Static || slotB.data.motionType == MotionType::Static };
+			const bool isBothStatic{ slotA.data.motionType == MotionType::Static && slotB.data.motionType == MotionType::Static };
 			if (!hasDynamic && (!hasTrigger || isBothStatic)) continue;
 
 			// 上限に達したらこのStepはここまで
@@ -1411,4 +1431,49 @@ void PhysicsSystem::PushContactEvent(ContactEventType _type, const ContactPair& 
 	contactEvent.userDataA = _pair.userDataA;
 	contactEvent.userDataB = _pair.userDataB;
 	contactEvents.push_back(contactEvent);
+}
+
+void PhysicsSystem::UpdateBroadPhaseEntries()
+{
+	broadPhaseEntries.clear();
+
+	// いきているbodyごとに囲む箱を作る
+	const int slotCount{ static_cast<int>(slots.size()) };
+	for (int i = 0; i < slotCount; i++)
+	{
+		const BodySlot& slot{ slots[i] };
+		if (!slot.isAlive) continue;
+
+		BroadPhaseEntry entry{};
+		entry.bodyIndex = i;
+		const Shape worldShape{ ToWorldShape(slot.data) };
+		entry.bounds = std::visit([](const auto& _shape) { return GetBounds(_shape); }, worldShape);
+		broadPhaseEntries.push_back(entry);
+	}
+	// 空なら終わる
+	if (broadPhaseEntries.empty()) return;
+
+	// 全部のAABBの中心を点として並べてそれらが入る最小のAABBを作成するための範囲を出す
+	Vector3 centerMin{ (broadPhaseEntries[0].bounds.min + broadPhaseEntries[0].bounds.max) * 0.5f };
+	Vector3 centerMax{ centerMin }; // 最初は最小値
+	for (const BroadPhaseEntry& entry : broadPhaseEntries)
+	{
+		const Vector3 center{ (entry.bounds.min + entry.bounds.max) * 0.5f };
+		centerMin = Vector3{ (std::min)(centerMin.x, center.x), (std::min)(centerMin.y, center.y), (std::min)(centerMin.z, center.z) };
+		centerMax = Vector3{ (std::max)(centerMax.x, center.x), (std::max)(centerMax.y, center.y), (std::max)(centerMax.z, center.z) };
+	}
+
+	// 中心の範囲の中の0から1の位置へ直してMorton番号を作る
+	const Vector3 size{ centerMax - centerMin };
+	for (BroadPhaseEntry& entry : broadPhaseEntries)
+	{
+		const Vector3 center{ (entry.bounds.min + entry.bounds.max) * 0.5f };
+		const float x{ size.x > Math::EPSILON ? (center.x - centerMin.x) / size.x : 0.0f };
+		const float y{ size.y > Math::EPSILON ? (center.y - centerMin.y) / size.y : 0.0f };
+		const float z{ size.z > Math::EPSILON ? (center.z - centerMin.z) / size.z : 0.0f };
+		entry.mortonCode = ComputeMortonCode(x, y, z);
+	}
+
+	// Morton番号の小さい順に並べ替える
+	std::sort(broadPhaseEntries.begin(), broadPhaseEntries.end(), [](const BroadPhaseEntry& _left, const BroadPhaseEntry& _right) { return _left.mortonCode < _right.mortonCode; });
 }
