@@ -96,3 +96,17 @@ struct ContactPair
 	std::uint64_t userDataB{ 0 }; // BのuserData
 };
 
+// Bodyを囲む軸に沿った箱
+struct BodyBounds
+{
+	Vector3 min{ Vector3::Zero }; // 最小の角
+	Vector3 max{ Vector3::Zero }; // 最大の角
+};
+
+// 絞り込みで並べ替える一つ分
+struct BroadPhaseEntry
+{
+	std::uint32_t mortonCode{ 0 }; // 箱の中心から作ったMorton番号
+	int bodyIndex{ 0 }; // slotsの中の番号
+	BodyBounds bounds{}; // Bodyを囲む箱
+};

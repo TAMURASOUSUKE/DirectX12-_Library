@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "../Math/Quaternion/Quaternion.h"
 #include "PhysicsShapeTransform.h"
 
@@ -105,4 +106,45 @@ PhysicsShapeTransform::ShapeRangeXZ PhysicsShapeTransform::GetRangeXZ(const Tria
 PhysicsShapeTransform::ShapeRangeXZ PhysicsShapeTransform::GetRangeXZ(const HeightFieldShape& _heightField)
 {
 	return ShapeRangeXZ{};
+}
+
+BodyBounds PhysicsShapeTransform::GetBounds(const Sphere& _sphere)
+{
+	const Vector3 radius{ _sphere.radius, _sphere.radius, _sphere.radius };
+	return BodyBounds{ _sphere.center - radius, _sphere.center + radius };
+}
+
+BodyBounds PhysicsShapeTransform::GetBounds(const Capsule& _capsule)
+{
+	// 両端の小さい方から半径を引き大きいほうへ半径を足す
+	const Vector3 radius{ _capsule.radius, _capsule.radius, _capsule.radius };
+	const Vector3 minPos{ (std::min)(_capsule.startPos.x, _capsule.endPos.x), (std::min)(_capsule.startPos.y, _capsule.endPos.y), (std::min)(_capsule.startPos.z, _capsule.endPos.z) };
+	const Vector3 maxPos{ (std::max)(_capsule.startPos.x, _capsule.endPos.x), (std::max)(_capsule.startPos.y, _capsule.endPos.y), (std::max)(_capsule.startPos.z, _capsule.endPos.z) };
+	return BodyBounds{ minPos - radius, maxPos + radius };
+}
+
+BodyBounds PhysicsShapeTransform::GetBounds(const Box& _box)
+{
+	// 箱の三本の軸を各軸へ投影した長さの合計がその向きの半径になる
+	const Vector3 axisX{ _box.rotation.RotateVector(Vector3::Right) };
+	const Vector3 axisY{ _box.rotation.RotateVector(Vector3::Up) };
+	const Vector3 axisZ{ _box.rotation.RotateVector(Vector3::Forward) };
+
+	// 各軸に対して足す
+	const Vector3 radius{
+		_box.halfSize.x * std::abs(axisX.x) + _box.halfSize.y * std::abs(axisY.x) + _box.halfSize.z * std::abs(axisZ.x),
+		_box.halfSize.x* std::abs(axisX.y) + _box.halfSize.y * std::abs(axisY.y) + _box.halfSize.z * std::abs(axisZ.y),
+		_box.halfSize.x* std::abs(axisX.z) + _box.halfSize.y * std::abs(axisY.z) + _box.halfSize.z * std::abs(axisZ.z),
+	};
+	return BodyBounds{ _box.center - radius, _box.center + radius };
+}
+
+BodyBounds PhysicsShapeTransform::GetBounds(const TriangleMeshShape& _mesh)
+{
+	return BodyBounds{};
+}
+
+BodyBounds PhysicsShapeTransform::GetBounds(const HeightFieldShape& _heightField)
+{
+	return BodyBounds{};
 }

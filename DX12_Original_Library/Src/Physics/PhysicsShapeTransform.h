@@ -55,6 +55,15 @@ namespace PhysicsShapeTransform
 	ShapeRangeXZ GetRangeXZ(const TriangleMeshShape& _mesh);
 	ShapeRangeXZ GetRangeXZ(const HeightFieldShape& _heightField);
 
+	// 形ごとに囲む箱を求める(絞り込みで使う 形はワールドへ直した物を渡す)
+	BodyBounds GetBounds(const Sphere& _sphere);
+	BodyBounds GetBounds(const Capsule& _capsule);
+	BodyBounds GetBounds(const Box& _box);
+
+	// 三角形の集まりと高さの格子は登録したデータが要るのでここでは求めない(std::visitが全ての型を求めるので置く)
+	BodyBounds GetBounds(const TriangleMeshShape& _mesh);
+	BodyBounds GetBounds(const HeightFieldShape& _heightField);
+
 	// 表に入れる関数の型(9個とも同じ形にそろえる)
 	using ContactFunction = bool(*)(CollisionSystem& _collisionSystem, const Shape& _shapeA, const Shape& _shapeB, ShapeToShapeResult& _result);
 

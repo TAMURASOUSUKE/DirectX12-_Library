@@ -13,3 +13,4 @@ constexpr float PENETRATION_SLOP{ 0.005f }; // この深さまでは戻さない
 constexpr float PENETRATION_CORRECTION_RATE{ 0.8f }; // 1回のStepで戻すめり込みの割合
 constexpr int CHARACTER_SLIDE_COUNT{ 4 }; // キャラクターの移動で面に沿って進み直す回数の上限
 constexpr int MAX_CONTACT_EVENT_COUNT{ 4096 }; // 読まれるまで溜めておく接触の通知の上限
+constexpr float MORTON_CELL_COUNT{ 1024.0f }; // Morton番号で1つの軸を区切る数(10ビット)
