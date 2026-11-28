@@ -95,6 +95,9 @@ TestResult RunPhysicsTests()
 		};
 	// 書き方 : check("項目の名前", 成り立つべき条件);
 
+	// 通知のテスト以外では触れ続けている通知を出さない(読まずに溜めると上限に達してエラーログが出続けるため 通知のテストの中で出す設定へ戻す)
+	Physics::SetContactStayEventEnabled(false);
+
 	// Staticをわざと動かそうとしても動かないこと
 	{
 		constexpr int STEP_COUNT{ 60 }; // 1秒分進める
@@ -1018,6 +1021,153 @@ TestResult RunPhysicsTests()
 		}
 	}
 
+	// 接触の通知 項目はIssueの完了条件7つ 組み立てはAIが書いた
+	// 押し戻しで位置が変わらないよう トリガーをSetPositionで動かして触れる 離れるを作る(数は形の大きさと置いた位置から決まる)
+	{
+		constexpr std::uint64_t USER_DATA_TRIGGER{ 7001 }; // 動かすトリガーに付ける値
+		constexpr std::uint64_t USER_DATA_TARGET{ 7002 }; // 動かない球に付ける値
+		constexpr std::uint64_t USER_DATA_MESH{ 7003 }; // 三角形の集まりに付ける値
+		const Vector3 TOUCH_POSITION{ 300.0f, 0.0f, 0.0f }; // 動かない球と重なる位置(中心の距離0.6 半径の合計1.0)
+		const Vector3 AWAY_POSITION{ 310.0f, 0.0f, 0.0f }; // 動かない球から離れた位置
+
+		// 溜まっている通知のうち 種類とuserDataの組が合う物を数える(AとBの並びはどちらでもよい)
+		const auto countEvents = [](ContactEventType _type, std::uint64_t _userData1, std::uint64_t _userData2)
+			{
+				int count{ 0 };
+				for (const ContactEvent& contactEvent : Physics::GetContactEvents())
+				{
+					if (contactEvent.type != _type) continue;
+					const bool isSameOrder{ contactEvent.userDataA == _userData1 && contactEvent.userDataB == _userData2 };
+					const bool isSwappedOrder{ contactEvent.userDataA == _userData2 && contactEvent.userDataB == _userData1 };
+					if (isSameOrder || isSwappedOrder) count++;
+				}
+				return count;
+			};
+
+		// 前のテストで触れていた組の「離れた」を先に出し切ってから空にする
+		Physics::SetContactStayEventEnabled(true);
+		Physics::Step(Time::FixedDeltaTime());
+		Physics::ClearContactEvents();
+
+		// 動かない球(Static 半径0.5)
+		BodyDesc targetDesc{};
+		targetDesc.shapeData = Sphere{ Vector3::Zero, 0.5f };
+		targetDesc.position = { 300.6f, 0.0f, 0.0f };
+		targetDesc.motionType = MotionType::Static;
+		targetDesc.userData = USER_DATA_TARGET;
+		BodyHandle target{ Physics::CreateBody(targetDesc) };
+
+		// 動かすトリガー(Kinematic 半径0.5) どちらもDynamicでない組になる
+		BodyDesc triggerDesc{};
+		triggerDesc.shapeData = Sphere{ Vector3::Zero, 0.5f };
+		triggerDesc.position = TOUCH_POSITION;
+		triggerDesc.motionType = MotionType::Kinematic;
+		triggerDesc.isTrigger = true;
+		triggerDesc.userData = USER_DATA_TRIGGER;
+		const BodyHandle trigger{ Physics::CreateBody(triggerDesc) };
+		check("event: bodies created", target.IsValid() && trigger.IsValid());
+
+		// 条件1と5 触れ始めたStepでBeginが1回だけ出る(片方がトリガーなら どちらもDynamicでなくても出る)
+		Physics::Step(Time::FixedDeltaTime());
+		check("event: begin once", countEvents(ContactEventType::Begin, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
+		check("event: no stay on begin step", countEvents(ContactEventType::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		check("event: no end on begin step", countEvents(ContactEventType::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		Physics::ClearContactEvents();
+
+		// 条件2 触れ続けている間はStayが毎Step出る Beginは2回目以降出ない
+		Physics::Step(Time::FixedDeltaTime());
+		check("event: stay each step", countEvents(ContactEventType::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
+		check("event: begin not repeated", countEvents(ContactEventType::Begin, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		Physics::ClearContactEvents();
+
+		// 条件2 SetContactStayEventEnabled(false)でStayが出なくなる(触れたままなのでBeginとEndも出ない)
+		Physics::SetContactStayEventEnabled(false);
+		Physics::Step(Time::FixedDeltaTime());
+		check("event: stay disabled", countEvents(ContactEventType::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		check("event: no begin while stay disabled", countEvents(ContactEventType::Begin, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		check("event: no end while stay disabled", countEvents(ContactEventType::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		Physics::SetContactStayEventEnabled(true);
+		Physics::ClearContactEvents();
+
+		// 条件7 空にするまで溜まる Stepを2回呼ぶと1回目の分も残って2つになる
+		Physics::Step(Time::FixedDeltaTime());
+		Physics::Step(Time::FixedDeltaTime());
+		check("event: accumulated over two steps", countEvents(ContactEventType::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 2);
+		Physics::ClearContactEvents();
+		check("event: cleared", Physics::GetContactEvents().empty());
+
+		// 条件3 離れたStepでEndが1回だけ出る 次のStepでは出ない
+		Physics::SetPosition(trigger, AWAY_POSITION);
+		Physics::Step(Time::FixedDeltaTime());
+		check("event: end once", countEvents(ContactEventType::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
+		check("event: no stay on end step", countEvents(ContactEventType::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		Physics::ClearContactEvents();
+		Physics::Step(Time::FixedDeltaTime());
+		check("event: end not repeated", countEvents(ContactEventType::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		Physics::ClearContactEvents();
+
+		// 条件4 触れているBodyをDestroyBodyすると 次のStepでEndが出て userDataで見分けられる
+		Physics::SetPosition(trigger, TOUCH_POSITION);
+		Physics::Step(Time::FixedDeltaTime());
+		check("event: begin again", countEvents(ContactEventType::Begin, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
+		Physics::ClearContactEvents();
+		check("event: target destroyed", Physics::DestroyBody(target));
+		check("event: no end before step", Physics::GetContactEvents().empty()); // 消した時点ではまだ出ない
+		Physics::Step(Time::FixedDeltaTime());
+		check("event: end after destroy with userData", countEvents(ContactEventType::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
+		Physics::ClearContactEvents();
+
+		// 条件4の続き 消してすぐ同じ番号で作り直しても 前のBodyとのStayにならず EndとBeginが1つずつ出る(世代で見分ける)
+		target = Physics::CreateBody(targetDesc);
+		Physics::Step(Time::FixedDeltaTime());
+		Physics::ClearContactEvents();
+		Physics::DestroyBody(target);
+		target = Physics::CreateBody(targetDesc); // Stepを挟まずに作り直すので消した番号が使い回される
+		Physics::Step(Time::FixedDeltaTime());
+		check("event: reused slot ends", countEvents(ContactEventType::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
+		check("event: reused slot begins", countEvents(ContactEventType::Begin, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
+		check("event: reused slot no stay", countEvents(ContactEventType::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		Physics::DestroyBody(target);
+		Physics::Step(Time::FixedDeltaTime());
+		Physics::ClearContactEvents();
+
+		// 条件6 三角形の集まりと何枚も触れていても 同じ組の通知は1つ
+		// 一辺4の平らな四角を三角形2枚で作る(面は y=0 対角線は x=z) トリガーを対角線の真上(高さ0.3)へ置くと2枚の両方に触れる
+		const std::vector<Vector3> vertices{ { -2.0f, 0.0f, -2.0f }, { -2.0f, 0.0f, 2.0f }, { 2.0f, 0.0f, 2.0f }, { 2.0f, 0.0f, -2.0f } };
+		const std::vector<std::uint32_t> indices{ 0, 1, 2,  0, 2, 3 };
+		const TriangleMeshHandle mesh{ Physics::CreateTriangleMesh(vertices, indices) };
+		BodyDesc meshDesc{};
+		meshDesc.shapeData = TriangleMeshShape{ mesh };
+		meshDesc.position = { 330.0f, 0.0f, 0.0f };
+		meshDesc.motionType = MotionType::Static;
+		meshDesc.userData = USER_DATA_MESH;
+		const BodyHandle meshBody{ Physics::CreateBody(meshDesc) };
+		check("event: mesh body created", meshBody.IsValid());
+
+		Physics::SetPosition(trigger, { 330.0f, 0.3f, 0.0f });
+		Physics::Step(Time::FixedDeltaTime());
+		// 接触の一覧には三角形ごとに1行ずつ入る(2枚に触れている事の確認)
+		int meshContactCount{ 0 };
+		for (const BodyToBodyResult& contact : Physics::GetContacts())
+		{
+			if (contact.bodyA == trigger || contact.bodyB == trigger) meshContactCount++;
+		}
+		check("event: mesh two triangles touched", meshContactCount == 2);
+		check("event: mesh begin once", countEvents(ContactEventType::Begin, USER_DATA_TRIGGER, USER_DATA_MESH) == 1);
+		Physics::ClearContactEvents();
+		Physics::Step(Time::FixedDeltaTime());
+		check("event: mesh stay once", countEvents(ContactEventType::Stay, USER_DATA_TRIGGER, USER_DATA_MESH) == 1);
+		Physics::ClearContactEvents();
+
+		// 片付け 消した後のStepでEndを出し切ってから空にする(画面のテストへ持ち越さない)
+		Physics::DestroyBody(trigger);
+		Physics::DestroyBody(meshBody);
+		check("event: mesh destroyed", Physics::DestroyTriangleMesh(mesh));
+		Physics::Step(Time::FixedDeltaTime());
+		Physics::ClearContactEvents();
+		Physics::SetContactStayEventEnabled(false); // 画面では普段切っておく(F8で出す)
+	}
+
 	return result;
 }
 
@@ -1414,6 +1564,17 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	const DebugChannelID physicsChannelID{ Debug::RegisterChannel("Physics") };
 	const DebugMetricID stepCpuMetricID{ Debug::RegisterMetric({ "Physics Step CPU", physicsChannelID, DebugMetricUnit::Milliseconds, DebugMetricAggregation::Set, DebugMetricDisplayMode::WindowStatistics }) };
 
+	// 数値テストの結果はログへ出す(画面の文字は描ける量を超えるので使わない)
+	if (tests.failedCount == 0)
+	{
+		DEBUG_LOG("STARTUP TESTS : PASS\n");
+	}
+	else
+	{
+		DEBUG_LOG_ERROR("STARTUP TESTS : FAIL {} 件  最初の失敗 {}\n", tests.failedCount, tests.firstFailure);
+	}
+	DEBUG_LOG("広い高さの格子(129x129) Step一回の平均 {} ms\n", tests.largeFieldStepMilliseconds);
+
 	std::vector<TestBody> bodies{ MakeTestBodies() };
 	CreateBodies(bodies);
 
@@ -1454,6 +1615,19 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	bool wasCharacterGrounded{ false }; // 前のフレームで接地していたか(変わったときだけログへ出す)
 	bool wasSweepHit{ false }; // 前のフレームでSweepが当たっていたか(変わったときだけログへ出す)
 	BodyHandle lastSweepBody{}; // 前のフレームでSweepが当たった相手
+
+	// 画面で動かせる通知用のトリガー(Sweepの形と同じ位置へ毎フレーム動かす 触れている相手がいる間は黄色で描く)
+	constexpr float EVENT_TRIGGER_RADIUS{ 0.6f }; // トリガーの球の半径
+	constexpr std::uint64_t EVENT_TRIGGER_USER_DATA{ 9001 }; // 通知の中でトリガーを見分ける値
+	BodyDesc eventTriggerDesc{};
+	eventTriggerDesc.shapeData = Sphere{ Vector3::Zero, EVENT_TRIGGER_RADIUS };
+	eventTriggerDesc.position = sweepPosition;
+	eventTriggerDesc.motionType = MotionType::Kinematic;
+	eventTriggerDesc.isTrigger = true;
+	eventTriggerDesc.userData = EVENT_TRIGGER_USER_DATA;
+	const BodyHandle eventTrigger{ Physics::CreateBody(eventTriggerDesc) };
+	int eventTriggerTouchCount{ 0 }; // トリガーに今触れている相手の数(Beginで増やしEndで減らす)
+	bool isStayLogEnabled{ false }; // 触れ続けている通知を出してログへ書くか(毎Step出るので普段は切る)
 
 	// 注視点の周りを回るカメラ(注視点はキーで動かせる)
 	Camera camera{};
@@ -1607,6 +1781,13 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 		if (Input::IsKeyPushed(KeyCode::Button::F1)) Debug::SetOverlayVisible(!Debug::IsOverlayVisible());
 		// F7 : 高さの格子で調べている升の表示の切り替え
 		if (Input::IsKeyPushed(KeyCode::Button::F7)) isFieldCellVisible = !isFieldCellVisible;
+		// F8 : 触れ続けている通知を出すかの切り替え(出している間はログにも出す)
+		if (Input::IsKeyPushed(KeyCode::Button::F8))
+		{
+			isStayLogEnabled = !isStayLogEnabled;
+			Physics::SetContactStayEventEnabled(isStayLogEnabled);
+			DEBUG_LOG("通知 : Stay {}\n", isStayLogEnabled ? "ON" : "OFF");
+		}
 		// R : 全て破棄して作り直す(破棄と番号の再利用も通る)
 		if (Input::IsKeyPushed(KeyCode::Button::R))
 		{
@@ -1619,6 +1800,9 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 			characterPosition = CHARACTER_START_POSITION;
 			characterUpVelocity = 0.0f;
 		}
+
+		// 通知用のトリガーをSweepの形と同じ位置へ動かす
+		Physics::SetPosition(eventTrigger, sweepPosition);
 
 		// 固定更新(ゲーム側がStepを呼ぶ形をそのまま再現する)
 		while (Time::IsFixedUpdateRequired())
@@ -1637,6 +1821,38 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 			}
 			Time::ConsumeFixedTime();
 		}
+
+		// 溜まった通知を読む(Stepが1フレームに何回呼ばれても全部ここで受け取れる) 読み終わったら空にする
+		for (const ContactEvent& contactEvent : Physics::GetContactEvents())
+		{
+			// 名前は画面に置いたBodyから探す(作り直す前のBodyは見つからないので userData も出す)
+			const char* nameA{ contactEvent.userDataA == EVENT_TRIGGER_USER_DATA ? "trigger" : "-" };
+			const char* nameB{ contactEvent.userDataB == EVENT_TRIGGER_USER_DATA ? "trigger" : "-" };
+			for (const TestBody& body : bodies)
+			{
+				if (body.handle == contactEvent.bodyA) nameA = body.name;
+				if (body.handle == contactEvent.bodyB) nameB = body.name;
+			}
+
+			// トリガーに触れている相手の数を数える
+			const bool isTriggerEvent{ contactEvent.userDataA == EVENT_TRIGGER_USER_DATA || contactEvent.userDataB == EVENT_TRIGGER_USER_DATA };
+			if (isTriggerEvent && contactEvent.type == ContactEventType::Begin) eventTriggerTouchCount++;
+			if (isTriggerEvent && contactEvent.type == ContactEventType::End) eventTriggerTouchCount--;
+
+			if (contactEvent.type == ContactEventType::Begin)
+			{
+				DEBUG_LOG("通知 Begin : {} と {}  (userData {} と {})\n", nameA, nameB, contactEvent.userDataA, contactEvent.userDataB);
+			}
+			if (contactEvent.type == ContactEventType::End)
+			{
+				DEBUG_LOG("通知 End   : {} と {}  (userData {} と {})\n", nameA, nameB, contactEvent.userDataA, contactEvent.userDataB);
+			}
+			if (contactEvent.type == ContactEventType::Stay && isStayLogEnabled)
+			{
+				DEBUG_LOG("通知 Stay  : {} と {}\n", nameA, nameB);
+			}
+		}
+		Physics::ClearContactEvents();
 
 		// カメラ
 		const Quaternion cameraRotation{ Quaternion::FromEuler(cameraPitch, cameraYaw, 0.0f) };
@@ -1732,6 +1948,12 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 			}
 		}
 
+		// 通知用のトリガーの描画 触れている相手がいる間は黄色 いない間は紫
+		{
+			const Vector4 eventTriggerColor{ eventTriggerTouchCount > 0 ? Vector4{ 1.0f, 1.0f, 0.2f, 1.0f } : Vector4{ 0.8f, 0.4f, 1.0f, 1.0f } };
+			Gfx::DrawCapsule3D(sweepPosition, sweepPosition, EVENT_TRIGGER_RADIUS, eventTriggerColor, Primitive3DStyle::DebugLine);
+		}
+
 		// キャラクターの描画 天井に当たった後しばらくは赤 接地している時は緑 空中は水色 接地している時は足元に地面の法線(黄色い線)
 		{
 			const Vector3 characterHalfAxis{ 0.0f, CHARACTER_HALF_HEIGHT, 0.0f };
@@ -1763,26 +1985,6 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 			lastContactCount = contactCount;
 		}
 
-		// 操作と計測の表示
-		char text[256]{};
-		float textY{ 20.0f };
-		constexpr float LINE_HEIGHT{ 30.0f };
-		Gfx::DrawString("Space: pause  N: step once  R: recreate  F1: overlay  Right drag: rotate  WASD/QE: move  Shift: fast  F7: field cells  ESC: exit", { 20.0f, textY });
-		textY += LINE_HEIGHT;
-
-		const double simulatedSeconds{ static_cast<double>(stepCount) * static_cast<double>(Time::FixedDeltaTime()) };
-		std::snprintf(text, sizeof(text), "%s  step: %d  time: %.3f s", isPaused ? "PAUSED" : "RUNNING", stepCount, simulatedSeconds);
-		Gfx::DrawString(text, { 20.0f, textY });
-		textY += LINE_HEIGHT;
-
-		std::snprintf(text, sizeof(text), "Physics::Step  last: %.4f ms  max: %.4f ms", lastStepMilliseconds, maxStepMilliseconds);
-		Gfx::DrawString(text, { 20.0f, textY });
-		textY += LINE_HEIGHT;
-
-		std::snprintf(text, sizeof(text), "contacts: %d", contactCount);
-		Gfx::DrawString(text, { 20.0f, textY });
-		textY += LINE_HEIGHT;
-
 		// Sweepの結果は 当たったかと相手が変わったときだけログへ出す(画面の文字は描ける量を超えるので使わない)
 		if (isSweepHit != wasSweepHit || sweepHit.body != lastSweepBody)
 		{
@@ -1805,29 +2007,11 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 			lastSweepBody = sweepHit.body;
 		}
 
-		// Bodyごとの位置と速度
-		for (const TestBody& body : bodies)
-		{
-			const BodyState state{ Physics::GetState(body.handle) };
-			std::snprintf(text, sizeof(text), "%s  pos(%.3f, %.3f, %.3f)  vel(%.3f, %.3f, %.3f)", body.name,
-				state.position.x, state.position.y, state.position.z, state.velocity.x, state.velocity.y, state.velocity.z);
-			Gfx::DrawString(text, { 20.0f, textY }, 1.0f, body.color);
-			textY += LINE_HEIGHT;
-		}
-
-		// 起動時の数値テストの結果
-		const std::string testText{ tests.failedCount == 0 ? "STARTUP TESTS: PASS" : "STARTUP TESTS: FAIL - " + tests.firstFailure };
-		Gfx::DrawString(testText.c_str(), { 20.0f, textY });
-		textY += LINE_HEIGHT;
-
-		// 広い高さの格子の上でのStep一回の平均時間(起動時に測った値)
-		std::snprintf(text, sizeof(text), "Large height field (129x129)  Step avg: %.4f ms", tests.largeFieldStepMilliseconds);
-		Gfx::DrawString(text, { 20.0f, textY });
-
 		TSLib::EndFrame();
 	}
 
 	DestroyBodies(bodies);
+	Physics::DestroyBody(eventTrigger);
 	TSLib::Finish();
 
 	// 数値テストが失敗した場合は終了コードも失敗にする
