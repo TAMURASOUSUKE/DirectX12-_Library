@@ -507,7 +507,7 @@ void PhysicsSystem::UpdateContacts()
 			// Dynamicを含む組は押し合うので調べる トリガーを含む組は通知の溜めに調べる(両方staticの組は動かないので除く)
 			const bool hasDynamic{ slotA.data.motionType == MotionType::Dynamic || slotB.data.motionType == MotionType::Dynamic };
 			const bool hasTrigger{ slotA.data.isTrigger || slotB.data.isTrigger };
-			const bool isBothStatic{ slotA.data.motionType == MotionType::Kinematic || slotB.data.motionType == MotionType::Kinematic };
+			const bool isBothStatic{ slotA.data.motionType == MotionType::Static || slotB.data.motionType == MotionType::Static };
 			if (!hasDynamic && (!hasTrigger || isBothStatic)) continue;
 
 			// 上限に達したらこのStepはここまで
