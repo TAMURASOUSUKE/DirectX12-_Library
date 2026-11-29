@@ -63,6 +63,7 @@ struct BodyDesc
 	float friction{ 0.0f }; // 摩擦
 	bool isTrigger{ false }; // トリガーか
 	bool isGravityEnabled{ true }; // 重力を使うか
+	bool isRotationEnabled{ true }; // 接触で回るか(falseなら向きが変わらない)
 	std::uint32_t layer{ 1u << 0 }; // 自分のレイヤーを表す
 	std::uint32_t collisionMask{ 0xFFFFFFFF }; // どのレイヤーとあたり判定を行うかを表す
 	std::uint64_t userData{ 0 }; // 誰に当たったかを返す際に使うユーザーが定義する値(ID)
