@@ -16,8 +16,7 @@ using namespace::PhysicsShapeTransform;
 using namespace::PhysicsSolver;
 using namespace::PhysicsValidation;
 
-namespace
-{
+namespace {
 	// 一つのレイヤーが一つのCollisionMaskに入っているかを返す
 	bool IsLayerMatched(std::uint32_t _layer, std::uint32_t _collisionMask)
 	{
@@ -51,10 +50,27 @@ namespace
 		const std::uint32_t cellZ{ static_cast<std::uint32_t>(std::clamp(_z * MORTON_CELL_COUNT, 0.0f, MORTON_CELL_COUNT - 1)) };
 		return (ExpandBits(cellX) << 2) | (ExpandBits(cellY) << 1) | ExpandBits(cellZ);
 	}
+
+	// 2つの箱が重なっているか(1つの軸でも離れていれば重ならない)
+	bool IsBoundsOverlapped(const BodyBounds& _a, const BodyBounds& _b)
+	{
+		if (_a.max.x < _b.min.x || _b.max.x < _a.min.x) return false;
+		if (_a.max.y < _b.min.y || _b.max.y < _a.min.y) return false;
+		if (_a.max.z < _b.min.z || _b.max.z < _a.min.z) return false;
+		return true;
+	}
+
+	// 箱を点が入る大きさまで広げる
+	BodyBounds ExpandBounds(const BodyBounds& _bounds, const Vector3& _point)
+	{
+		return BodyBounds{
+			Vector3{ (std::min)(_bounds.min.x, _point.x), (std::min)(_bounds.min.y, _point.y), (std::min)(_bounds.min.z, _point.z) },
+			Vector3{ (std::max)(_bounds.max.x, _point.x), (std::max)(_bounds.max.y, _point.y), (std::max)(_bounds.max.z, _point.z) }
+		};
+	}
 }
 
-namespace
-{
+namespace {
 	// 形の番号2つで関数を選ぶ表 [Aの番号][Bの番号]  番号はShapeの並び 箱=0 カプセル=1 球=2
 	const std::array<std::array<ContactFunction, 3>, 3> contactFunctionTable{ {
 		{ &CallContact<Box, Box>,     &CallContactSwapped<Box, Capsule>,    &CallContactSwapped<Box, Sphere> },
@@ -68,7 +84,7 @@ void PhysicsSystem::Setup()
 	Shutdown(); // 再初期化対策
 
 	// 最大容量をあらかじめ確保(作成時に再確保させない)
-	slots.reserve(MAX_BODY_COUNT); 
+	slots.reserve(MAX_BODY_COUNT);
 	triangleMeshSlots.reserve(MAX_TRIANGLE_MESH_COUNT);
 	heightFieldSlots.reserve(MAX_HEIGHT_FIELD_COUNT);
 	contacts.reserve(MAX_CONTACT_COUNT);
@@ -76,6 +92,10 @@ void PhysicsSystem::Setup()
 	contactEvents.reserve(MAX_CONTACT_EVENT_COUNT);
 	previousPairs.reserve(MAX_CONTACT_COUNT);
 	currentPairs.reserve(MAX_CONTACT_COUNT);
+	broadPhaseEntries.reserve(MAX_BODY_COUNT);
+	broadPhaseNodes.reserve(MAX_BODY_COUNT * 2);
+	broadPhaseStack.reserve(MAX_BODY_COUNT);
+	broadPhaseCandidates.reserve(MAX_BODY_COUNT);
 }
 
 void PhysicsSystem::Shutdown()
@@ -86,6 +106,10 @@ void PhysicsSystem::Shutdown()
 	contactEvents.clear();
 	previousPairs.clear();
 	currentPairs.clear();
+	broadPhaseEntries.clear();
+	broadPhaseNodes.clear();
+	broadPhaseStack.clear();
+	broadPhaseCandidates.clear();
 	while (!triangleMeshFreeList.empty())
 	{
 		triangleMeshFreeList.pop();
@@ -206,6 +230,15 @@ TriangleMeshHandle PhysicsSystem::CreateTriangleMesh(std::span<const Vector3> _v
 		data.triangles.push_back(triangle);
 	}
 
+	// 全部の頂点を囲む箱を覚えておく
+	data.localBounds = BodyBounds{ data.triangles[0].a, data.triangles[0].a };
+	for (const Triangle& triangle : data.triangles)
+	{
+		data.localBounds = ExpandBounds(data.localBounds, triangle.a);
+		data.localBounds = ExpandBounds(data.localBounds, triangle.b);
+		data.localBounds = ExpandBounds(data.localBounds, triangle.c);
+	}
+
 	int index{ 0 };
 	if (!triangleMeshFreeList.empty())
 	{
@@ -277,6 +310,16 @@ HeightFieldHandle PhysicsSystem::CreateHeightField(int _countX, int _countZ, flo
 	data.countZ = _countZ;
 	data.cellSize = _cellSize;
 	data.heights.assign(_heights.begin(), _heights.end());
+
+	// 高さの最小と最大から格子を全体を囲む箱を覚えておく(格子の角が頂点)
+	float minHeight{ _heights[0] };
+	float maxHeight{ _heights[0] };
+	for (const float height : _heights)
+	{
+		minHeight = (std::min)(minHeight, height);
+		maxHeight = (std::max)(maxHeight, height);
+	}
+	data.localBounds = BodyBounds{ Vector3{ 0.0f, minHeight, 0.0f }, Vector3{ static_cast<float>(_countX - 1) * _cellSize, maxHeight, static_cast<float>(_countZ - 1) * _cellSize } };
 
 	int index{ 0 };
 	if (!heightFieldFreeList.empty())
@@ -1383,7 +1426,7 @@ void PhysicsSystem::UpdateContactEvents()
 		// 相手の一覧が終わっているか自分の組の方が先ならその組は自分の一覧にしかない
 		const bool isPreviousOnly{ currentIndex >= currentPairs.size() || (previousIndex < previousPairs.size() && IsPairBefore(previousPairs[previousIndex], currentPairs[currentIndex])) };
 		const bool isCurrentOnly{ previousIndex >= previousPairs.size() || (currentIndex < currentPairs.size() && IsPairBefore(currentPairs[currentIndex], previousPairs[previousIndex])) };
-		
+
 		// 前のStepにしかない組は離れた
 		if (isPreviousOnly)
 		{
@@ -1436,6 +1479,7 @@ void PhysicsSystem::PushContactEvent(ContactEventType _type, const ContactPair& 
 void PhysicsSystem::UpdateBroadPhaseEntries()
 {
 	broadPhaseEntries.clear();
+	broadPhaseNodes.clear();
 
 	// いきているbodyごとに囲む箱を作る
 	const int slotCount{ static_cast<int>(slots.size()) };
@@ -1446,8 +1490,7 @@ void PhysicsSystem::UpdateBroadPhaseEntries()
 
 		BroadPhaseEntry entry{};
 		entry.bodyIndex = i;
-		const Shape worldShape{ ToWorldShape(slot.data) };
-		entry.bounds = std::visit([](const auto& _shape) { return GetBounds(_shape); }, worldShape);
+		entry.bounds = ComputeBodyBounds(slot.data);
 		broadPhaseEntries.push_back(entry);
 	}
 	// 空なら終わる
@@ -1476,4 +1519,25 @@ void PhysicsSystem::UpdateBroadPhaseEntries()
 
 	// Morton番号の小さい順に並べ替える
 	std::sort(broadPhaseEntries.begin(), broadPhaseEntries.end(), [](const BroadPhaseEntry& _left, const BroadPhaseEntry& _right) { return _left.mortonCode < _right.mortonCode; });
+	BuildBroadPhaseNode(0, static_cast<int>(broadPhaseEntries.size() - 1)); // 並べた一覧から木を組み立てる
+}
+
+BodyBounds PhysicsSystem::ComputeBodyBounds(const BodyData& _body)
+{
+
+}
+
+int PhysicsSystem::FindBroadPhaseSplit(int _first, int _last)
+{
+
+}
+
+int PhysicsSystem::BuildBroadPhaseNode(int _first, int _last)
+{
+
+}
+
+void PhysicsSystem::QueryBroadPhase(const BodyBounds& _bounds, int _minBodyIndex, std::vector<int>& _result)
+{
+
 }

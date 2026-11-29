@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 
 // 物理に関する定数を定義
 
@@ -7,6 +8,7 @@ constexpr int MAX_CONTACT_COUNT{ 4096 }; // 1回のStepで記録する接触の�
 constexpr int MAX_TRIANGLE_MESH_COUNT{ 1024 }; // 登録できる三角形の集まりの上限
 constexpr int MAX_HEIGHT_FIELD_COUNT{ 64 }; // 登録できる高さの格子の上限
 constexpr int MAX_OVERLAP_RESULT_COUNT{ 32 }; // Overlapが一回で返すbodyの上限
+constexpr std::size_t TRIANGLE_MESH_SHAPE_INDEX{ 3 }; // Shapeの並びの中のTriangleMeshShapeの番号(shape.index()と比べる)
 constexpr float GRAVITY_Y{ -9.8f };  // 重力加速度
 constexpr int SOLVER_ITERATION_COUNT{ 8 }; // 速度の解決をくり返す回数
 constexpr float PENETRATION_SLOP{ 0.005f }; // この深さまでは戻さない(震えを防ぐ)
@@ -14,3 +16,4 @@ constexpr float PENETRATION_CORRECTION_RATE{ 0.8f }; // 1回のStepで戻すめ�
 constexpr int CHARACTER_SLIDE_COUNT{ 4 }; // キャラクターの移動で面に沿って進み直す回数の上限
 constexpr int MAX_CONTACT_EVENT_COUNT{ 4096 }; // 読まれるまで溜めておく接触の通知の上限
 constexpr float MORTON_CELL_COUNT{ 1024.0f }; // Morton番号で1つの軸を区切る数(10ビット)
+constexpr int MORTON_BIT_COUNT{ 30 }; // Morton番号のbitの数
