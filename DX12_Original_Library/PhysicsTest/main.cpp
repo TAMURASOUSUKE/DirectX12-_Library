@@ -1779,6 +1779,8 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 		bool isStepOnceRequested{ isPaused && Input::IsKeyPushed(KeyCode::Button::N) };
 		// F1 : Debug Overlayの切り替え
 		if (Input::IsKeyPushed(KeyCode::Button::F1)) Debug::SetOverlayVisible(!Debug::IsOverlayVisible());
+		if (Input::IsKeyPushed(KeyCode::Button::F4)) Debug::SelectNextOverlayChannel();
+		if (Input::IsKeyPushed(KeyCode::Button::F5)) Debug::SelectPreviousOverlayChannel();
 		// F7 : 高さの格子で調べている升の表示の切り替え
 		if (Input::IsKeyPushed(KeyCode::Button::F7)) isFieldCellVisible = !isFieldCellVisible;
 		// F8 : 触れ続けている通知を出すかの切り替え(出している間はログにも出す)

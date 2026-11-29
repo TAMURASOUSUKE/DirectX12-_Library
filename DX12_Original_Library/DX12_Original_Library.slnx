@@ -29,6 +29,9 @@
   <Project Path="PhysicsTest/PhysicsTest.vcxproj" Id="0b49df88-5f72-4db6-8c86-66059a711446">
     <BuildType Solution="Profile|*" Project="Release" />
   </Project>
+  <Project Path="PhysicsStressTest/PhysicsStressTest.vcxproj" Id="2f029018-24de-4279-b660-2bc23157e7d2">
+    <BuildType Solution="Profile|*" Project="Release" />
+  </Project>
   <Project Path="SoundTest/SoundTest.vcxproj" Id="c13ccc51-b0c9-43c7-b3b6-c08e0b45f79d">
     <BuildType Solution="Profile|*" Project="Release" />
   </Project>
