@@ -118,3 +118,10 @@ struct BroadPhaseNode
 	int right{ -1 }; // 右の子の番号(葉は-1)
 	int entryIndex{ -1 }; // 葉が指すbroadPhaseEntriesの番号(葉でなければ-1)
 };
+
+// 絞り込みで見つけた細かく調べる組一つ分
+struct BroadPhasePair
+{
+	int indexA{ 0 }; // slotsの中の小さいほうの番号
+	int indexB{ 0 }; // slotsの中の大きいほうの番号
+};

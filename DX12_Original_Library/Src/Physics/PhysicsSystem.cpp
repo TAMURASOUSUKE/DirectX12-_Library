@@ -68,6 +68,12 @@ namespace {
 			Vector3{ (std::max)(_bounds.max.x, _point.x), (std::max)(_bounds.max.y, _point.y), (std::max)(_bounds.max.z, _point.z) }
 		};
 	}
+
+	// 自分から相手を探すBodyか
+	bool IsBroadPhaseSearcher(const BodyData& _body)
+	{
+		return _body.motionType == MotionType::Dynamic || _body.isTrigger;
+	}
 }
 
 namespace {
@@ -96,6 +102,8 @@ void PhysicsSystem::Setup()
 	broadPhaseNodes.reserve(MAX_BODY_COUNT * 2);
 	broadPhaseStack.reserve(MAX_BODY_COUNT);
 	broadPhaseCandidates.reserve(MAX_BODY_COUNT);
+	slotBounds.reserve(MAX_BODY_COUNT);
+	broadPhasePairs.reserve(MAX_CONTACT_COUNT);
 }
 
 void PhysicsSystem::Shutdown()
@@ -110,6 +118,8 @@ void PhysicsSystem::Shutdown()
 	broadPhaseNodes.clear();
 	broadPhaseStack.clear();
 	broadPhaseCandidates.clear();
+	slotBounds.clear();
+	broadPhasePairs.clear();
 	while (!triangleMeshFreeList.empty())
 	{
 		triangleMeshFreeList.pop();
@@ -559,59 +569,94 @@ void PhysicsSystem::UpdateContacts()
 	// 囲む箱とMorton番号と木を作り直す
 	UpdateBroadPhaseEntries();
 
+	//const int slotCount{ static_cast<int>(slots.size()) };
+	//for (int indexA = 0; indexA < slotCount; indexA++)
+	//{
+	//	const BodySlot& slotA{ slots[indexA] };
+	//	if (!slotA.isAlive) continue;
+
+	//	// 木をたどって囲む箱がAと重なるAより後ろの番号のBodyだけを小さい順に受け取る(同じ組を二回調べない)
+	//	QueryBroadPhase(ComputeBodyBounds(slotA.data), indexA, broadPhaseCandidates);
+	//	for (int indexB : broadPhaseCandidates)
+	//	{
+	//		const BodySlot& slotB{ slots[indexB] };
+
+	// 探す側のbodyからのみ木へ聞き、細かく調べる組を集める
+	broadPhasePairs.clear();
 	const int slotCount{ static_cast<int>(slots.size()) };
 	for (int indexA = 0; indexA < slotCount; indexA++)
 	{
 		const BodySlot& slotA{ slots[indexA] };
-		if (!slotA.isAlive) continue;
+		if (!slotA.isAlive || !IsBroadPhaseSearcher(slotA.data)) continue;
 
-		// 木をたどって囲む箱がAと重なるAより後ろの番号のBodyだけを小さい順に受け取る(同じ組を二回調べない)
-		QueryBroadPhase(ComputeBodyBounds(slotA.data), indexA, broadPhaseCandidates);
-		for (int indexB = indexA + 1; indexB < slotCount; indexB++)
+		QueryBroadPhase(slotBounds[indexA], broadPhaseCandidates);
+		for (const int indexB : broadPhaseCandidates)
 		{
-			const BodySlot& slotB{ slots[indexB] };
+			// 自分自身は除く
+			if (indexB == indexA) continue;
 
-			// Dynamicを含む組は押し合うので調べる トリガーを含む組は通知の溜めに調べる(両方staticの組は動かないので除く)
-			const bool hasDynamic{ slotA.data.motionType == MotionType::Dynamic || slotB.data.motionType == MotionType::Dynamic };
-			const bool hasTrigger{ slotA.data.isTrigger || slotB.data.isTrigger };
-			const bool isBothStatic{ slotA.data.motionType == MotionType::Static && slotB.data.motionType == MotionType::Static };
-			if (!hasDynamic && (!hasTrigger || isBothStatic)) continue;
-
-			// 上限に達したらこのStepはここまで
-			if (static_cast<int>(contacts.size()) >= MAX_CONTACT_COUNT) return;
-
-			// データのレイヤーを見て双方向で判定する
-			if (!IsLayerMatched(slotA.data.layer, slotB.data.collisionMask) || !IsLayerMatched(slotB.data.layer, slotA.data.collisionMask)) continue;
-
-			// 高さの格子は表を通さず 形が重なる升の三角形を調べる
-			if (slotA.data.shape.index() == HEIGHT_FIELD_SHAPE_INDEX || slotB.data.shape.index() == HEIGHT_FIELD_SHAPE_INDEX)
-			{
-				AddHeightFieldContacts(indexA, indexB);
-				continue;
-			}
-
-			// 三角形の集まりは表を通さず三角形を一枚ずつ調べる
-			if (slotA.data.shape.index() == TRIANGLE_MESH_SHAPE_INDEX || slotB.data.shape.index() == TRIANGLE_MESH_SHAPE_INDEX)
-			{
-				AddTriangleMeshContacts(indexA, indexB);
-				continue;
-			}
-
-			BodyToBodyResult contact{};
-			if (!ComputeBodyContact(slotA.data, slotB.data, contact.shapeToShapeResult)) continue;
-			contact.bodyA = BodyHandle{ PassKey{}, Pack(indexA, static_cast<int>(slotA.generation)) };
-			contact.bodyB = BodyHandle{ PassKey{}, Pack(indexB, static_cast<int>(slotB.generation)) };
-			contacts.push_back(contact);
-
-			ContactSolveData solve{};
-			solve.indexA = indexA;
-			solve.indexB = indexB;
-			solve.inverseMassSum = slotA.data.massInverse + slotB.data.massInverse;
-			solve.friction = std::sqrt(slotA.data.friction * slotB.data.friction);
-			solve.isSolved = !slotA.data.isTrigger && !slotB.data.isTrigger && solve.inverseMassSum > 0.0f;
-			MakeTangents(contact.shapeToShapeResult.normal, solve.tangent1, solve.tangent2);
-			contactSolveData.push_back(solve);
+			// 相手も探す側なら相手からも同じ組が見つかるので番号の小さい側だけが足す
+			if (IsBroadPhaseSearcher(slots[indexB].data) && indexB < indexA) continue;
+			broadPhasePairs.push_back(BroadPhasePair{ (std::min)(indexA, indexB), (std::max)(indexA, indexB) }); // この時点では番号は小さい順になっていない
 		}
+	}
+
+	// 通知は番号の小さい順を前提としているので並び変える
+	std::sort(broadPhasePairs.begin(), broadPhasePairs.end(),
+		[](const BroadPhasePair& _left, const BroadPhasePair& _right)
+		{
+			if (_left.indexA != _right.indexA) return _left.indexA < _right.indexA;
+			return _left.indexB < _right.indexB;
+		});
+
+	// 集めた組を細かく調べる
+	for(const BroadPhasePair& pair : broadPhasePairs)
+	{
+		const int indexA{ pair.indexA };
+		const int indexB{ pair.indexB };
+		const BodySlot& slotA{ slots[indexA] };
+		const BodySlot& slotB{ slots[indexB] };
+
+		// Dynamicを含む組は押し合うので調べる トリガーを含む組は通知の溜めに調べる(両方staticの組は動かないので除く)
+		const bool hasDynamic{ slotA.data.motionType == MotionType::Dynamic || slotB.data.motionType == MotionType::Dynamic };
+		const bool hasTrigger{ slotA.data.isTrigger || slotB.data.isTrigger };
+		const bool isBothStatic{ slotA.data.motionType == MotionType::Static && slotB.data.motionType == MotionType::Static };
+		if (!hasDynamic && (!hasTrigger || isBothStatic)) continue;
+
+		// 上限に達したらこのStepはここまで
+		if (static_cast<int>(contacts.size()) >= MAX_CONTACT_COUNT) return;
+
+		// データのレイヤーを見て双方向で判定する
+		if (!IsLayerMatched(slotA.data.layer, slotB.data.collisionMask) || !IsLayerMatched(slotB.data.layer, slotA.data.collisionMask)) continue;
+
+		// 高さの格子は表を通さず 形が重なる升の三角形を調べる
+		if (slotA.data.shape.index() == HEIGHT_FIELD_SHAPE_INDEX || slotB.data.shape.index() == HEIGHT_FIELD_SHAPE_INDEX)
+		{
+			AddHeightFieldContacts(indexA, indexB);
+			continue;
+		}
+
+		// 三角形の集まりは表を通さず三角形を一枚ずつ調べる
+		if (slotA.data.shape.index() == TRIANGLE_MESH_SHAPE_INDEX || slotB.data.shape.index() == TRIANGLE_MESH_SHAPE_INDEX)
+		{
+			AddTriangleMeshContacts(indexA, indexB);
+			continue;
+		}
+
+		BodyToBodyResult contact{};
+		if (!ComputeBodyContact(slotA.data, slotB.data, contact.shapeToShapeResult)) continue;
+		contact.bodyA = BodyHandle{ PassKey{}, Pack(indexA, static_cast<int>(slotA.generation)) };
+		contact.bodyB = BodyHandle{ PassKey{}, Pack(indexB, static_cast<int>(slotB.generation)) };
+		contacts.push_back(contact);
+
+		ContactSolveData solve{};
+		solve.indexA = indexA;
+		solve.indexB = indexB;
+		solve.inverseMassSum = slotA.data.massInverse + slotB.data.massInverse;
+		solve.friction = std::sqrt(slotA.data.friction * slotB.data.friction);
+		solve.isSolved = !slotA.data.isTrigger && !slotB.data.isTrigger && solve.inverseMassSum > 0.0f;
+		MakeTangents(contact.shapeToShapeResult.normal, solve.tangent1, solve.tangent2);
+		contactSolveData.push_back(solve);
 	}
 }
 
@@ -1484,6 +1529,7 @@ void PhysicsSystem::UpdateBroadPhaseEntries()
 {
 	broadPhaseEntries.clear();
 	broadPhaseNodes.clear();
+	slotBounds.resize(slots.size());
 
 	// いきているbodyごとに囲む箱を作る
 	const int slotCount{ static_cast<int>(slots.size()) };
@@ -1495,6 +1541,7 @@ void PhysicsSystem::UpdateBroadPhaseEntries()
 		BroadPhaseEntry entry{};
 		entry.bodyIndex = i;
 		entry.bounds = ComputeBodyBounds(slot.data);
+		slotBounds[i] = entry.bounds;
 		broadPhaseEntries.push_back(entry);
 	}
 	// 空なら終わる
@@ -1611,7 +1658,7 @@ int PhysicsSystem::BuildBroadPhaseNode(int _first, int _last)
 	return nodeIndex;
 }
 
-void PhysicsSystem::QueryBroadPhase(const BodyBounds& _bounds, int _minBodyIndex, std::vector<int>& _result)
+void PhysicsSystem::QueryBroadPhase(const BodyBounds& _bounds, std::vector<int>& _result)
 {
 	_result.clear();
 	if (broadPhaseNodes.empty()) return;
@@ -1619,7 +1666,7 @@ void PhysicsSystem::QueryBroadPhase(const BodyBounds& _bounds, int _minBodyIndex
 	// rootから始めて後で調べる節を積みながらたどる
 	broadPhaseStack.clear();
 	broadPhaseStack.push_back(0); // root
-	while (!broadPhaseNodes.empty())
+	while (!broadPhaseStack.empty())
 	{
 		const BroadPhaseNode& node{ broadPhaseNodes[broadPhaseStack.back()] };
 		broadPhaseStack.pop_back();
@@ -1627,18 +1674,23 @@ void PhysicsSystem::QueryBroadPhase(const BodyBounds& _bounds, int _minBodyIndex
 		// 箱が重ならなければ この節より下は全部飛ばす
 		if (!IsBoundsOverlapped(node.bounds, _bounds)) continue;
 
-		// 葉ならBodyを受け取る ここで自分より大きいものを受け取り後でsortすることで小さい順を保証できる
+		// 葉ならBodyを受け取る 
 		if (node.entryIndex >= 0)
 		{
-			const int bodyIndex{ broadPhaseEntries[node.entryIndex].bodyIndex };
-			if (bodyIndex > _minBodyIndex) _result.push_back(bodyIndex);
+			_result.push_back(broadPhaseEntries[node.entryIndex].bodyIndex);
 			continue;
 		}
+		//	if (node.entryIndex >= 0)
+		//	{
+		//		const int bodyIndex{ broadPhaseEntries[node.entryIndex].bodyIndex };
+		//		if (bodyIndex > _minBodyIndex) _result.push_back(bodyIndex);
+		//		continue;
+		//	}
 
 		broadPhaseStack.push_back(node.left);
 		broadPhaseStack.push_back(node.right);
 	}
 
-	// 通知が番号の小さい順を前提にしているので並べ替える
-	std::sort(_result.begin(), _result.end());
+	//// 通知が番号の小さい順を前提にしているので並べ替える
+	//std::sort(_result.begin(), _result.end());
 }

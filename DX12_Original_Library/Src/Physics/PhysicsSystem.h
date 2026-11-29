@@ -130,8 +130,8 @@ private:
 	// 並んだ一覧の _first から _last で節を作り その番号を返す(自分自身を呼んで下の節も作る)
 	int BuildBroadPhaseNode(int _first, int _last);
 
-	// 木をたどり 箱が重なる _minBodyIndex より大きい番号のBodyを小さい順に受け取る
-	void QueryBroadPhase(const BodyBounds& _bounds, int _minBodyIndex, std::vector<int>& _result);
+	// 木をたどり 箱が重なるBodyの番号を全て受け取る(自分自身も入る 順番は決まっていない)
+	void QueryBroadPhase(const BodyBounds& _bounds, std::vector<int>& _result);
 
 private:
 	std::vector<BodySlot> slots{}; // bodyの台帳
@@ -153,6 +153,8 @@ private:
 	std::vector<BroadPhaseNode> broadPhaseNodes{}; // 絞り込みの木(0番が根)
 	std::vector<int> broadPhaseStack{}; // 木をたどる時に後で調べる節の番号を積む
 	std::vector<int> broadPhaseCandidates{}; // 木から受け取った相手のBodyの番号
+	std::vector<BodyBounds> slotBounds{}; // slotsと同じ並びの囲む箱
+	std::vector<BroadPhasePair> broadPhasePairs{}; // 絞り込みで見つけた細かく調べる組
 
 	std::vector<ContactEvent> contactEvents{}; // 接触の通知
 	std::vector<ContactPair> previousPairs{}; // 前のStepで触れていた組
