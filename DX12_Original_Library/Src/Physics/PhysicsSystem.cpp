@@ -555,17 +555,21 @@ void PhysicsSystem::UpdateContacts()
 {
 	contacts.clear(); // 容量は残るので確保は起きない
 	contactSolveData.clear();
+
+	// 囲む箱とMorton番号と木を作り直す
+	UpdateBroadPhaseEntries();
+
 	const int slotCount{ static_cast<int>(slots.size()) };
 	for (int indexA = 0; indexA < slotCount; indexA++)
 	{
 		const BodySlot& slotA{ slots[indexA] };
 		if (!slotA.isAlive) continue;
 
-		// 同じ組を2回調べないようBは必ずAより後ろの番号から始める
+		// 木をたどって囲む箱がAと重なるAより後ろの番号のBodyだけを小さい順に受け取る(同じ組を二回調べない)
+		QueryBroadPhase(ComputeBodyBounds(slotA.data), indexA, broadPhaseCandidates);
 		for (int indexB = indexA + 1; indexB < slotCount; indexB++)
 		{
 			const BodySlot& slotB{ slots[indexB] };
-			if (!slotB.isAlive) continue;
 
 			// Dynamicを含む組は押し合うので調べる トリガーを含む組は通知の溜めに調べる(両方staticの組は動かないので除く)
 			const bool hasDynamic{ slotA.data.motionType == MotionType::Dynamic || slotB.data.motionType == MotionType::Dynamic };
@@ -1524,20 +1528,117 @@ void PhysicsSystem::UpdateBroadPhaseEntries()
 
 BodyBounds PhysicsSystem::ComputeBodyBounds(const BodyData& _body)
 {
+	// 三角形の集まりと高さの講師は登録時に覚えたローカルの箱を使う
+	const BodyBounds* localBounds{ nullptr };
+	if (_body.shape.index() == TRIANGLE_MESH_SHAPE_INDEX)
+	{
+		const int meshIndex{ UnpackIndex(std::get<TriangleMeshShape>(_body.shape).mesh.GetRaw(PassKey{})) };
+		if (meshIndex >= 0 && meshIndex < static_cast<int>(triangleMeshSlots.size())) localBounds = &triangleMeshSlots[meshIndex].data.localBounds;
+	}
+	else if (_body.shape.index() == HEIGHT_FIELD_SHAPE_INDEX)
+	{
+		const int meshIndex{ UnpackIndex(std::get<HeightFieldShape>(_body.shape).heightField.GetRaw(PassKey{})) };
+		if (meshIndex >= 0 && meshIndex < static_cast<int>(heightFieldSlots.size())) localBounds = &heightFieldSlots[meshIndex].data.localBounds;
+	}
+	else
+	{
+		// 球、カプセル、箱はワールドへ直した形から求める
+		const Shape worldShape{ ToWorldShape(_body) };
+		return std::visit([](const auto& _shape) { return GetBounds(_shape); }, worldShape);
+	}
 
+	// 見つからない場合はBodyの位置だけの箱にする
+	if (!localBounds) return BodyBounds{ _body.position, _body.position };
+
+	// ローカルの箱を Bodyの回転で回っている箱とみなして囲む箱を求める
+	const Vector3 localCenter{ (localBounds->min + localBounds->max) * 0.5f };
+	const Vector3 halfSize{ (localBounds->max - localBounds->min) * 0.5f };
+	return GetBounds(Box{ ToWorldPoint(localCenter, _body), halfSize, _body.rotation });
 }
 
 int PhysicsSystem::FindBroadPhaseSplit(int _first, int _last)
 {
+	// 両端の番号が同じなら違う桁がないので真ん中で分ける
+	const std::uint32_t firstCode{ broadPhaseEntries[_first].mortonCode };
+	const std::uint32_t lastCode{ broadPhaseEntries[_last].mortonCode };
+	if (firstCode == lastCode) return (_first + _last) / 2;
 
+	// 両端の番号で一番上の違う桁を探す
+	int bit{ MORTON_BIT_COUNT - 1 };
+	while ((((firstCode ^ lastCode) >> bit) & 1u) == 0u)
+	{
+		bit--;
+	}
+
+	// 並んでいるのでその桁が0の物が前に集まる 0が最後の番号を二分探索する
+	int low{ _first }; // その桁が0だとわかっている番号
+	int high{ _last }; // その桁が1だとわかっている番号
+	while (high - low > 1)
+	{
+		int middle{ (low + high) / 2 };
+		if (((broadPhaseEntries[middle].mortonCode >> bit) & 1u) == 0u) low = middle;
+		else high = middle;
+	}
+	return low;
 }
 
 int PhysicsSystem::BuildBroadPhaseNode(int _first, int _last)
 {
+	// 先に自分の位置をもつ(下のノードを作ると一覧が伸びるため参照ではなく番号で覚えなければならない)
+	const int nodeIndex{ static_cast<int>(broadPhaseNodes.size()) };
+	broadPhaseNodes.push_back(BroadPhaseNode{});
 
+	// 一つだけなら葉
+	if (_first == _last)
+	{
+		broadPhaseNodes[nodeIndex].entryIndex = _first;
+		broadPhaseNodes[nodeIndex].bounds = broadPhaseEntries[_first].bounds;
+		return nodeIndex;
+	}
+
+	// 2つに分けてそれぞれの節を作る
+	const int split{ FindBroadPhaseSplit(_first, _last) };
+	const int left{ BuildBroadPhaseNode(_first, split) };
+	const int right{ BuildBroadPhaseNode(split + 1, _last) };
+
+	// 自分の箱は2つの子の箱を両方囲む箱
+	const BodyBounds& leftBounds{ broadPhaseNodes[left].bounds };
+	const BodyBounds& rightBounds{ broadPhaseNodes[right].bounds };
+	broadPhaseNodes[nodeIndex].left = left;
+	broadPhaseNodes[nodeIndex].right = right;
+	// 左側の箱を右側の指定点まで含めた箱に拡張する関数を使って両方の箱が入った箱にする(minを入れて拡張してからmaxにすることによって確実に入るようにしている)
+	broadPhaseNodes[nodeIndex].bounds = ExpandBounds(ExpandBounds(leftBounds, rightBounds.min), rightBounds.max);
+	return nodeIndex;
 }
 
 void PhysicsSystem::QueryBroadPhase(const BodyBounds& _bounds, int _minBodyIndex, std::vector<int>& _result)
 {
+	_result.clear();
+	if (broadPhaseNodes.empty()) return;
 
+	// rootから始めて後で調べる節を積みながらたどる
+	broadPhaseStack.clear();
+	broadPhaseStack.push_back(0); // root
+	while (!broadPhaseNodes.empty())
+	{
+		const BroadPhaseNode& node{ broadPhaseNodes[broadPhaseStack.back()] };
+		broadPhaseStack.pop_back();
+
+		// 箱が重ならなければ この節より下は全部飛ばす
+		if (!IsBoundsOverlapped(node.bounds, _bounds)) continue;
+
+		// 葉ならBodyを受け取る ここで自分より大きいものを受け取り後でsortすることで小さい順を保証できる
+		if (node.entryIndex >= 0)
+		{
+			const int bodyIndex{ broadPhaseEntries[node.entryIndex].bodyIndex };
+			if (bodyIndex > _minBodyIndex) _result.push_back(bodyIndex);
+			continue;
+		}
+
+		broadPhaseStack.push_back(node.left);
+		broadPhaseStack.push_back(node.right);
+	}
+
+	// 通知が番号の小さい順を前提にしているので並べ替える
+	std::sort(_result.begin(), _result.end());
 }
