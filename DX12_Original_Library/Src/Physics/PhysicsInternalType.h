@@ -33,13 +33,18 @@ struct BodySlot
 	bool isAlive{ false }; // 生存フラグ
 };
 
-// Shapeの並びの中のTriangleMeshShapeの番号(shape.index()と比べる)
-constexpr std::size_t TRIANGLE_MESH_SHAPE_INDEX{ 3 };
+// Bodyを囲む軸に沿った箱
+struct BodyBounds
+{
+	Vector3 min{ Vector3::Zero }; // 最小の角
+	Vector3 max{ Vector3::Zero }; // 最大の角
+};
 
 // 三角形の集まり一つ分のデータ
 struct TriangleMeshData
 {
 	std::vector<Triangle> triangles{}; // Bodyのローカル空間の三角形
+	BodyBounds localBounds{}; // 全部の頂点を囲むローカルの箱(絞り込みで使う)
 };
 
 // 三角形の集まり一つ分のスロット
@@ -59,6 +64,7 @@ struct HeightFieldData
 	int countX{ 0 }; // X方向の点の数
 	int countZ{ 0 }; // Z方向の点の数
 	float cellSize{ 0.0f }; // 升の一辺の長さ
+	BodyBounds localBounds{}; // 格子全体を囲むローカルの箱(絞り込みで使う)
 	std::vector<float> heights{}; // 高さの並び heights[z * countX + x]
 };
 
@@ -96,3 +102,26 @@ struct ContactPair
 	std::uint64_t userDataB{ 0 }; // BのuserData
 };
 
+// 絞り込みで並べ替える一つ分
+struct BroadPhaseEntry
+{
+	std::uint32_t mortonCode{ 0 }; // 箱の中心から作ったMorton番号
+	int bodyIndex{ 0 }; // slotsの中の番号
+	BodyBounds bounds{}; // Bodyを囲む箱
+};
+
+// 絞り込みを行うnodeの一つ分
+struct BroadPhaseNode
+{
+	BodyBounds bounds{}; // この節より下の全部を囲む箱
+	int left{ -1 }; // 左の子の番号(葉は-1)
+	int right{ -1 }; // 右の子の番号(葉は-1)
+	int entryIndex{ -1 }; // 葉が指すbroadPhaseEntriesの番号(葉でなければ-1)
+};
+
+// 絞り込みで見つけた細かく調べる組一つ分
+struct BroadPhasePair
+{
+	int indexA{ 0 }; // slotsの中の小さいほうの番号
+	int indexB{ 0 }; // slotsの中の大きいほうの番号
+};

@@ -483,6 +483,18 @@
     <ClInclude Include="Src\Collision\CollisionConstant.h">
       <Filter>Src\Collision</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Physics\PhysicsValidation.h">
+      <Filter>Src\Physics</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Physics\PhysicsShapeTransform.h">
+      <Filter>Src\Physics</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Physics\PhysicsContactDispatch.h">
+      <Filter>Src\Physics</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Physics\PhysicsSolver.h">
+      <Filter>Src\Physics</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Math\Vector\Vector2.cpp">
@@ -706,6 +718,18 @@
     </ClCompile>
     <ClCompile Include="Src\Facade\Physics.cpp">
       <Filter>Src\Facade</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Physics\PhysicsValidation.cpp">
+      <Filter>Src\Physics</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Physics\PhysicsShapeTransform.cpp">
+      <Filter>Src\Physics</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Physics\PhysicsContactDispatch.cpp">
+      <Filter>Src\Physics</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Physics\PhysicsSolver.cpp">
+      <Filter>Src\Physics</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
