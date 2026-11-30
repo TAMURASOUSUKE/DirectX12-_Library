@@ -388,6 +388,13 @@ void PhysicsSystem::Step(float _deltaTime)
 		if (!slot.isAlive) continue;
 		BodyData& data{ slot.data };
 		if (data.motionType == MotionType::Dynamic && data.isGravityEnabled) data.velocity += gravity * _deltaTime;
+		// 角速度で向きをすすめる(回す軸 = 角速度の向き 回す角度 = 角速度の大きさ * 時間)
+		const float angularSpeed{ data.angularVelocity.Length() };
+		if (angularSpeed > Math::EPSILON)
+		{
+			const Quaternion turn{ Quaternion::FromAxisAngle(data.angularVelocity / angularSpeed, angularSpeed * _deltaTime) };
+			data.rotation = Quaternion::Normalized(turn * data.rotation);
+		}
 	}
 
 	// 今の位置で接触を調べる
@@ -964,6 +971,30 @@ void PhysicsSystem::PushContact(int _indexA, int _indexB, const ShapeToShapeResu
 void PhysicsSystem::SolveVelocities()
 {
 	const int contactCount{ static_cast<int>(contacts.size()) };
+
+	// 繰り返しの前に接触ごとの腕と動きやすさを求める(繰り返しの間は位置と向きが変わらないので1回でよい)
+	for (int i = 0; i < contactCount; i++)
+	{
+		ContactSolveData& solve{ contactSolveData[i] };
+		if (!solve.isSolved) continue;
+
+		// 点が無い接触は押し戻せない
+		const ShapeToShapeResult& result{ contacts[i].shapeToShapeResult };
+		if (result.pointCount <= 0)
+		{
+			solve.isSolved = false;
+			continue;
+		}
+
+		const BodyData& bodyA{ slots[solve.indexA].data };
+		const BodyData& bodyB{ slots[solve.indexB].data };
+		solve.armA = result.points[0].worldPosition - bodyA.position;
+		solve.armB = result.points[0].worldPosition - bodyB.position;
+		solve.normalInverseMass = GetInverseMassAt(bodyA, solve.armA, result.normal) + GetInverseMassAt(bodyB, solve.armB, result.normal);
+		solve.tangentInverseMass1 = GetInverseMassAt(bodyA, solve.armA, solve.tangent1) + GetInverseMassAt(bodyB, solve.armB, solve.tangent1);
+		solve.tangentInverseMass2 = GetInverseMassAt(bodyA, solve.armA, solve.tangent2) + GetInverseMassAt(bodyB, solve.armB, solve.tangent2);
+	}
+
 	for (int iteration = 0; iteration < SOLVER_ITERATION_COUNT; iteration++)
 	{
 		for (int i = 0; i < contactCount; i++)
@@ -975,30 +1006,30 @@ void PhysicsSystem::SolveVelocities()
 			BodyData& bodyB{ slots[solve.indexB].data };
 			const Vector3 normal{ contacts[i].shapeToShapeResult.normal };
 
-			// 法線の向きの相対速度 負ならAとBが近づいている
-			const float normalSpeed{ Vector3::Dot(bodyB.velocity - bodyA.velocity, normal) };
+			// 接触点同士の法線の向きの相対速度 負ならAとBが近づいてくる
+			const float normalSpeed{ Vector3::Dot(GetPointVelocity(bodyB, solve.armB) - GetPointVelocity(bodyA, solve.armA), normal) };
 			// 近づく速さをちょうど0にする力積
-			float normalImpulse{ -normalSpeed / solve.inverseMassSum };
+			float normalImpulse{ -normalSpeed / solve.normalInverseMass };
 			// 合計が負(引っ張り合う向き)にならないように切る
 			const float previousNormalImpulse{ solve.normalImpulse };
 			solve.normalImpulse = (std::max)(previousNormalImpulse + normalImpulse, 0.0f);
 			normalImpulse = solve.normalImpulse - previousNormalImpulse;
-			ApplyImpulse(bodyA, bodyB, normal * normalImpulse);
+			ApplyImpulse(bodyA, bodyB, solve.armA, solve.armB, normal * normalImpulse);
 
 			// 摩擦 : 滑る速さを打ち消す ただし「摩擦の強さ × 押し付ける力積」まで
 			const float maxFriction{ solve.friction * solve.normalImpulse };
-			const auto solveTangent = [&](const Vector3& _tangent, float& _accumulated)
+			const auto solveTangent = [&](const Vector3& _tangent, float _inverseMass, float& _accumulated)
 				{
-					const float tangentSpeed{ Vector3::Dot(bodyB.velocity - bodyA.velocity, _tangent) };
-					float tangentImpulse{ -tangentSpeed / solve.inverseMassSum };
+					const float tangentSpeed{ Vector3::Dot(GetPointVelocity(bodyB, solve.armB) - GetPointVelocity(bodyA, solve.armA), _tangent) };
+					float tangentImpulse{ -tangentSpeed / _inverseMass };
 					const float previous{ _accumulated };
 					_accumulated = std::clamp(previous + tangentImpulse, -maxFriction, maxFriction);
 					tangentImpulse = _accumulated - previous;
-					ApplyImpulse(bodyA, bodyB, _tangent * tangentImpulse);
+					ApplyImpulse(bodyA, bodyB, solve.armA, solve.armB, _tangent * tangentImpulse);
 				};
 
-			solveTangent(solve.tangent1, solve.tangentImpulse1);
-			solveTangent(solve.tangent2, solve.tangentImpulse2);
+			solveTangent(solve.tangent1, solve.tangentInverseMass1, solve.tangentImpulse1);
+			solveTangent(solve.tangent2, solve.tangentInverseMass2, solve.tangentImpulse2);
 		}
 	}
 }
@@ -1307,6 +1338,7 @@ bool PhysicsSystem::MoveCharacter(const Capsule& _capsule, Vector3 _move, const 
 
 	const Vector3 up{ Vector3::Normalized(_setting.upDirection) };
 	const float groundNormalUp{ std::cos(_setting.slopeLimit) }; // 地面とみなす法線が上へ向く量の下限
+	const float walkableNormalUp{ _setting.isSlopeLimitEnabled ? groundNormalUp : Math::EPSILON }; 	// 歩ける地面とみなす下限(坂の制限を使わない時は 少しでも上を向いた面を地面とみなす)
 	Vector3 moved{ Vector3::Zero }; // ここまで動いた量
 	Vector3 remaining{ _move }; // まだ動いていない量
 	Vector3 previousNormal{ Vector3::Zero }; // 一つ前に沿わせた面の法線
@@ -1337,7 +1369,7 @@ bool PhysicsSystem::MoveCharacter(const Capsule& _capsule, Vector3 _move, const 
 		if (normalUp <= -groundNormalUp) _result.isCeilingHit = true;
 
 		// 歩ける地面は下向きの分を支える(坂などに立っている時のずり落ち防止)
-		if (normalUp >= groundNormalUp)
+		if (normalUp >= walkableNormalUp)
 		{
 			const float restUp{ Vector3::Dot(rest, up) }; // 残りが上に向いている量
 			if (restUp < 0.0f) rest -= up * restUp;
@@ -1380,10 +1412,13 @@ bool PhysicsSystem::MoveCharacter(const Capsule& _capsule, Vector3 _move, const 
 		probeDistance = (std::max)(probeDistance, (std::min)(neededDistance, _setting.maxGroundProbeDistance));
 	}
 
+	// 坂の制限を使わない時は どの角度の坂でも下れるよう 上限まで調べる
+	if (Vector3::Dot(_move, up) < 0.0f && !_setting.isSlopeLimitEnabled) probeDistance = (std::max)(probeDistance, _setting.maxGroundProbeDistance);
+
 	// 動いたあとの位置から下へ短く調べる
 	const Capsule movedCapsule{ _capsule.startPos + moved, _capsule.endPos + moved, _capsule.radius };
 	RaycastResult ground{};
-	if (Sweep(movedCapsule, -up, probeDistance, ground, _setting.collisionMask, _setting.ignoreBody) && Vector3::Dot(ground.normal, up) >= groundNormalUp)
+	if (Sweep(movedCapsule, -up, probeDistance, ground, _setting.collisionMask, _setting.ignoreBody) && Vector3::Dot(ground.normal, up) >= walkableNormalUp)
 	{
 		_result.isGrounded = true;
 		_result.groundNormal = ground.normal;

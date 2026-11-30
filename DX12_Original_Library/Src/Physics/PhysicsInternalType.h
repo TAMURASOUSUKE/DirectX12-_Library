@@ -95,7 +95,7 @@ struct ContactSolveData
 	float tangentImpulse2{ 0.0f }; // 向き2に与えた摩擦の力積の合計
 	float inverseMassSum{ 0.0f }; // 2つの質量の逆数の合計
 	float friction{ 0.0f }; // この組の摩擦の強さ
-	bool isSolved{ false }; // 押し戻す組か(トリガーはfalse)
+	bool isSolved{ false }; // 押し戻す組か(トリガーはfalse) 
 };
 
 // 触れている組一つ分(前のStepと比べるために持つ)

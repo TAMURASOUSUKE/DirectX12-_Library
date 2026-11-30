@@ -1189,6 +1189,7 @@ std::vector<TestBody> MakeTestBodies()
 	sphereDesc.shapeData = Sphere{ Vector3::Zero, 0.5f };
 	sphereDesc.position = { -2.0f, 5.0f, 0.0f };
 	sphereDesc.motionType = MotionType::Dynamic;
+	sphereDesc.friction = 0.6f; // 摩擦がないと力積が回転へ伝わらず滑るだけになる
 	bodies.push_back({ "Dynamic Sphere", sphereDesc, { 0.2f, 1.0f, 0.3f, 1.0f } });
 
 	// 重力を切って初速だけで動く箱
@@ -1258,6 +1259,7 @@ std::vector<TestBody> MakeTestBodies()
 	tentDesc.shapeData = TriangleMeshShape{ Physics::CreateTriangleMesh(TENT_VERTICES, TENT_INDICES) };
 	tentDesc.position = TENT_POSITION;
 	tentDesc.motionType = MotionType::Static;
+	tentDesc.friction = 0.6f; // 斜面の上の球が転がるように摩擦を付ける(組の摩擦は2つの値から決まるので山にも要る)
 	bodies.push_back({ "Static Mesh", tentDesc, { 0.9f, 0.9f, 0.5f, 1.0f } });
 
 	// 左の斜面へ落ちる球(面に当たる 法線が斜面の向きを向くかを見る)
@@ -1265,6 +1267,7 @@ std::vector<TestBody> MakeTestBodies()
 	faceSphereDesc.shapeData = Sphere{ Vector3::Zero, 0.4f };
 	faceSphereDesc.position = { TENT_POSITION.x - 1.0f, 4.0f, -1.0f };
 	faceSphereDesc.motionType = MotionType::Dynamic;
+	faceSphereDesc.friction = 0.6f; // 斜面を転がるように摩擦を付ける(下の2つの球はこの設定を写すので同じになる)
 	bodies.push_back({ "Sphere on mesh face", faceSphereDesc, { 0.4f, 1.0f, 0.6f, 1.0f } });
 
 	// 稜線の真上から落ちる球(辺に当たる)
@@ -1305,6 +1308,7 @@ std::vector<TestBody> MakeTestBodies()
 	fieldSphereDesc.shapeData = Sphere{ Vector3::Zero, 0.4f };
 	fieldSphereDesc.position = { FIELD_POSITION.x + 3.0f, 4.0f, FIELD_POSITION.z + 6.5f };
 	fieldSphereDesc.motionType = MotionType::Dynamic;
+	fieldSphereDesc.friction = 0.6f; // 坂を転がるように摩擦を付ける
 	bodies.push_back({ "Sphere on field", fieldSphereDesc, { 0.4f, 1.0f, 0.6f, 1.0f } });
 
 	// 坂の上へ落ちるカプセル
@@ -1376,6 +1380,14 @@ void DrawShape(const Sphere& _sphere, const BodyState& _state, Vector4 _color)
 	// 始点と終点が同じCapsuleは球として描かれる
 	const Vector3 center{ _state.position + _state.rotation.RotateVector(_sphere.center) };
 	Gfx::DrawCapsule3D(center, center, _sphere.radius, _color, Primitive3DStyle::DebugLine);
+
+	// 球は回っても形が変わらないので Bodyの向きに合わせた3本の線を中へ描いて 回っているのが見えるようにする
+	const Vector3 axisX{ _state.rotation.RotateVector(Vector3::Right) * _sphere.radius };
+	const Vector3 axisY{ _state.rotation.RotateVector(Vector3::Up) * _sphere.radius };
+	const Vector3 axisZ{ _state.rotation.RotateVector(Vector3::Forward) * _sphere.radius };
+	Gfx::DrawLine3D(center - axisX, center + axisX, { 1.0f, 0.3f, 0.3f, 1.0f });
+	Gfx::DrawLine3D(center - axisY, center + axisY, { 0.3f, 1.0f, 0.3f, 1.0f });
+	Gfx::DrawLine3D(center - axisZ, center + axisZ, { 0.3f, 0.5f, 1.0f, 1.0f });
 }
 
 void DrawShape(const Capsule& _capsule, const BodyState& _state, Vector4 _color)

@@ -99,7 +99,7 @@ struct CharacterMoveSetting
 {
 	Vector3 upDirection{ Vector3::Up }; // 上の向き(重力の逆) 長さは1でなくてよい
 	float slopeLimit{ 45.0f * Math::DEG_TO_RAD }; // 登れる坂の角度の上限(ラジアン) 接地の判定にも使う
-	bool isSlopeLimitEnabled{ true }; // 急な坂を壁として扱うか
+	bool isSlopeLimitEnabled{ true }; // 急な坂を壁として扱うか(falseなら少しでも上を向いた面を地面とみなす)
 	float skinWidth{ 0.02f }; // 面との間に空けておく隙間
 	float groundProbeDistance{ 0.05f }; // 接地を調べる時に下へ進める距離(skinWidthより大きくする)
 	float maxGroundProbeDistance{ 0.3f }; // 下る時に自動で伸ばす距離の上限(これを超える速さで下ると地面を離れて浮く)
