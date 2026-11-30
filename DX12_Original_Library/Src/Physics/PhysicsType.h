@@ -63,6 +63,7 @@ struct BodyDesc
 	float friction{ 0.0f }; // 摩擦
 	bool isTrigger{ false }; // トリガーか
 	bool isGravityEnabled{ true }; // 重力を使うか
+	bool isRotationEnabled{ true }; // 接触で回るか(falseなら向きが変わらない)
 	std::uint32_t layer{ 1u << 0 }; // 自分のレイヤーを表す
 	std::uint32_t collisionMask{ 0xFFFFFFFF }; // どのレイヤーとあたり判定を行うかを表す
 	std::uint64_t userData{ 0 }; // 誰に当たったかを返す際に使うユーザーが定義する値(ID)
@@ -98,7 +99,7 @@ struct CharacterMoveSetting
 {
 	Vector3 upDirection{ Vector3::Up }; // 上の向き(重力の逆) 長さは1でなくてよい
 	float slopeLimit{ 45.0f * Math::DEG_TO_RAD }; // 登れる坂の角度の上限(ラジアン) 接地の判定にも使う
-	bool isSlopeLimitEnabled{ true }; // 急な坂を壁として扱うか
+	bool isSlopeLimitEnabled{ true }; // 急な坂を壁として扱うか(falseなら少しでも上を向いた面を地面とみなす)
 	float skinWidth{ 0.02f }; // 面との間に空けておく隙間
 	float groundProbeDistance{ 0.05f }; // 接地を調べる時に下へ進める距離(skinWidthより大きくする)
 	float maxGroundProbeDistance{ 0.3f }; // 下る時に自動で伸ばす距離の上限(これを超える速さで下ると地面を離れて浮く)

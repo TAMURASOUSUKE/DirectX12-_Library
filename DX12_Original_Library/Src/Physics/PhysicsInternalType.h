@@ -15,6 +15,8 @@ struct BodyData
 	Quaternion rotation{ Quaternion::Identity }; // 今の回転
 	Vector3 velocity{ Vector3::Zero }; // 現在の速度
 	Vector3 angularVelocity{ Vector3::Zero }; // 現在の角速度
+	Vector3 inertiaInverse{ Vector3::Zero }; // 主軸ごとの慣性の逆数(回らないBodyは0)
+	Quaternion inertiaRotation{ Quaternion::Identity }; // 主軸の向き(Bodyのローカル)
 	float massInverse{ 0.0f }; // 質量の逆数(StaticとKinematicは0)
 	float friction{ 0.0f }; // 摩擦
 	MotionType motionType{ MotionType::Static }; // 動かし方
@@ -83,12 +85,17 @@ struct ContactSolveData
 	int indexB{ 0 }; // slotsの中のBの番号
 	Vector3 tangent1{ Vector3::Zero }; // 法線に垂直な向き1(摩擦をかける向き)
 	Vector3 tangent2{ Vector3::Zero }; // 法線に垂直な向き2
+	Vector3 armA{ Vector3::Zero }; // Aの中心から接触点までの腕
+	Vector3 armB{ Vector3::Zero }; // Bの中心から接触点までの腕
+	float normalInverseMass{ 0.0f }; // 法線の向きの動きやすさ(質量の逆数と回転の分の合計)
+	float tangentInverseMass1{ 0.0f }; // 向き1の動きやすさ
+	float tangentInverseMass2{ 0.0f }; // 向き2の動きやすさ
 	float normalImpulse{ 0.0f }; // 法線の向きに与えた力積の合計
 	float tangentImpulse1{ 0.0f }; // 向き1に与えた摩擦の力積の合計
 	float tangentImpulse2{ 0.0f }; // 向き2に与えた摩擦の力積の合計
 	float inverseMassSum{ 0.0f }; // 2つの質量の逆数の合計
 	float friction{ 0.0f }; // この組の摩擦の強さ
-	bool isSolved{ false }; // 押し戻す組か(トリガーはfalse)
+	bool isSolved{ false }; // 押し戻す組か(トリガーはfalse) 
 };
 
 // 触れている組一つ分(前のStepと比べるために持つ)

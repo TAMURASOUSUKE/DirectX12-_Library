@@ -124,6 +124,14 @@ void DrawShape(const Sphere& _sphere, const BodyState& _state, Vector4 _color)
 	// 始点と終点が同じCapsuleは球として描かれる
 	const Vector3 center{ _state.position + _state.rotation.RotateVector(_sphere.center) };
 	Gfx::DrawCapsule3D(center, center, _sphere.radius, _color, Primitive3DStyle::DebugLine);
+
+	// 球は回っても形が変わらないので Bodyの向きに合わせた3本の線を中へ描いて 回っているのが見えるようにする
+	const Vector3 axisX{ _state.rotation.RotateVector(Vector3::Right) * _sphere.radius };
+	const Vector3 axisY{ _state.rotation.RotateVector(Vector3::Up) * _sphere.radius };
+	const Vector3 axisZ{ _state.rotation.RotateVector(Vector3::Forward) * _sphere.radius };
+	Gfx::DrawLine3D(center - axisX, center + axisX, { 1.0f, 0.3f, 0.3f, 1.0f });
+	Gfx::DrawLine3D(center - axisY, center + axisY, { 0.3f, 1.0f, 0.3f, 1.0f });
+	Gfx::DrawLine3D(center - axisZ, center + axisZ, { 0.3f, 0.5f, 1.0f, 1.0f });
 }
 
 void DrawShape(const Capsule& _capsule, const BodyState& _state, Vector4 _color)
