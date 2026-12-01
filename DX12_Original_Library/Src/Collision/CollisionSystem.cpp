@@ -60,7 +60,56 @@ namespace
 		return false; // 回数の上限まで触れなかった
 	}
 
+	// 箱の6面の内外向きの法線が_directionに一番向いている面を探す
+	BoxFace FindBoxFace(const Box& _box, const std::array<Vector3, 3>& _axes, const Vector3& _direction)
+	{
+		const std::array<float, 3> half{ _box.halfSize.x, _box.halfSize.y, _box.halfSize.z };
+		int bestAxis{ 0 };
+		float bestFacing{ -1.0f };
+		for (int i = 0; i < 3; i++)
+		{
+			const float facing{ std::abs(Vector3::Dot(_axes[i], _direction)) };
+			if (facing <= bestFacing) continue;
+			bestFacing = facing;
+			bestAxis = i;
+		}
 
+		// 軸の正の側の面か負の側の面か
+		const float sign{ Vector3::Dot(_axes[bestAxis], _direction) >= 0.0f ? 1.0f : -1.0f };
+		const int axisU{ (bestAxis + 1) % 3 };
+		const int axisV{ (bestAxis + 2) % 3 };
+		BoxFace face{};
+		face.center = _box.center + _axes[bestAxis] * (half[bestAxis] * sign);
+		face.normal = _axes[bestAxis] * sign;
+		face.axisU = _axes[axisU];
+		face.axisV = _axes[axisV];
+		face.halfU = half[axisU];
+		face.halfV = half[axisV];
+		return face;
+	}
+
+	// 多角形を平面で切り、平面の内側(法線と逆の側)だけを残す 残った頂点の数を返す
+	int ClipPolygon(const std::array<Vector3, MAX_CLIP_POINT_COUNT>& _points, int _pointCount, const Vector3& _planePoint, const Vector3& _planeNormal, 
+		std::array<Vector3, MAX_CLIP_POINT_COUNT>& _outPoints)
+	{
+		int outCount{ 0 };
+		for (int i = 0; i < _pointCount; i++)
+		{
+			const Vector3& current{ _points[i] };
+			const Vector3& next{ _points[(i + 1) % _pointCount] };
+			const float currentDistance{ Vector3::Dot(current - _planePoint, _planeNormal) }; // 正なら平面の外
+			const float nextDistance{ Vector3::Dot(next - _planePoint, _planeNormal) };
+
+			// 内側の頂点は残す
+			if (currentDistance <= 0.0f && outCount < MAX_CLIP_POINT_COUNT) _outPoints[outCount++] = current;
+
+			// 辺が平面をまたぐなら 平面との交点を足す
+			const bool isCrossing{ (currentDistance < 0.0f && nextDistance > 0.0f) || (currentDistance > 0.0f && nextDistance < 0.0f) };
+			// 辺が平面を交差しているので片方が負である点から引き算で合計を出して現在の長さを割ることで比率を出せる
+			if (isCrossing && outCount < MAX_CLIP_POINT_COUNT) _outPoints[outCount++] = current + (next - current) * (currentDistance / (currentDistance - nextDistance));
+		}
+		return outCount;
+	}
 }
 
 bool CollisionSystem::Intersect(Rect _rect01, Rect _rect02)
@@ -959,8 +1008,7 @@ bool CollisionSystem::ComputeShapeContact(Box _boxA, Box _boxB, ShapeToShapeResu
 			}
 		};
 
-	// OBB同士のSATで必要な15軸を調べる。
-	// 両Box自身の面法線6軸と、各軸同士の外積9軸。
+	// OBB同士のSATで必要な15軸を調べる 先に両Box自身の面法線6軸
 	for (const Vector3& axis : axesA)
 	{
 		consider(axis);
@@ -971,32 +1019,135 @@ bool CollisionSystem::ComputeShapeContact(Box _boxA, Box _boxB, ShapeToShapeResu
 		consider(axis);
 	}
 
-	for (const Vector3& a : axesA)
+	// 各軸同士の外積9軸 一番浅い軸になった時はどの辺の組だったかを覚えておく
+	int edgeAxisA{ -1 };
+	int edgeAxisB{ -1 };
+	for (int i = 0; i < 3; i++)
 	{
-		for (const Vector3& b : axesB)
+		for (int j = 0; j < 3; j++)
 		{
-			consider(Vector3::Cross(a, b));
+			const float overlapBefor{ smallestOverlap }; // 現状までの一番浅いところを覚えておく
+			consider(Vector3::Cross(axesA[i], axesB[j]));
+			if (smallestOverlap >= overlapBefor) continue; // 今の値が今までより浅いなら超える
+			edgeAxisA = i;
+			edgeAxisB = j;
 		}
 	}
 
 	const Vector3 normal{ -moveDirection }; // 動く方向の逆方向が法線になる
 	const float depth{ smallestOverlap };
+	_result.normal = normal;
+	_result.pointCount = 0;
 
-	// Aの中心から法線の向きに一番突き出た角まで進む
-	Vector3 deepestCorner{ _boxA.center };
-	for (int i = 0; i < 3; i++)
+	// 法線に一番向いている面をAとBそれぞれ選ぶ (Aは法線の向きBは法線と逆の向き)
+	const BoxFace faceA{ FindBoxFace(_boxA, axesA, normal) };
+	const BoxFace faceB{ FindBoxFace(_boxB, axesB, -normal) };
+	const float alignA{ Vector3::Dot(faceA.normal, normal) };
+	const float alignB{ Vector3::Dot(faceB.normal, -normal) };
+
+	// 面同士の接触 法線とそろっている方の面を基準にして相手の面をその枠で切り取る
+	if ((std::max)(alignA, alignB) >= BOX_FACE_ALIGN_MIN)
 	{
-		// この軸が法線の向きにどれだけ向いているか
-		const float facing{ Vector3::Dot(axesA[i], normal) };
-		// 向いているなら足す逆を向いているなら引く(半分の長さだけ軸の向きへ進む)
-		if (facing >= 0.0f) deepestCorner += axesA[i] * halfA[i];
-		else deepestCorner -= axesA[i] * halfA[i];
+		const bool isReferenceA{ alignA >= alignB };
+		const BoxFace& reference{ isReferenceA ? faceA : faceB };
+
+		// 相手の箱の面のうち 基準と向かい合っている面
+		const BoxFace incident{ isReferenceA ? FindBoxFace(_boxB, axesB, -reference.normal) : FindBoxFace(_boxA, axesA, -reference.normal) };
+
+		// 相手の面の4つの角
+		std::array<Vector3, MAX_CLIP_POINT_COUNT> polygon{};
+		std::array<Vector3, MAX_CLIP_POINT_COUNT> clipped{};
+		const Vector3 incidentU{ incident.axisU * incident.halfU };
+		const Vector3 incidentV{ incident.axisV * incident.halfV };
+		polygon[0] = incident.center + incidentU + incidentV;
+		polygon[1] = incident.center - incidentU + incidentV;
+		polygon[2] = incident.center - incidentU - incidentV;
+		polygon[3] = incident.center + incidentU - incidentV;
+		int polygonCount{ 4 };
+
+		// 基準の面の4つの辺の外側を切り落とす
+		const Vector3 referenceU{ reference.axisU * reference.halfU };
+		const Vector3 referenceV{ reference.axisV * reference.halfV };
+		polygonCount = ClipPolygon(polygon, polygonCount, reference.center + referenceU, reference.axisU, clipped);
+		polygonCount = ClipPolygon(clipped, polygonCount, reference.center - referenceU, -reference.axisU, polygon);
+		polygonCount = ClipPolygon(polygon, polygonCount, reference.center + referenceV, reference.axisV, clipped);
+		polygonCount = ClipPolygon(clipped, polygonCount, reference.center - referenceV, -reference.axisV, polygon);
+
+		// 基準の面より内側に入っている点だけが接触点 深さは面からの距離
+		std::array<CollisionPoint, MAX_CLIP_POINT_COUNT> candidates{};
+		int candidateCount{ 0 };
+		for (int i = 0; i < polygonCount; i++)
+		{
+			const float distance{ Vector3::Dot(polygon[i] - reference.center, reference.normal) };
+			if (distance > 0.0f) continue;
+			// 点は相手の表面にあるので深さの半分だけ基準の面の側へすすめると二つの表面の真ん中になる
+			candidates[candidateCount++] = CollisionPoint{ polygon[i] + reference.normal * (-distance * 0.5f), -distance };
+		}
+
+		if (candidateCount <= static_cast<int>(MAX_CONTACT_POINT_COUNT))
+		{
+			for (int i = 0; i < candidateCount; i++)
+			{
+				_result.points[i] = candidates[i];
+			}
+			_result.pointCount = candidateCount;
+		}
+		else
+		{
+			// 4つを超えたら面の対角の4つの向きに一番遠い点を1つずつ残す(広い範囲で支える)
+			const std::array<Vector3, 4> directions{ reference.axisU + reference.axisV, reference.axisU - reference.axisV, -reference.axisU + reference.axisV, -reference.axisU - reference.axisV };
+			for (const Vector3& direction : directions)
+			{
+				int farthest{ 0 };
+				for (int i = 1; i < candidateCount; i++)
+				{
+					// i番目の点の方が今の一番よりdirectionの向きへ遠くへあるか
+					if (Vector3::Dot(candidates[i].worldPosition, direction) > Vector3::Dot(candidates[farthest].worldPosition, direction)) farthest = i;
+				}
+				_result.points[_result.pointCount++] = candidates[farthest]; // 一番遠かった点を接触点として残す
+			}
+		}
+		if (_result.pointCount > 0) return true;
 	}
 
-	// 角はAの表面なので、深さの半分だけ戻すと2つの表面の真ん中になる
-	const Vector3 pointPosition{ deepestCorner - normal * (depth * 0.5f) };
-	_result.normal = normal;
-	_result.points[0] = CollisionPoint{ pointPosition, depth };
+		// 辺どうしの接触 二本の辺の一番近い点どうしの真ん中を接触点にする
+		if (edgeAxisA >= 0)
+		{
+			// 辺の真ん中の点(辺の向き以外の2軸は相手に近い側の端へ進む)
+			Vector3 edgePointA{ _boxA.center };
+			Vector3 edgePointB{ _boxB.center };
+			for (int  i = 0; i < 3; i++)
+			{
+				if (i != edgeAxisA) edgePointA += axesA[i] * (Vector3::Dot(axesA[i], normal) >= 0.0f ? halfA[i] : -halfA[i]);
+				if (i != edgeAxisB) edgePointB += axesB[i] * (Vector3::Dot(axesB[i], -normal) >= 0.0f ? halfB[i] : -halfB[i]);
+			}
+
+			// 2本の直線の一番近い点(辺の長さへ収める)
+			const Vector3 directionA{ axesA[edgeAxisA] };
+			const Vector3 directionB{ axesB[edgeAxisB] };
+			const Vector3 between{ edgePointA - edgePointB };
+			const float dotAB{ Vector3::Dot(directionA, directionB) };
+			const float dotA{ Vector3::Dot(directionA, between) };
+			const float dotB{ Vector3::Dot(directionB, between) };
+			// 最近点同士を結んだベクトルが両方のDirectionに対して垂直になる辺上の点までの割合を求めるための連立方程式を解いたときの分母
+			const float denominator{ 1 - dotAB * dotAB };
+			float lengthA{ 0.0f };
+			float lengthB{ 0.0f };
+			if (denominator > Math::EPSILON)
+			{
+				// 範囲を箱の枠の中に制限する
+				lengthA = std::clamp((dotAB * dotB - dotA) / denominator, -halfA[edgeAxisA], halfA[edgeAxisA]);
+				lengthB = std::clamp((dotB - dotAB * dotA) / denominator, -halfB[edgeAxisB], halfB[edgeAxisB]);
+			}
+
+			const Vector3 closestA{ edgePointA + directionA * lengthA };
+			const Vector3 closestB{ edgePointB + directionB * lengthB };
+			_result.points[0] = CollisionPoint{ (closestA + closestB) * 0.5f, depth };
+			_result.pointCount = 1;
+			return true;
+		}
+	// どちらでも点が作れなかった時は 2つの箱の中心の間に1点を置く
+	_result.points[0] = CollisionPoint{ (_boxA.center + _boxB.center) * 0.5f, depth };
 	_result.pointCount = 1;
 	return true;
 }

@@ -229,8 +229,10 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Src\Animation\AnimationSystem.h" />
+    <ClInclude Include="Src\Collision\ClosestPointFunction.h" />
     <ClInclude Include="Src\Collision\Collider.h" />
     <ClInclude Include="Src\Collision\CollisionConstant.h" />
+    <ClInclude Include="Src\Collision\CollisionInternalType.h" />
     <ClInclude Include="Src\Collision\CollisionType.h" />
     <ClInclude Include="Src\Collision\CollisionSystem.h" />
     <ClInclude Include="Src\Component\Camera.h" />
@@ -377,6 +379,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Animation\AnimationSystem.cpp" />
+    <ClCompile Include="Src\Collision\ClosestPointFunction.cpp" />
     <ClCompile Include="Src\Collision\CollisionSystem.cpp" />
     <ClCompile Include="Src\Component\Transform.cpp" />
     <ClCompile Include="Src\Core\TextEncoding.cpp" />

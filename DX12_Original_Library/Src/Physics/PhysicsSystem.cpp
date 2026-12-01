@@ -576,18 +576,6 @@ void PhysicsSystem::UpdateContacts()
 	// 囲む箱とMorton番号と木を作り直す
 	UpdateBroadPhaseEntries();
 
-	//const int slotCount{ static_cast<int>(slots.size()) };
-	//for (int indexA = 0; indexA < slotCount; indexA++)
-	//{
-	//	const BodySlot& slotA{ slots[indexA] };
-	//	if (!slotA.isAlive) continue;
-
-	//	// 木をたどって囲む箱がAと重なるAより後ろの番号のBodyだけを小さい順に受け取る(同じ組を二回調べない)
-	//	QueryBroadPhase(ComputeBodyBounds(slotA.data), indexA, broadPhaseCandidates);
-	//	for (int indexB : broadPhaseCandidates)
-	//	{
-	//		const BodySlot& slotB{ slots[indexB] };
-
 	// 探す側のbodyからのみ木へ聞き、細かく調べる組を集める
 	broadPhasePairs.clear();
 	const int slotCount{ static_cast<int>(slots.size()) };
@@ -650,20 +638,18 @@ void PhysicsSystem::UpdateContacts()
 			continue;
 		}
 
-		BodyToBodyResult contact{};
-		if (!ComputeBodyContact(slotA.data, slotB.data, contact.shapeToShapeResult)) continue;
-		contact.bodyA = BodyHandle{ PassKey{}, Pack(indexA, static_cast<int>(slotA.generation)) };
-		contact.bodyB = BodyHandle{ PassKey{}, Pack(indexB, static_cast<int>(slotB.generation)) };
-		contacts.push_back(contact);
-
-		ContactSolveData solve{};
-		solve.indexA = indexA;
-		solve.indexB = indexB;
-		solve.inverseMassSum = slotA.data.massInverse + slotB.data.massInverse;
-		solve.friction = std::sqrt(slotA.data.friction * slotB.data.friction);
-		solve.isSolved = !slotA.data.isTrigger && !slotB.data.isTrigger && solve.inverseMassSum > 0.0f;
-		MakeTangents(contact.shapeToShapeResult.normal, solve.tangent1, solve.tangent2);
-		contactSolveData.push_back(solve);
+		// 表から関数を選んで調べる 接触点が複数あれば点ごとに1行ずつ足す(解決は1行1点で行う)
+		ShapeToShapeResult result{};
+		if (!ComputeBodyContact(slotA.data, slotB.data, result)) continue;
+		for (int i = 0; i < result.pointCount; i++)
+		{
+			if (static_cast<int>(contacts.size()) >= MAX_CONTACT_COUNT) break;
+			ShapeToShapeResult single{};
+			single.normal = result.normal;
+			single.points[0] = result.points[i];
+			single.pointCount = 1;
+			PushContact(indexA, indexB, single);
+		}
 	}
 }
 
@@ -1463,13 +1449,28 @@ Vector3 PhysicsSystem::GetGravity() const
 void PhysicsSystem::CorrectPositions()
 {
 	const int contactCount{ static_cast<int>(contacts.size()) };
-	for (int i = 0; i < contactCount; i++)
+	int  groupStart{ 0 };
+
+	while (groupStart < contactCount)
 	{
-		const ContactSolveData& solve{ contactSolveData[i] };
+		// 同じ組の行は取り合っている その中で一番深い行を探す
+		const int indexA{ contactSolveData[groupStart].indexA };
+		const int indexB{ contactSolveData[groupStart].indexB };
+		int groupEnd{ groupStart };
+		int deepest{ groupStart };
+		while (groupEnd < contactCount && contactSolveData[groupEnd].indexA == indexA && contactSolveData[groupEnd].indexB == indexB)
+		{
+			// より深ければ入れる
+			if (contacts[groupEnd].shapeToShapeResult.points[0].depth > contacts[deepest].shapeToShapeResult.points[0].depth) deepest = groupEnd;
+			groupEnd++;
+		}
+		groupStart = groupEnd;
+
+		const ContactSolveData& solve{ contactSolveData[deepest] };
 		if (!solve.isSolved) continue;
-		const ShapeToShapeResult& result{ contacts[i].shapeToShapeResult };
-		BodyData& bodyA{ slots[solve.indexA].data };
-		BodyData& bodyB{ slots[solve.indexB].data };
+		const ShapeToShapeResult& result{ contacts[deepest].shapeToShapeResult };
+		BodyData& bodyA{ slots[indexA].data };
+		BodyData& bodyB{ slots[indexB].data };
 
 		// 許す深さを超えた分だけ、質量の逆数の割合で2つに分けて戻す
 		const float depth{ result.points[0].depth };
