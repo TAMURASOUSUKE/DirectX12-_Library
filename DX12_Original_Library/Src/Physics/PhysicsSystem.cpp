@@ -641,15 +641,7 @@ void PhysicsSystem::UpdateContacts()
 		// 表から関数を選んで調べる 接触点が複数あれば点ごとに1行ずつ足す(解決は1行1点で行う)
 		ShapeToShapeResult result{};
 		if (!ComputeBodyContact(slotA.data, slotB.data, result)) continue;
-		for (int i = 0; i < result.pointCount; i++)
-		{
-			if (static_cast<int>(contacts.size()) >= MAX_CONTACT_COUNT) break;
-			ShapeToShapeResult single{};
-			single.normal = result.normal;
-			single.points[0] = result.points[i];
-			single.pointCount = 1;
-			PushContact(indexA, indexB, single);
-		}
+		PushContact(indexA, indexB, result);
 	}
 }
 
@@ -938,20 +930,29 @@ void PhysicsSystem::PushContact(int _indexA, int _indexB, const ShapeToShapeResu
 	const BodySlot& slotA{ slots[_indexA] };
 	const BodySlot& slotB{ slots[_indexB] };
 
-	BodyToBodyResult contact{};
-	contact.shapeToShapeResult = _result;
-	contact.bodyA = BodyHandle{ PassKey{}, Pack(_indexA, static_cast<int>(slotA.generation)) };
-	contact.bodyB = BodyHandle{ PassKey{}, Pack(_indexB, static_cast<int>(slotB.generation)) };
-	contacts.push_back(contact);
+	// 接触点ごとに一行ずつ足す
+	for (int i = 0; i < _result.pointCount; i++)
+	{
+		// 上限に達したら足さない
+		if (static_cast<int>(contacts.size()) >= MAX_CONTACT_COUNT) return;
 
-	ContactSolveData solve{};
-	solve.indexA = _indexA;
-	solve.indexB = _indexB;
-	solve.inverseMassSum = slotA.data.massInverse + slotB.data.massInverse;
-	solve.friction = std::sqrt(slotA.data.friction * slotB.data.friction);
-	solve.isSolved = !slotA.data.isTrigger && !slotB.data.isTrigger && solve.inverseMassSum > 0.0f;
-	MakeTangents(_result.normal, solve.tangent1, solve.tangent2);
-	contactSolveData.push_back(solve);
+		BodyToBodyResult contact{};
+		contact.shapeToShapeResult.normal = _result.normal;
+		contact.shapeToShapeResult.points[0] = _result.points[i];
+		contact.shapeToShapeResult.pointCount = 1;
+		contact.bodyA = BodyHandle{ PassKey{}, Pack(_indexA, static_cast<int>(slotA.generation)) };
+		contact.bodyB = BodyHandle{ PassKey{}, Pack(_indexB, static_cast<int>(slotB.generation)) };
+		contacts.push_back(contact);
+
+		ContactSolveData solve{};
+		solve.indexA = _indexA;
+		solve.indexB = _indexB;
+		solve.inverseMassSum = slotA.data.massInverse + slotB.data.massInverse;
+		solve.friction = std::sqrt(slotA.data.friction * slotB.data.friction);
+		solve.isSolved = !slotA.data.isTrigger && !slotB.data.isTrigger && solve.inverseMassSum > 0.0f;
+		MakeTangents(_result.normal, solve.tangent1, solve.tangent2);
+		contactSolveData.push_back(solve);
+	}
 }
 
 void PhysicsSystem::SolveVelocities()

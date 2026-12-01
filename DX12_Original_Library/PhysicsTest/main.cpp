@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <limits>
 #include <span>
 #include <string>
 #include <variant>
@@ -1168,6 +1169,178 @@ TestResult RunPhysicsTests()
 		Physics::SetContactStayEventEnabled(false); // 画面では普段切っておく(F8で出す)
 	}
 
+	// Boxの接触点と回転(床の上面は y=0)
+	// この項目と期待値はAIが置いた(Issueの完了条件と 形の大きさから機械的に決まる確認だけ)
+	{
+		constexpr int STEP_COUNT{ 180 }; // 3秒分進める
+		constexpr float POSITION_TOLERANCE{ 0.03f }; // 止まる高さの許す誤差
+		constexpr float SPEED_TOLERANCE{ 0.05f }; // 止まったとみなす速さ
+		constexpr float UPRIGHT_MIN{ 0.999f }; // 上向きの軸がこれ以上上を向いていれば傾いていないとみなす
+		constexpr float BOX_HALF{ 0.4f }; // 落とす箱の半分の大きさ(止まる高さもこの値)
+		constexpr int FACE_POINT_MIN{ 3 }; // 面で支えているとみなす接触の行の数
+		constexpr float FLOOR_EDGE_X{ 510.0f }; // 1つ目の床の +X の端
+		constexpr float SPHERE_SPEED{ 3.0f }; // 球の初速
+		constexpr float ROLLING_SPEED{ SPHERE_SPEED * 5.0f / 7.0f }; // 滑り出した球が転がりへ移った後の速さ(初速の 5/7)
+		constexpr float ROLLING_SPEED_TOLERANCE{ 0.4f }; // 転がりの速さの許す誤差
+		constexpr float ROLLED_MAX{ 0.9f }; // 上向きの軸が一度でもこれより傾けば回ったとみなす
+
+		// 2つのBodyの間の接触の行を数え 接触点の平均の位置を返す
+		const auto collectContacts = [](BodyHandle _bodyA, BodyHandle _bodyB, Vector3& _outAverage)
+			{
+				int count{ 0 };
+				Vector3 sum{ Vector3::Zero };
+				for (const BodyToBodyResult& contact : Physics::GetContacts())
+				{
+					const bool isPair{ (contact.bodyA == _bodyA && contact.bodyB == _bodyB) || (contact.bodyA == _bodyB && contact.bodyB == _bodyA) };
+					if (!isPair) continue;
+					sum += contact.shapeToShapeResult.points[0].worldPosition;
+					count++;
+				}
+				_outAverage = count > 0 ? sum / static_cast<float>(count) : Vector3::Zero;
+				return count;
+			};
+		// 接触の行で _first がA側(番号が小さい側)に入っているか
+		const auto isContactBodyA = [](BodyHandle _first, BodyHandle _second)
+			{
+				for (const BodyToBodyResult& contact : Physics::GetContacts())
+				{
+					if (contact.bodyA == _first && contact.bodyB == _second) return true;
+				}
+				return false;
+			};
+		// Bodyの上向きの軸が どれだけ上を向いているか(1なら傾いていない)
+		const auto getUpright = [](BodyHandle _body)
+			{
+				return Vector3::Dot(Physics::GetRotation(_body).RotateVector(Vector3::Up), Vector3::Up);
+			};
+
+		BodyDesc floorDesc{};
+		floorDesc.shapeData = Box{ Vector3::Zero, { 10.0f, 0.5f, 10.0f } };
+		floorDesc.motionType = MotionType::Static;
+		floorDesc.friction = 0.6f;
+		BodyDesc boxDesc{};
+		boxDesc.shapeData = Box{ Vector3::Zero, { BOX_HALF, BOX_HALF, BOX_HALF } };
+		boxDesc.motionType = MotionType::Dynamic;
+		boxDesc.friction = 0.6f;
+
+		// 条件1 床の箱の上で箱が止まり傾かない(床 -> 箱 の順で作る)
+		floorDesc.position = { 500.0f, -0.5f, 0.0f };
+		const BodyHandle floorFirst{ Physics::CreateBody(floorDesc) };
+		boxDesc.position = { 500.0f, 1.0f, 0.0f };
+		const BodyHandle boxSecond{ Physics::CreateBody(boxDesc) };
+
+		// 条件2 作る順が逆(箱 -> 床)でも同じ結果になる
+		boxDesc.position = { 540.0f, 1.0f, 0.0f };
+		const BodyHandle boxFirst{ Physics::CreateBody(boxDesc) };
+		floorDesc.position = { 540.0f, -0.5f, 0.0f };
+		const BodyHandle floorSecond{ Physics::CreateBody(floorDesc) };
+
+		// 条件3 床の端からはみ出した箱(中心は端から0.2内側なので落ちない 接触点は床の端までで切られる)
+		boxDesc.position = { FLOOR_EDGE_X - 0.2f, 1.0f, 5.0f };
+		const BodyHandle edgeBox{ Physics::CreateBody(boxDesc) };
+
+		// 条件4 三角形の集まりの上の箱が止まり傾かない(一辺4の平らな四角 面は y=0 対角線は x=z 箱は片方の三角形の中へ置く)
+		const std::vector<Vector3> vertices{ { -2.0f, 0.0f, -2.0f }, { -2.0f, 0.0f, 2.0f }, { 2.0f, 0.0f, 2.0f }, { 2.0f, 0.0f, -2.0f } };
+		const std::vector<std::uint32_t> indices{ 0, 1, 2,  0, 2, 3 };
+		const TriangleMeshHandle mesh{ Physics::CreateTriangleMesh(vertices, indices) };
+		BodyDesc meshDesc{};
+		meshDesc.shapeData = TriangleMeshShape{ mesh };
+		meshDesc.position = { 580.0f, 0.0f, 0.0f };
+		meshDesc.motionType = MotionType::Static;
+		meshDesc.friction = 0.6f;
+		const BodyHandle meshBody{ Physics::CreateBody(meshDesc) };
+		boxDesc.position = { 581.0f, 1.0f, -1.0f };
+		const BodyHandle meshBox{ Physics::CreateBody(boxDesc) };
+
+		// 条件5 滑り出した球が転がる / 条件6 isRotationEnabled が false の球は回らずに摩擦で止まる(1つ目の床の上)
+		BodyDesc sphereDesc{};
+		sphereDesc.shapeData = Sphere{ Vector3::Zero, 0.5f };
+		sphereDesc.motionType = MotionType::Dynamic;
+		sphereDesc.friction = 0.6f;
+		sphereDesc.velocity = { SPHERE_SPEED, 0.0f, 0.0f };
+		sphereDesc.position = { 492.0f, 0.5f, -5.0f };
+		const BodyHandle rollingSphere{ Physics::CreateBody(sphereDesc) };
+		sphereDesc.position = { 492.0f, 0.5f, -7.0f };
+		sphereDesc.isRotationEnabled = false;
+		const BodyHandle fixedSphere{ Physics::CreateBody(sphereDesc) };
+
+		float rollingUprightMin{ 1.0f }; // 転がる球の上向きの軸が いちばん傾いた時の値
+		for (int i{ 0 }; i < STEP_COUNT; i++)
+		{
+			Physics::Step(Time::FixedDeltaTime());
+			rollingUprightMin = (std::min)(rollingUprightMin, getUpright(rollingSphere));
+		}
+
+		// 条件1
+		Vector3 averageSecond{ Vector3::Zero };
+		const int rowCountSecond{ collectContacts(floorFirst, boxSecond, averageSecond) };
+		const BodyState boxSecondState{ Physics::GetState(boxSecond) };
+		check("box contact: rests on floor", std::abs(boxSecondState.position.y - BOX_HALF) < POSITION_TOLERANCE);
+		check("box contact: stopped", boxSecondState.velocity.Length() < SPEED_TOLERANCE);
+		check("box contact: stays upright", getUpright(boxSecond) > UPRIGHT_MIN);
+		check("box contact: supported by face points", rowCountSecond >= FACE_POINT_MIN);
+		// 接触点の平均は箱の底の面の真ん中に来る(床の角など箱から離れた所に点が出ていない事の確認)
+		const Vector3 offsetSecond{ averageSecond - boxSecondState.position };
+		check("box contact: points under the box", (offsetSecond - Vector3{ 0.0f, -BOX_HALF, 0.0f }).Length() < POSITION_TOLERANCE);
+
+		// 条件2
+		Vector3 averageFirst{ Vector3::Zero };
+		const int rowCountFirst{ collectContacts(floorSecond, boxFirst, averageFirst) };
+		const BodyState boxFirstState{ Physics::GetState(boxFirst) };
+		const Vector3 offsetFirst{ averageFirst - boxFirstState.position };
+		check("box contact swapped: order is really swapped", isContactBodyA(floorFirst, boxSecond) != isContactBodyA(floorSecond, boxFirst));
+		check("box contact swapped: same height", std::abs(boxFirstState.position.y - boxSecondState.position.y) < POSITION_TOLERANCE);
+		check("box contact swapped: stays upright", getUpright(boxFirst) > UPRIGHT_MIN);
+		check("box contact swapped: same point count", rowCountFirst == rowCountSecond);
+		check("box contact swapped: same points", (offsetFirst - offsetSecond).Length() < POSITION_TOLERANCE);
+
+		// 条件3
+		Vector3 averageEdge{ Vector3::Zero };
+		const int rowCountEdge{ collectContacts(floorFirst, edgeBox, averageEdge) };
+		float edgePointMaxX{ -std::numeric_limits<float>::infinity() }; // 接触点のうち いちばん +X にある点
+		for (const BodyToBodyResult& contact : Physics::GetContacts())
+		{
+			if (contact.bodyA != edgeBox && contact.bodyB != edgeBox) continue;
+			edgePointMaxX = (std::max)(edgePointMaxX, contact.shapeToShapeResult.points[0].worldPosition.x);
+		}
+		check("box contact edge: rests on floor", std::abs(Physics::GetPosition(edgeBox).y - BOX_HALF) < POSITION_TOLERANCE);
+		check("box contact edge: stays upright", getUpright(edgeBox) > UPRIGHT_MIN);
+		check("box contact edge: supported by face points", rowCountEdge >= FACE_POINT_MIN);
+		check("box contact edge: points clipped at floor edge", edgePointMaxX <= FLOOR_EDGE_X + POSITION_TOLERANCE);
+
+		// 条件4
+		Vector3 averageMesh{ Vector3::Zero };
+		const int rowCountMesh{ collectContacts(meshBody, meshBox, averageMesh) };
+		check("box contact mesh: rests on mesh", std::abs(Physics::GetPosition(meshBox).y - BOX_HALF) < POSITION_TOLERANCE);
+		check("box contact mesh: stays upright", getUpright(meshBox) > UPRIGHT_MIN);
+		check("box contact mesh: supported by face points", rowCountMesh >= FACE_POINT_MIN);
+
+		// 条件5 回ったこと と 転がりへ移った後の速さ(滑らずに転がる球は初速の 5/7 になる)
+		const BodyState rollingState{ Physics::GetState(rollingSphere) };
+		check("rotation: sliding sphere rotates", rollingUprightMin < ROLLED_MAX);
+		check("rotation: sliding sphere becomes rolling", std::abs(rollingState.velocity.x - ROLLING_SPEED) < ROLLING_SPEED_TOLERANCE);
+		check("rotation: rolling sphere stays on floor", std::abs(rollingState.position.y - 0.5f) < POSITION_TOLERANCE);
+
+		// 条件6
+		const BodyState fixedState{ Physics::GetState(fixedSphere) };
+		check("rotation disabled: sphere does not rotate", getUpright(fixedSphere) > UPRIGHT_MIN);
+		check("rotation disabled: sphere stopped by friction", std::abs(fixedState.velocity.x) < SPEED_TOLERANCE);
+
+		// 片付け 消した後のStepでEndを出し切ってから空にする(画面のテストへ持ち越さない)
+		Physics::DestroyBody(floorFirst);
+		Physics::DestroyBody(boxSecond);
+		Physics::DestroyBody(boxFirst);
+		Physics::DestroyBody(floorSecond);
+		Physics::DestroyBody(edgeBox);
+		Physics::DestroyBody(meshBody);
+		Physics::DestroyBody(meshBox);
+		Physics::DestroyBody(rollingSphere);
+		Physics::DestroyBody(fixedSphere);
+		check("box contact mesh: destroyed", Physics::DestroyTriangleMesh(mesh));
+		Physics::Step(Time::FixedDeltaTime());
+		Physics::ClearContactEvents();
+	}
+
 	return result;
 }
 
@@ -1345,6 +1518,38 @@ std::vector<TestBody> MakeTestBodies()
 	ceilingDesc.position = { 4.0f, 2.6f, 0.0f };
 	ceilingDesc.motionType = MotionType::Static;
 	bodies.push_back({ "Static Ceiling", ceilingDesc, { 0.8f, 0.4f, 1.0f, 1.0f } });
+
+	// 広い地面(最初の床の奥の端 z=5 へ続けて置く 上面は y=0 xは-15〜15 zは5〜35)
+	BodyDesc wideGroundDesc{};
+	wideGroundDesc.shapeData = Box{ Vector3::Zero, { 15.0f, 0.5f, 15.0f } };
+	wideGroundDesc.position = { 0.0f, -0.5f, 20.0f };
+	wideGroundDesc.motionType = MotionType::Static;
+	wideGroundDesc.friction = 0.6f;
+	bodies.push_back({ "Static Wide Ground", wideGroundDesc, { 0.5f, 0.55f, 0.6f, 1.0f } });
+
+	// 広い地面の上に置く キャラクターで押せる箱
+	BodyDesc pushBoxDesc{};
+	pushBoxDesc.shapeData = Box{ Vector3::Zero, { 0.5f, 0.5f, 0.5f } };
+	pushBoxDesc.position = { -3.0f, 0.5f, 12.0f };
+	pushBoxDesc.motionType = MotionType::Dynamic;
+	pushBoxDesc.friction = 0.6f;
+	bodies.push_back({ "Pushable Box", pushBoxDesc, { 1.0f, 0.7f, 0.2f, 1.0f } });
+
+	// キャラクターで押せるカプセル(軸の半分0.5 半径0.3 なので立つ高さは0.8)
+	BodyDesc pushCapsuleDesc{};
+	pushCapsuleDesc.shapeData = Capsule{ { 0.0f, -0.5f, 0.0f }, { 0.0f, 0.5f, 0.0f }, 0.3f };
+	pushCapsuleDesc.position = { 0.0f, 0.8f, 12.0f };
+	pushCapsuleDesc.motionType = MotionType::Dynamic;
+	pushCapsuleDesc.friction = 0.6f;
+	bodies.push_back({ "Pushable Capsule", pushCapsuleDesc, { 0.2f, 0.8f, 1.0f, 1.0f } });
+
+	// キャラクターで押せる球
+	BodyDesc pushSphereDesc{};
+	pushSphereDesc.shapeData = Sphere{ Vector3::Zero, 0.5f };
+	pushSphereDesc.position = { 3.0f, 0.5f, 12.0f };
+	pushSphereDesc.motionType = MotionType::Dynamic;
+	pushSphereDesc.friction = 0.6f;
+	bodies.push_back({ "Pushable Sphere", pushSphereDesc, { 0.3f, 1.0f, 0.4f, 1.0f } });
 
 	return bodies;
 }
@@ -1639,6 +1844,16 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	eventTriggerDesc.userData = EVENT_TRIGGER_USER_DATA;
 	const BodyHandle eventTrigger{ Physics::CreateBody(eventTriggerDesc) };
 	int eventTriggerTouchCount{ 0 }; // トリガーに今触れている相手の数(Beginで増やしEndで減らす)
+
+	// キャラクターが物を押すためのBody(MoveCharacterは問い合わせだけでBodyを持たないので Dynamicからはキャラクターが見えない)
+	// キャラクターと同じ位置へ毎フレーム動かすKinematicのカプセルを置き 動いた速さを持たせると 触れたDynamicが押される
+	constexpr float CHARACTER_PUSH_MARGIN{ 0.05f }; // 押すBodyの半径をキャラクターより大きくする量(skinWidthの隙間を越えて相手に触れるため)
+	BodyDesc characterPushDesc{};
+	characterPushDesc.shapeData = Capsule{ { 0.0f, -CHARACTER_HALF_HEIGHT, 0.0f }, { 0.0f, CHARACTER_HALF_HEIGHT, 0.0f }, CHARACTER_RADIUS + CHARACTER_PUSH_MARGIN };
+	characterPushDesc.position = characterPosition;
+	characterPushDesc.motionType = MotionType::Kinematic;
+	const BodyHandle characterPushBody{ Physics::CreateBody(characterPushDesc) };
+	characterSetting.ignoreBody = characterPushBody; // 自分の押すBodyを壁として調べない
 	bool isStayLogEnabled{ false }; // 触れ続けている通知を出してログへ書くか(毎Step出るので普段は切る)
 
 	// 注視点の周りを回るカメラ(注視点はキーで動かせる)
@@ -1758,7 +1973,12 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 			// 今の位置のカプセルと動きたい量を渡し 返ってきた動けた量だけ位置を進める
 			const Vector3 characterHalfAxis{ 0.0f, CHARACTER_HALF_HEIGHT, 0.0f };
 			const Capsule characterCapsule{ characterPosition - characterHalfAxis, characterPosition + characterHalfAxis, CHARACTER_RADIUS };
-			if (Physics::MoveCharacter(characterCapsule, characterMove, characterSetting, characterResult)) characterPosition += characterResult.movement;
+			const bool isCharacterMoved{ Physics::MoveCharacter(characterCapsule, characterMove, characterSetting, characterResult) };
+			if (isCharacterMoved) characterPosition += characterResult.movement;
+
+			// 押すBodyをキャラクターの位置へ合わせ このフレームで動けた速さを持たせる(速さがないと相手へ力積が伝わらず 位置の押し戻しだけになる)
+			Physics::SetPosition(characterPushBody, characterPosition);
+			Physics::SetVelocity(characterPushBody, isCharacterMoved && deltaTime > 0.0f ? characterResult.movement / deltaTime : Vector3::Zero);
 
 			// 接地したら落ちる速さを0へ戻す(戻さないと立っている間も速さが増え続ける)
 			if (characterResult.isGrounded && characterUpVelocity < 0.0f) characterUpVelocity = 0.0f;
