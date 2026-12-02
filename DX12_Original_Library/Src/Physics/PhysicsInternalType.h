@@ -132,6 +132,13 @@ struct BroadPhaseNode
 	int entryIndex{ -1 }; // 葉が指すbroadPhaseEntriesの番号(葉でなければ-1)
 };
 
+// 探索木一つ分
+struct BroadPhaseTree
+{
+	std::vector<BroadPhaseEntry> entries{}; // 木に入っているBodyの一覧(Morton番号順)
+	std::vector<BroadPhaseNode> nodes{}; // この木に入っているNode(0がRoot)
+};
+
 // 絞り込みで見つけた細かく調べる組一つ分
 struct BroadPhasePair
 {
