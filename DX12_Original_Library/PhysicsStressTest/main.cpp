@@ -26,9 +26,47 @@ constexpr int STRESS_DYNAMIC_INTERVAL{ 5 }; // この数に1つを動くBodyに�
 constexpr float STRESS_GROUND_MARGIN{ 5.0f }; // 地面を並べた範囲より外へ広げる長さ
 constexpr float STRESS_DROP_HEIGHT{ 3.0f }; // 動くBodyを落とし始める高さ
 constexpr int STRESS_LOG_STEP_COUNT{ 120 }; // この回数のStepごとに平均と最大をログへ出す
+constexpr float STRESS_DENSITY{ 1.0f }; // 動くBodyの質量 = 体積 * この値(大きい物ほど重くする)
+constexpr float STRESS_PUSHER_MASS{ 5.0f }; // 押すカプセルの質量(並べるBodyと押し合うので 重い相手ほど動かしにくい)
 constexpr float STRESS_PUSHER_SPEED{ 6.0f }; // 押すカプセルを動かす速さ(1秒あたり)
 const Vector4 STRESS_PUSHER_COLOR{ 1.0f, 0.2f, 0.8f, 1.0f }; // 押すカプセルを描く色
 const Vector4 STRESS_SLEEP_COLOR{ 0.35f, 0.35f, 0.45f, 1.0f }; // 眠っているBodyを描く色(起きているBodyは形ごとの色で描く)
+
+// 形の体積を返す(質量を大きさに合わせるために使う)
+float ComputeVolume(const Box& _box)
+{
+	return 8.0f * _box.halfSize.x * _box.halfSize.y * _box.halfSize.z;
+}
+
+float ComputeVolume(const Sphere& _sphere)
+{
+	return 4.0f / 3.0f * Math::PI * _sphere.radius * _sphere.radius * _sphere.radius;
+}
+
+float ComputeVolume(const Capsule& _capsule)
+{
+	// 円柱の部分と 両端の半球を合わせた球1つ分
+	const float length{ (_capsule.endPos - _capsule.startPos).Length() };
+	const float radius{ _capsule.radius };
+	return Math::PI * radius * radius * length + 4.0f / 3.0f * Math::PI * radius * radius * radius;
+}
+
+// このテストでは三角形の集まりと高さの格子を置かないので呼ばれない(std::visitが全ての型を求めるので置く)
+float ComputeVolume(const TriangleMeshShape& _mesh)
+{
+	return 1.0f;
+}
+
+float ComputeVolume(const HeightFieldShape& _heightField)
+{
+	return 1.0f;
+}
+
+// 形の体積から質量を決める
+float ComputeMass(const Shape& _shape)
+{
+	return std::visit([](const auto& _shapeData) { return ComputeVolume(_shapeData); }, _shape) * STRESS_DENSITY;
+}
 
 // 地面と並べるBodyの設定を作る
 // _isBlueBoxDynamic が true なら青い箱も動くBodyにする(時間を測る時は false 押して遊ぶ時は true)
@@ -69,6 +107,7 @@ std::vector<StressBody> MakeStressBodies(int _count, bool _isBlueBoxDynamic)
 			body.desc.position = { x, halfHeight, z };
 			body.desc.rotation = Quaternion::FromEuler(0.0f, static_cast<float>(i) * 0.37f, 0.0f);
 			body.desc.motionType = _isBlueBoxDynamic ? MotionType::Dynamic : MotionType::Static;
+			body.desc.mass = ComputeMass(body.desc.shapeData); // 動かない時は使われない
 			body.color = { 0.4f, 0.6f, 0.9f, 1.0f };
 			bodies.push_back(body);
 			continue;
@@ -93,19 +132,23 @@ std::vector<StressBody> MakeStressBodies(int _count, bool _isBlueBoxDynamic)
 			body.desc.shapeData = Box{ Vector3::Zero, { 0.4f, 0.4f, 0.4f } };
 			body.color = { 1.0f, 0.9f, 0.3f, 1.0f };
 		}
+		body.desc.mass = ComputeMass(body.desc.shapeData);
 		bodies.push_back(body);
 	}
 
 	return bodies;
 }
 
-// 矢印キーで動かして他のBodyを押すカプセルの設定を作る(Kinematicなので押し返されない 動かない箱はすり抜ける)
+// 矢印キーで動かして他のBodyを押すカプセルの設定を作る
+// Dynamicなので相手と質量の割合で押し合う(重い相手ほど動かしにくい) 動かない箱には止められる
 StressBody MakePusherBody()
 {
 	StressBody body{};
 	body.desc.shapeData = Capsule{ { 0.0f, -0.5f, 0.0f }, { 0.0f, 0.5f, 0.0f }, 0.5f };
 	body.desc.position = { 0.0f, 1.05f, 0.0f }; // 底が地面より少し上に来る高さ
-	body.desc.motionType = MotionType::Kinematic;
+	body.desc.motionType = MotionType::Dynamic;
+	body.desc.mass = STRESS_PUSHER_MASS;
+	body.desc.isRotationEnabled = false; // 押し合っても倒れないように向きを固定する
 	body.desc.friction = 0.5f;
 	body.color = STRESS_PUSHER_COLOR;
 	return body;
@@ -187,6 +230,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	// 矢印キーで動かす押すカプセル(並べるBodyとは別に持つ)
 	StressBody pusher{ MakePusherBody() };
 	pusher.handle = Physics::CreateBody(pusher.desc);
+	bool wasPusherMoving{ false }; // 前のフレームで矢印キーを押していたか
 
 	bool isPaused{ false }; // Stepを止めているか
 	bool isDrawEnabled{ true }; // Bodyを描くか(描ける数の上限を超える時や 描画の時間を除きたい時に切る)
@@ -244,13 +288,21 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 			cameraDistance = std::clamp(cameraDistance, MIN_CAMERA_DISTANCE, MAX_CAMERA_DISTANCE);
 
 			// 矢印キー : 押すカプセルをカメラの向きに合わせて水平に動かす
-			// 位置ではなく速度を渡す(Stepが速度で進める 速度のあるKinematicは触れた眠っているBodyを起こす)
+			// 水平の速度だけを入れ替える(上下は重力に任せる) 相手を押すと解決で速度が減るので 重い相手は進みにくい
 			Vector3 pusherDirection{ Vector3::Zero };
 			if (Input::IsKeyPress(KeyCode::Button::UP)) pusherDirection += moveForward;
 			if (Input::IsKeyPress(KeyCode::Button::DOWN)) pusherDirection -= moveForward;
 			if (Input::IsKeyPress(KeyCode::Button::RIGHT)) pusherDirection += moveRight;
 			if (Input::IsKeyPress(KeyCode::Button::LEFT)) pusherDirection -= moveRight;
-			Physics::SetVelocity(pusher.handle, pusherDirection * STRESS_PUSHER_SPEED);
+
+			// キーを押している間と 離した最初のフレームだけ速度を渡す(SetVelocityは眠っているBodyを起こすので 毎フレーム呼ぶと眠れない)
+			const bool isPusherMoving{ pusherDirection.LengthSquared() > 0.0f };
+			if (isPusherMoving || wasPusherMoving)
+			{
+				const Vector3 pusherVelocity{ Physics::GetVelocity(pusher.handle) };
+				Physics::SetVelocity(pusher.handle, { pusherDirection.x * STRESS_PUSHER_SPEED, pusherVelocity.y, pusherDirection.z * STRESS_PUSHER_SPEED });
+			}
+			wasPusherMoving = isPusherMoving;
 		}
 
 		// Space : 一時停止の切り替え
