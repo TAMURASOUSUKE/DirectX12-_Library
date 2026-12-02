@@ -495,6 +495,12 @@
     <ClInclude Include="Src\Physics\PhysicsSolver.h">
       <Filter>Src\Physics</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Collision\CollisionInternalType.h">
+      <Filter>Src\Collision</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Collision\ClosestPointFunction.h">
+      <Filter>Src\Collision</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Math\Vector\Vector2.cpp">
@@ -730,6 +736,9 @@
     </ClCompile>
     <ClCompile Include="Src\Physics\PhysicsSolver.cpp">
       <Filter>Src\Physics</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Collision\ClosestPointFunction.cpp">
+      <Filter>Src\Collision</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

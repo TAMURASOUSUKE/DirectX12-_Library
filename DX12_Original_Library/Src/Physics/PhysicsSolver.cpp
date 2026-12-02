@@ -16,19 +16,12 @@ Vector3 PhysicsSolver::GetPointVelocity(const BodyData& _body, const Vector3& _a
 	return _body.velocity + Vector3::Cross(_body.angularVelocity, _arm);
 }
 
-float PhysicsSolver::GetInverseMassAt(const BodyData& _body, const Vector3& _arm, const Vector3& _direction)
+void PhysicsSolver::ApplyImpulse(BodyData& _bodyA, BodyData& _bodyB, const Vector3& _direction, const Vector3& _turnA, const Vector3& _turnB, float _impulse)
 {
-	// 押したときに生まれる角速度が腕の先をDirectionへどれだけ動かすか
-	const Vector3 turn{ ApplyInverseInertia(_body, Vector3::Cross(_arm, _direction)) };
-	return _body.massInverse + Vector3::Dot(Vector3::Cross(turn, _arm), _direction);
-}
-
-void PhysicsSolver::ApplyImpulse(BodyData& _bodyA, BodyData& _bodyB, const Vector3& _armA, const Vector3& _armB, const Vector3& _impulse)
-{
-	_bodyA.velocity -= _impulse * _bodyA.massInverse;
-	_bodyA.angularVelocity -= ApplyInverseInertia(_bodyA, Vector3::Cross(_armA, _impulse));
-	_bodyB.velocity += _impulse * _bodyB.massInverse;
-	_bodyB.angularVelocity += ApplyInverseInertia(_bodyB, Vector3::Cross(_armB, _impulse));
+	_bodyA.velocity -= _direction * (_impulse * _bodyA.massInverse);
+	_bodyA.angularVelocity -= _turnA * _impulse;
+	_bodyB.velocity += _direction * (_impulse * _bodyB.massInverse);
+	_bodyB.angularVelocity += _turnB * _impulse;
 }
 
 void PhysicsSolver::MakeTangents(const Vector3& _normal, Vector3& _outTangent1, Vector3& _outTangent2)

@@ -87,6 +87,12 @@ struct ContactSolveData
 	Vector3 tangent2{ Vector3::Zero }; // 法線に垂直な向き2
 	Vector3 armA{ Vector3::Zero }; // Aの中心から接触点までの腕
 	Vector3 armB{ Vector3::Zero }; // Bの中心から接触点までの腕
+	Vector3 normalTurnA{ Vector3::Zero }; // 法線の向きへ力積1を与えた時のAの角速度の変化
+	Vector3 normalTurnB{ Vector3::Zero }; // 法線の向きへ力積1を与えた時のBの角速度の変化
+	Vector3 tangentTurnA1{ Vector3::Zero }; // 向き1へ力積1を与えた時のAの角速度の変化
+	Vector3 tangentTurnB1{ Vector3::Zero }; // 向き1へ力積1を与えた時のBの角速度の変化
+	Vector3 tangentTurnA2{ Vector3::Zero }; // 向き2へ力積1を与えた時のAの角速度の変化
+	Vector3 tangentTurnB2{ Vector3::Zero }; // 向き2へ力積1を与えた時のBの角速度の変化
 	float normalInverseMass{ 0.0f }; // 法線の向きの動きやすさ(質量の逆数と回転の分の合計)
 	float tangentInverseMass1{ 0.0f }; // 向き1の動きやすさ
 	float tangentInverseMass2{ 0.0f }; // 向き2の動きやすさ
