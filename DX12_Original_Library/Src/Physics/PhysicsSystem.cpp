@@ -17,10 +17,6 @@ using namespace::PhysicsShapeTransform;
 using namespace::PhysicsSolver;
 using namespace::PhysicsValidation;
 
-#include <chrono>
-#include <cstdio>
-extern "C" __declspec(dllimport) void __stdcall OutputDebugStringA(const char* _text); // 計測用(後で消す)
-
 namespace {
 	// 一つのレイヤーが一つのCollisionMaskに入っているかを返す
 	bool IsLayerMatched(std::uint32_t _layer, std::uint32_t _collisionMask)
@@ -436,18 +432,9 @@ void PhysicsSystem::Step(float _deltaTime)
 		}
 	}
 
-	// 計測用(後で消す)
-	using Clock = std::chrono::steady_clock;
-	static double times[4]{};
-	static int stepCount{ 0 };
-
-	const auto t0{ Clock::now() };
 	UpdateContacts();
-	const auto t1{ Clock::now() };
 	UpdateContactEvents();
-	const auto t2{ Clock::now() };
 	SolveVelocities();
-	const auto t3{ Clock::now() };
 
 	// 直した後の速度で位置を進める
 	for (const int index : movingBodyIndices)
@@ -459,21 +446,6 @@ void PhysicsSystem::Step(float _deltaTime)
 
 	CorrectPositions();
 	UpdateSleep(_deltaTime); // 止まり続けているかたまりを眠らせる
-	const auto t4{ Clock::now() };
-
-	// 計測用(後で消す) 120回分の平均を出力ウィンドウへ出す
-	times[0] += std::chrono::duration<double, std::milli>(t1 - t0).count();
-	times[1] += std::chrono::duration<double, std::milli>(t2 - t1).count();
-	times[2] += std::chrono::duration<double, std::milli>(t3 - t2).count();
-	times[3] += std::chrono::duration<double, std::milli>(t4 - t3).count();
-	if (++stepCount == 120)
-	{
-		char text[160]{};
-		sprintf_s(text, "contacts %.3f  events %.3f  solve %.3f  correct %.3f  rows %d\n", times[0] / 120.0, times[1] / 120.0, times[2] / 120.0, times[3] / 120.0, static_cast<int>(contacts.size()));
-		OutputDebugStringA(text);
-		stepCount = 0;
-		for (double& time : times) time = 0.0;
-	}
 }
 
 Vector3 PhysicsSystem::GetPosition(BodyHandle _handle)
