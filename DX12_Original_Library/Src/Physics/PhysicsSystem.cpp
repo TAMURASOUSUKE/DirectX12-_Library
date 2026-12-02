@@ -2,6 +2,7 @@
 #include <variant>
 #include <array>
 #include <algorithm>
+#include <limits>
 #include "PhysicsContactDispatch.h"
 #include "PhysicsShapeTransform.h"
 #include "PhysicsSolver.h"
@@ -76,7 +77,10 @@ namespace {
 	// 自分から相手を探すBodyか
 	bool IsBroadPhaseSearcher(const BodyData& _body)
 	{
-		return _body.motionType == MotionType::Dynamic || _body.isTrigger;
+		if (_body.isTrigger) return true; // トリガーならtrue
+		if (_body.motionType == MotionType::Dynamic) return !_body.isSleeping; // 眠っているならfalseそうじゃないならtrue
+		if (_body.motionType == MotionType::Kinematic) return _body.velocity.LengthSquared() > 0.0f || _body.angularVelocity.LengthSquared() > 0.0f; // 少しでも動いているなら
+		return false;
 	}
 }
 
@@ -113,6 +117,9 @@ void PhysicsSystem::Setup()
 	broadPhaseCandidates.reserve(MAX_BODY_COUNT);
 	slotBounds.reserve(MAX_BODY_COUNT);
 	broadPhasePairs.reserve(MAX_CONTACT_COUNT);
+	wokenBodyIndices.reserve(MAX_BODY_COUNT);
+	islandParents.reserve(MAX_BODY_COUNT);
+	islandRestTimes.reserve(MAX_BODY_COUNT);
 }
 
 void PhysicsSystem::Shutdown()
@@ -134,6 +141,9 @@ void PhysicsSystem::Shutdown()
 	broadPhaseCandidates.clear();
 	slotBounds.clear();
 	broadPhasePairs.clear();
+	wokenBodyIndices.clear();
+	islandParents.clear();
+	islandRestTimes.clear();
 	while (!triangleMeshFreeList.empty())
 	{
 		triangleMeshFreeList.pop();
@@ -217,6 +227,9 @@ bool PhysicsSystem::DestroyBody(BodyHandle _handle)
 	if (data->motionType == MotionType::Static) isStaticTreeDirty = true;
 
 	const int index{ UnpackIndex(_handle.GetRaw(PassKey{})) };
+	// 支えがなくなる可能性があるので起こす(Dynamicは眠っている物だけ それ以外は全部)
+	if (slots[index].data.motionType == MotionType::Dynamic) WakeIsland(index);
+	else WakeAllBodies();
 	slots[index].data = {};
 	slots[index].generation++;
 	slots[index].isAlive = false;
@@ -412,6 +425,7 @@ void PhysicsSystem::Step(float _deltaTime)
 	for (const int index : movingBodyIndices)
 	{
 		BodyData& data{ slots[index].data };
+		if (data.isSleeping) continue; // 眠っているBodyは動かさない
 		if (data.motionType == MotionType::Dynamic && data.isGravityEnabled) data.velocity += gravity * _deltaTime;
 		// 角速度で向きをすすめる(回す軸 = 角速度の向き 回す角度 = 角速度の大きさ * 時間)
 		const float angularSpeed{ data.angularVelocity.Length() };
@@ -439,10 +453,12 @@ void PhysicsSystem::Step(float _deltaTime)
 	for (const int index : movingBodyIndices)
 	{
 		BodyData& data{ slots[index].data };
+		if (data.isSleeping) continue; // 眠っているBodyは動かさない
 		data.position += data.velocity * _deltaTime;
 	}
 
 	CorrectPositions();
+	UpdateSleep(_deltaTime); // 止まり続けているかたまりを眠らせる
 	const auto t4{ Clock::now() };
 
 	// 計測用(後で消す) 120回分の平均を出力ウィンドウへ出す
@@ -485,12 +501,23 @@ BodyState PhysicsSystem::GetState(BodyHandle _handle)
 	return BodyState{ data->position, data->rotation, data->velocity };
 }
 
+bool PhysicsSystem::IsSleeping(BodyHandle _handle)
+{
+	const BodyData* data{ Lookup(_handle) };
+	return data ? data->isSleeping : false;
+}
+
 bool PhysicsSystem::SetPosition(BodyHandle _handle, Vector3 _position)
 {
 	BodyData* data{ Lookup(_handle) };
 	if (!data || !IsFinite(_position)) return false;
 	data->position = _position;
-	if (data->motionType == MotionType::Static) isStaticTreeDirty = true; // 動かないBodyを動かしたら木を作り直す
+	if (data->motionType == MotionType::Static)
+	{
+		isStaticTreeDirty = true; // 動かないBodyを動かしたら木を作り直す
+		WakeAllBodies(); // 上に乗っているbodyの支えが変わるので全部起こす
+	}
+	if (data->motionType == MotionType::Dynamic) WakeIsland(UnpackIndex(_handle.GetRaw(PassKey{}))); // 眠っていたら一緒に眠ったかたまりごと起こす
 	return true;
 }
 
@@ -499,7 +526,12 @@ bool PhysicsSystem::SetRotation(BodyHandle _handle, Quaternion _rotation)
 	BodyData* data{ Lookup(_handle) };
 	if (!data || !IsValidRotation(_rotation)) return false;
 	data->rotation = _rotation;
-	if (data->motionType == MotionType::Static) isStaticTreeDirty = true; // 動かないBodyを回したら木を作り直す
+	if (data->motionType == MotionType::Static)
+	{
+		isStaticTreeDirty = true; // 動かないBodyを回したら木を作り直す
+		WakeAllBodies(); // 上に乗っているbodyの支えが変わるので全部起こす
+	}
+	if (data->motionType == MotionType::Dynamic) WakeIsland(UnpackIndex(_handle.GetRaw(PassKey{}))); // 眠っていたら一緒に眠ったかたまりごと起こす
 	return true;
 }
 
@@ -509,6 +541,7 @@ bool PhysicsSystem::SetVelocity(BodyHandle _handle, Vector3 _velocity)
 	if (!data || !IsFinite(_velocity)) return false;
 	if (data->motionType == MotionType::Static) return false; // Staticは速度を持たない
 	data->velocity = _velocity;
+	if (data->motionType == MotionType::Dynamic) WakeIsland(UnpackIndex(_handle.GetRaw(PassKey{}))); // 眠っていたら一緒に眠ったかたまりごと起こす
 	return true;
 }
 
@@ -627,26 +660,14 @@ void PhysicsSystem::UpdateContacts()
 
 	// 探す側のbodyからのみ木へ聞き、細かく調べる組を集める
 	broadPhasePairs.clear();
-	for (const int indexA : searcherBodyIndices)
+	for (const int index : searcherBodyIndices)
 	{
-		const BodySlot& slotA{ slots[indexA] };
-
-		// 動かせるBodyの木へ聞く 自分が動かせるBodyなら動かないBodyへの木も聞く
-		broadPhaseCandidates.clear();
-		QueryBroadPhase(movingTree, slotBounds[indexA], broadPhaseCandidates);
-		if (slotA.data.motionType != MotionType::Static) QueryBroadPhase(staticTree, slotBounds[indexA], broadPhaseCandidates);
-		for (const int indexB : broadPhaseCandidates)
-		{
-			// 自分自身は除く
-			if (indexB == indexA) continue;
-
-			// 相手も探す側なら相手からも同じ組が見つかるので番号の小さい側だけが足す
-			if (IsBroadPhaseSearcher(slots[indexB].data) && indexB < indexA) continue;
-			broadPhasePairs.push_back(BroadPhasePair{ (std::min)(indexA, indexB), (std::max)(indexA, indexB) }); // この時点では番号は小さい順になっていない
-		}
+		if (IsBroadPhaseSearcher(slots[index].data)) CollectBroadPhasePairs(index);
 	}
+	// 起きているbodyに触れられたら眠っているBodyを起こす
+	WakeTouchedBodies();
 
-	// 通知は番号の小さい順を前提としているので並び変える
+	// 番号の小さい順に並べ替えて 2回入った同じ組を1つにする
 	std::sort(broadPhasePairs.begin(), broadPhasePairs.end(),
 		[](const BroadPhasePair& _left, const BroadPhasePair& _right)
 		{
@@ -654,8 +675,14 @@ void PhysicsSystem::UpdateContacts()
 			return _left.indexB < _right.indexB;
 		});
 
+	broadPhasePairs.erase(std::unique(broadPhasePairs.begin(), broadPhasePairs.end(),
+		[](const BroadPhasePair& _left, const BroadPhasePair& _right)
+		{
+			return _left.indexA == _right.indexA && _left.indexB == _right.indexB;
+		}), broadPhasePairs.end());
+
 	// 集めた組を細かく調べる
-	for(const BroadPhasePair& pair : broadPhasePairs)
+	for (const BroadPhasePair& pair : broadPhasePairs)
 	{
 		const int indexA{ pair.indexA };
 		const int indexB{ pair.indexB };
@@ -1498,6 +1525,7 @@ void PhysicsSystem::SetGravity(Vector3 _gravity)
 	}
 
 	gravity = _gravity;
+	WakeAllBodies();
 }
 
 Vector3 PhysicsSystem::GetGravity() const
@@ -1561,6 +1589,22 @@ void PhysicsSystem::UpdateContactEvents()
 		pair.userDataB = slotB.data.userData;
 		currentPairs.push_back(pair);
 	}
+
+	// 眠っているbodyは木へ聞かないので行ができない 前のStepで触れていて今はどちらも探す側でない組は触れ続けているとして残す
+	const std::size_t foundCount{ currentPairs.size() };
+	for (const ContactPair& pair : previousPairs)
+	{
+		const BodySlot& slotA{ slots[pair.indexA] };
+		const BodySlot& slotB{ slots[pair.indexB] };
+		if (!slotA.isAlive || !slotB.isAlive || slotA.generation != pair.generationA || slotB.generation != pair.generationB) continue;
+		if (!slotA.data.isSleeping && !slotB.data.isSleeping) continue;
+
+		if (IsBroadPhaseSearcher(slotA.data) || IsBroadPhaseSearcher(slotB.data)) continue;
+		currentPairs.push_back(pair);
+	}
+
+	// 残した組を足したら並びが崩れるので並べ直す
+	if (currentPairs.size() > foundCount) std::sort(currentPairs.begin(), currentPairs.end(), IsPairBefore);
 
 	// 2つの一覧を先頭から順に比べる
 	std::size_t previousIndex{ 0 };
@@ -1637,7 +1681,8 @@ void PhysicsSystem::UpdateBodyLists()
 
 		if (slot.data.motionType == MotionType::Static) staticBodyIndices.push_back(i);
 		else movingBodyIndices.push_back(i);
-		if (IsBroadPhaseSearcher(slot.data)) searcherBodyIndices.push_back(i);
+		// 探す側になり得るBodyを入れる(今探す側かはStepごとに IsBroadPhaseSearcher で見る)
+		if (slot.data.motionType != MotionType::Static || slot.data.isTrigger) searcherBodyIndices.push_back(i);
 	}
 }
 
@@ -1794,4 +1839,147 @@ void PhysicsSystem::QueryBroadPhase(const BroadPhaseTree& _tree, const BodyBound
 		broadPhaseStack.push_back(node.left);
 		broadPhaseStack.push_back(node.right);
 	}
+}
+
+void PhysicsSystem::CollectBroadPhasePairs(int _index)
+{
+	// 動かせるBodyの木へ聞く自分が動かせるBodyなら動かないBodyへの木へも聞く
+	broadPhaseCandidates.clear();
+	QueryBroadPhase(movingTree, slotBounds[_index], broadPhaseCandidates);
+	if (slots[_index].data.motionType != MotionType::Static) QueryBroadPhase(staticTree, slotBounds[_index], broadPhaseCandidates);
+
+	for (const int other : broadPhaseCandidates)
+	{
+		// 自分は除く相手も探す側なら同じ組が入るがあとで一つになる
+		if (other == _index) continue;
+		broadPhasePairs.push_back(BroadPhasePair{ (std::min)(_index, other), (std::max)(_index, other) });
+	}
+}
+
+void PhysicsSystem::WakeTouchedBodies()
+{
+	std::size_t checkedCount{ 0 }; // broadPhasePairsのここより前は調べ終わった
+	while (checkedCount < broadPhasePairs.size())
+	{
+		wokenBodyIndices.clear();
+		const std::size_t pairCount{ broadPhasePairs.size() };
+		for (; checkedCount < pairCount; checkedCount++)
+		{
+			const int indexA{ broadPhasePairs[checkedCount].indexA };
+			const int indexB{ broadPhasePairs[checkedCount].indexB };
+			const BodyData& bodyA{ slots[indexA].data };
+			const BodyData& bodyB{ slots[indexB].data };
+
+			// 片方だけが眠っている組を見る
+			if (bodyA.isSleeping == bodyB.isSleeping) continue;
+			if (bodyA.isTrigger || bodyB.isTrigger) continue;
+			if (!IsLayerMatched(bodyA.layer, bodyB.collisionMask) || !IsLayerMatched(bodyB.layer, bodyA.collisionMask)) continue;
+
+			// 囲む箱が重なっているだけでは起こさず形状が重なっている時に起こす
+			ShapeToShapeResult result{};
+			if (!ComputeBodyContact(bodyA, bodyB, result)) continue;
+			WakeIsland(bodyA.isSleeping ? indexA : indexB);
+		}
+		// 起こしたBodyは探す側になったので そのBodyの組も集める(増えた組は次の周で調べる)
+		for (const int index : wokenBodyIndices)
+		{
+			CollectBroadPhasePairs(index);
+		}
+	}
+}
+
+void PhysicsSystem::WakeIsland(int _index)
+{
+	if (!slots[_index].data.isSleeping) return;
+
+	// 同じかたまりの番号を持つBodyを全部起こす
+	const int island{ slots[_index].data.sleepIsland };
+	for (const int index : movingBodyIndices)
+	{
+		BodyData& data{ slots[index].data };
+		if (!data.isSleeping || data.sleepIsland != island) continue;
+		data.isSleeping = false;
+		data.sleepIsland = -1;
+		data.restTime = 0.0f;
+		wokenBodyIndices.push_back(index);
+	}
+}
+
+void PhysicsSystem::WakeAllBodies()
+{
+	for (const int index : movingBodyIndices)
+	{
+		BodyData& data{ slots[index].data };
+		data.isSleeping = false;
+		data.sleepIsland = -1;
+		data.restTime = 0.0f;
+	}
+}
+
+void PhysicsSystem::UpdateSleep(float _deltaTime)
+{
+	islandParents.resize(slots.size());
+	islandRestTimes.resize(slots.size());
+
+	// 起きているDynamicごとに時間を数えて一塊にする
+	for (const int index : movingBodyIndices)
+	{
+		BodyData& data{ slots[index].data };
+		if (data.motionType != MotionType::Dynamic || data.isSleeping) continue;
+
+		const bool isResting{ data.velocity.LengthSquared() < SLEEP_LINEAR_SPEED * SLEEP_LINEAR_SPEED && data.angularVelocity.LengthSquared() < SLEEP_ANGULAR_SPEED * SLEEP_ANGULAR_SPEED };
+		data.restTime = isResting ? data.restTime + _deltaTime : 0.0f;
+		islandParents[index] = index;
+		islandRestTimes[index] = (std::numeric_limits<float>::max());
+	}
+
+	// 押し合って起きているDynamic同士を同じ塊につなぐ
+	for (const ContactSolveData& solve : contactSolveData)
+	{
+		if (!solve.isSolved) continue;
+		const BodyData& bodyA{ slots[solve.indexA].data };
+		const BodyData& bodyB{ slots[solve.indexB].data };
+		if (bodyA.motionType != MotionType::Dynamic || bodyB.motionType != MotionType::Dynamic) continue;
+		if (bodyA.isSleeping || bodyB.isSleeping) continue;
+
+		const int rootA{ FindIslandRoot(solve.indexA) };
+		const int rootB{ FindIslandRoot(solve.indexB) };
+		if (rootA != rootB) islandParents[rootB] = rootA; // Bの位置に親であるAのindexを入れる(つなぐ)
+	}
+
+	// 塊ごとに一番短い止まっている時間を代表の位置へ集める
+	for (const int index : movingBodyIndices)
+	{
+		const BodyData& data{ slots[index].data };
+		if (data.motionType != MotionType::Dynamic || data.isSleeping) continue;
+
+		const int root{ FindIslandRoot(index) };
+		islandRestTimes[root] = (std::min)(islandRestTimes[root], data.restTime);
+	}
+
+	// 塊の全部が決めた時間より長く眠っていたら塊ごと眠らせる
+	for (const int index : movingBodyIndices)
+	{
+		BodyData& data{ slots[index].data };
+		if (data.motionType != MotionType::Dynamic || data.isSleeping) continue;
+
+		const int root{ FindIslandRoot(index) };
+		if (islandRestTimes[root] < SLEEP_TIME) continue;
+		data.isSleeping = true;
+		data.sleepIsland = root;
+		data.velocity = Vector3::Zero;
+		data.angularVelocity = Vector3::Zero;
+	}
+}
+
+int PhysicsSystem::FindIslandRoot(int _index)
+{
+	// 親が自分自身になるまでたどる たどりながら親を1つ上へつなぎ直して次から短くする
+	int index{ _index };
+	while (islandParents[index] != index)
+	{
+		islandParents[index] = islandParents[islandParents[index]];
+		index = islandParents[index];
+	}
+	return index;
 }

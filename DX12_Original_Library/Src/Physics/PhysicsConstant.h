@@ -17,3 +17,6 @@ constexpr int CHARACTER_SLIDE_COUNT{ 4 }; // キャラクターの移動で面�
 constexpr int MAX_CONTACT_EVENT_COUNT{ 4096 }; // 読まれるまで溜めておく接触の通知の上限
 constexpr float MORTON_CELL_COUNT{ 1024.0f }; // Morton番号で1つの軸を区切る数(10ビット)
 constexpr int MORTON_BIT_COUNT{ 30 }; // Morton番号のbitの数
+constexpr float SLEEP_LINEAR_SPEED{ 0.03f }; // この速度以下であれば止まっているとみなす
+constexpr float SLEEP_ANGULAR_SPEED{ 0.03f }; // この角速度以下であれば止まっているとみなす
+constexpr float SLEEP_TIME{ 0.5f }; // 塊の全部がこの時間止まり続けたら眠らせる(秒)

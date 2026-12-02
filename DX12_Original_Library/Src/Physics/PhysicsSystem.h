@@ -48,6 +48,9 @@ public:
 	Vector3 GetVelocity(BodyHandle _handle);
 	BodyState GetState(BodyHandle _handle);
 
+	// 眠っているか
+	bool IsSleeping(BodyHandle _handle);
+
 	// 設定
 	bool SetPosition(BodyHandle _handle, Vector3 _position);
 	bool SetRotation(BodyHandle _handle, Quaternion _rotation);
@@ -136,6 +139,24 @@ private:
 	// 木をたどり 箱が重なるBodyの番号をresultの後ろへ足す(自分自身も入る 順番は決まっていない _resultは空にしない)
 	void QueryBroadPhase(const BroadPhaseTree& _tree, const BodyBounds& _bounds, std::vector<int>& _result);
 
+	// 木へ聞き 箱が重なる相手との組を broadPhasePairs へ足す
+	void CollectBroadPhasePairs(int _index);
+
+	// 起きているBodyに触れられた眠っているBodyを かたまりごと起こす(起こしたBodyの組も集め 起きるBodyがなくなるまでくり返す)
+	void WakeTouchedBodies();
+
+	// 眠っているBodyと 一緒に眠ったかたまりの全部を起こす(起こした番号は wokenBodyIndices へ足す 起きていれば何もしない)
+	void WakeIsland(int _index);
+
+	// 眠っているBodyを全部起こす
+	void WakeAllBodies();
+
+	// 止まっている時間を数え 押し合いでつながったかたまりの全部が止まり続けていたら かたまりごと眠らせる
+	void UpdateSleep(float _deltaTime);
+
+	// かたまりの代表の番号を返す(たどった道は短くつなぎ直す)
+	int FindIslandRoot(int _index);
+
 private:
 	std::vector<BodySlot> slots{}; // bodyの台帳
 	std::stack<int> freeList{}; // 再利用できる番号
@@ -154,15 +175,18 @@ private:
 
 	BroadPhaseTree movingTree{}; // 動かせるBodyが入った木
 	BroadPhaseTree staticTree{}; // 動かないBodyの木
+	std::vector<BodyBounds> slotBounds{}; // slotsと同じ並びの囲む箱
+	std::vector<BroadPhasePair> broadPhasePairs{}; // 絞り込みで見つけた細かく調べる組
 	std::vector<int> movingBodyIndices{}; // 動かせるbodyのslot番号(小さい順)
 	std::vector<int> staticBodyIndices{}; // 動かせないbodyのslot番号(小さい順)
 	std::vector<int> searcherBodyIndices{}; // 木へ聞く側のBodyのslotsの番号(小さい順)
-	bool isBodyListDirty{ true }; // Bodyを作ったり消したりしたときに番号の一覧を作り直す必要があるか
-	bool isStaticTreeDirty{ true }; // 動かないbodyが変わったのでそれ用の木を作り直す必要があるか
 	std::vector<int> broadPhaseStack{}; // 木をたどる時に後で調べる節の番号を積む
 	std::vector<int> broadPhaseCandidates{}; // 木から受け取った相手のBodyの番号
-	std::vector<BodyBounds> slotBounds{}; // slotsと同じ並びの囲む箱
-	std::vector<BroadPhasePair> broadPhasePairs{}; // 絞り込みで見つけた細かく調べる組
+	std::vector<int> wokenBodyIndices{}; // 起こしたBodyのslots番号
+	std::vector<int> islandParents{}; // slotsと同じ並び塊の中での親の番号(自分自身なら代表)
+	std::vector<float> islandRestTimes{}; // slotsと同じ並び 代表の位置に塊の中で一番短い止まっている時間を入れる
+	bool isBodyListDirty{ true }; // Bodyを作ったり消したりしたときに番号の一覧を作り直す必要があるか
+	bool isStaticTreeDirty{ true }; // 動かないbodyが変わったのでそれ用の木を作り直す必要があるか
 
 	std::vector<ContactEvent> contactEvents{}; // 接触の通知
 	std::vector<ContactPair> previousPairs{}; // 前のStepで触れていた組
