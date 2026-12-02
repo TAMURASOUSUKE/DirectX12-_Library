@@ -2,7 +2,6 @@
 #include <cstdint>
 #include <variant>
 #include <array>
-#include "PhysicsConstant.h"
 #include "../Collision/Collider.h"
 #include "../Collision/CollisionType.h"
 #include "../Core/Handle/BodyHandle.h"
@@ -86,6 +85,9 @@ struct RaycastResult
 	float distance{ 0.0f }; // 距離
 	std::uint64_t userData{ 0 }; // 誰に当たったかを返す際に使うユーザーが定義する値(ID)
 };
+
+// Overlapが一回で返すBodyの上限(下の配列の大きさに使うのでユーザーに公開する 内部だけで使う定数はPhysicsConstant.hに置く)
+constexpr int MAX_OVERLAP_RESULT_COUNT{ 32 };
 
 // Overlapの結果
 struct OverlapResult

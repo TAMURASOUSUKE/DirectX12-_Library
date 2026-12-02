@@ -1,13 +1,12 @@
 #pragma once
 #include <cstddef>
 
-// 物理に関する定数を定義
+// 物理の内部だけで使う定数を定義(ユーザーに公開しない 公開する定数はPhysicsType.hに置く)
 
 constexpr int MAX_BODY_COUNT{ 4096 }; // 登録できるBodyの上限
 constexpr int MAX_CONTACT_COUNT{ 4096 }; // 1回のStepで記録する接触の上限
 constexpr int MAX_TRIANGLE_MESH_COUNT{ 1024 }; // 登録できる三角形の集まりの上限
 constexpr int MAX_HEIGHT_FIELD_COUNT{ 64 }; // 登録できる高さの格子の上限
-constexpr int MAX_OVERLAP_RESULT_COUNT{ 32 }; // Overlapが一回で返すbodyの上限
 constexpr std::size_t TRIANGLE_MESH_SHAPE_INDEX{ 3 }; // Shapeの並びの中のTriangleMeshShapeの番号(shape.index()と比べる)
 constexpr float GRAVITY_Y{ -9.8f };  // 重力加速度
 constexpr int SOLVER_ITERATION_COUNT{ 8 }; // 速度の解決をくり返す回数
