@@ -72,6 +72,11 @@ BodyState Physics::GetState(BodyHandle _handle)
 	return physicsSystem.GetState(_handle);
 }
 
+bool Physics::IsSleeping(BodyHandle _handle)
+{
+	return physicsSystem.IsSleeping(_handle);
+}
+
 bool Physics::SetPosition(BodyHandle _handle, Vector3 _position)
 {
 	return physicsSystem.SetPosition(_handle, _position);

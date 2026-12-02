@@ -9,6 +9,7 @@
 // 広い地面の上へ多くのBodyを並べて Physics::Step 一回の時間を測るテスト
 // 正しく動くかはPhysicsTestで確かめる ここでは数を増やした時の時間だけを見る
 // 組み立てはAIが書いた 置く数と割合を変える時は下の定数を書き換える
+// 矢印キーで動かせるカプセルで他のBodyを押せる 眠っているBodyは色を変えて描く
 
 // 画面に出すためにテスト側で持つBody一つ分の情報(Physicsは描かないので形状と色はここで覚える)
 struct StressBody
@@ -25,9 +26,13 @@ constexpr int STRESS_DYNAMIC_INTERVAL{ 5 }; // この数に1つを動くBodyに�
 constexpr float STRESS_GROUND_MARGIN{ 5.0f }; // 地面を並べた範囲より外へ広げる長さ
 constexpr float STRESS_DROP_HEIGHT{ 3.0f }; // 動くBodyを落とし始める高さ
 constexpr int STRESS_LOG_STEP_COUNT{ 120 }; // この回数のStepごとに平均と最大をログへ出す
+constexpr float STRESS_PUSHER_SPEED{ 6.0f }; // 押すカプセルを動かす速さ(1秒あたり)
+const Vector4 STRESS_PUSHER_COLOR{ 1.0f, 0.2f, 0.8f, 1.0f }; // 押すカプセルを描く色
+const Vector4 STRESS_SLEEP_COLOR{ 0.35f, 0.35f, 0.45f, 1.0f }; // 眠っているBodyを描く色(起きているBodyは形ごとの色で描く)
 
 // 地面と並べるBodyの設定を作る
-std::vector<StressBody> MakeStressBodies(int _count)
+// _isBlueBoxDynamic が true なら青い箱も動くBodyにする(時間を測る時は false 押して遊ぶ時は true)
+std::vector<StressBody> MakeStressBodies(int _count, bool _isBlueBoxDynamic)
 {
 	std::vector<StressBody> bodies{};
 	const int sideCount{ static_cast<int>(std::lround(std::sqrt(static_cast<float>(_count)))) }; // 一辺に並ぶ数
@@ -57,12 +62,13 @@ std::vector<StressBody> MakeStressBodies(int _count)
 
 		if (i % STRESS_DYNAMIC_INTERVAL != 0)
 		{
-			// 動かない箱(高さを3通りに変え Y軸で少しずつ回して置く 囲む箱が隣と重なる組を作るため)
+			// 青い箱(高さを3通りに変え Y軸で少しずつ回して置く 囲む箱が隣と重なる組を作るため)
+			// 普段は動かない 動くBodyにした時は隣と角が重なる所から押し合って散らばる
 			const float halfHeight{ 0.5f + static_cast<float>(i % 3) * 0.5f };
 			body.desc.shapeData = Box{ Vector3::Zero, { 1.0f, halfHeight, 1.0f } };
 			body.desc.position = { x, halfHeight, z };
 			body.desc.rotation = Quaternion::FromEuler(0.0f, static_cast<float>(i) * 0.37f, 0.0f);
-			body.desc.motionType = MotionType::Static;
+			body.desc.motionType = _isBlueBoxDynamic ? MotionType::Dynamic : MotionType::Static;
 			body.color = { 0.4f, 0.6f, 0.9f, 1.0f };
 			bodies.push_back(body);
 			continue;
@@ -91,6 +97,18 @@ std::vector<StressBody> MakeStressBodies(int _count)
 	}
 
 	return bodies;
+}
+
+// 矢印キーで動かして他のBodyを押すカプセルの設定を作る(Kinematicなので押し返されない 動かない箱はすり抜ける)
+StressBody MakePusherBody()
+{
+	StressBody body{};
+	body.desc.shapeData = Capsule{ { 0.0f, -0.5f, 0.0f }, { 0.0f, 0.5f, 0.0f }, 0.5f };
+	body.desc.position = { 0.0f, 1.05f, 0.0f }; // 底が地面より少し上に来る高さ
+	body.desc.motionType = MotionType::Kinematic;
+	body.desc.friction = 0.5f;
+	body.color = STRESS_PUSHER_COLOR;
+	return body;
 }
 
 // 設定からBodyを作成する
@@ -161,9 +179,14 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	const DebugMetricID stepCpuMetricID{ Debug::RegisterMetric({ "Physics Step CPU", physicsChannelID, DebugMetricUnit::Milliseconds, DebugMetricAggregation::Set, DebugMetricDisplayMode::WindowStatistics }) };
 
 	int bodyCountIndex{ 0 }; // STRESS_BODY_COUNTSの番号
-	std::vector<StressBody> bodies{ MakeStressBodies(STRESS_BODY_COUNTS[bodyCountIndex]) };
+	bool isBlueBoxDynamic{ false }; // 青い箱も動くBodyにするか(F8で切り替える)
+	std::vector<StressBody> bodies{ MakeStressBodies(STRESS_BODY_COUNTS[bodyCountIndex], isBlueBoxDynamic) };
 	CreateBodies(bodies);
 	DEBUG_LOG("PhysicsStressTest : Body {} 個を作成(地面1つを含む)\n", bodies.size());
+
+	// 矢印キーで動かす押すカプセル(並べるBodyとは別に持つ)
+	StressBody pusher{ MakePusherBody() };
+	pusher.handle = Physics::CreateBody(pusher.desc);
 
 	bool isPaused{ false }; // Stepを止めているか
 	bool isDrawEnabled{ true }; // Bodyを描くか(描ける数の上限を超える時や 描画の時間を除きたい時に切る)
@@ -198,7 +221,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 			cameraPitch = std::clamp(cameraPitch + static_cast<float>(delta.y) * MOUSE_SENSITIVITY, MIN_PITCH, MAX_PITCH);
 		}
 
-		// W A S D : 注視点を水平に動かす  E Q : 上下に動かす  Shift : 速く動かす  Z X : 近づく 離れる
+		// W A S D : 注視点を水平に動かす  E Q : 上下に動かす  Shift : 速く動かす  Z X : 近づく 離れる  矢印 : 押すカプセルを動かす
 		{
 			// カメラの左右の向きだけを使い 見下ろしていても水平に進むようにする
 			const Quaternion yawRotation{ Quaternion::FromEuler(0.0f, cameraYaw, 0.0f) };
@@ -219,6 +242,15 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 			if (Input::IsKeyPress(KeyCode::Button::Z)) cameraDistance -= CAMERA_ZOOM_SPEED * Time::DeltaTime();
 			if (Input::IsKeyPress(KeyCode::Button::X)) cameraDistance += CAMERA_ZOOM_SPEED * Time::DeltaTime();
 			cameraDistance = std::clamp(cameraDistance, MIN_CAMERA_DISTANCE, MAX_CAMERA_DISTANCE);
+
+			// 矢印キー : 押すカプセルをカメラの向きに合わせて水平に動かす
+			// 位置ではなく速度を渡す(Stepが速度で進める 速度のあるKinematicは触れた眠っているBodyを起こす)
+			Vector3 pusherDirection{ Vector3::Zero };
+			if (Input::IsKeyPress(KeyCode::Button::UP)) pusherDirection += moveForward;
+			if (Input::IsKeyPress(KeyCode::Button::DOWN)) pusherDirection -= moveForward;
+			if (Input::IsKeyPress(KeyCode::Button::RIGHT)) pusherDirection += moveRight;
+			if (Input::IsKeyPress(KeyCode::Button::LEFT)) pusherDirection -= moveRight;
+			Physics::SetVelocity(pusher.handle, pusherDirection * STRESS_PUSHER_SPEED);
 		}
 
 		// Space : 一時停止の切り替え
@@ -235,14 +267,25 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 			DEBUG_LOG("PhysicsStressTest : 描画 {}\n", isDrawEnabled ? "ON" : "OFF");
 		}
 
-		// F9 : 並べる数を次へ切り替えて作り直す  R : 同じ数のまま作り直す
+		// F9 : 並べる数を次へ切り替えて作り直す  R : 同じ数のまま作り直す  F8 : 青い箱を動くBodyにするかを切り替えて作り直す
 		const bool isNextCountRequested{ Input::IsKeyPushed(KeyCode::Button::F9) };
-		if (isNextCountRequested || Input::IsKeyPushed(KeyCode::Button::R))
+		const bool isBlueBoxToggleRequested{ Input::IsKeyPushed(KeyCode::Button::F8) };
+		if (isNextCountRequested || isBlueBoxToggleRequested || Input::IsKeyPushed(KeyCode::Button::R))
 		{
 			if (isNextCountRequested) bodyCountIndex = (bodyCountIndex + 1) % static_cast<int>(STRESS_BODY_COUNTS.size());
+			if (isBlueBoxToggleRequested)
+			{
+				isBlueBoxDynamic = !isBlueBoxDynamic;
+				DEBUG_LOG("PhysicsStressTest : 青い箱 {}\n", isBlueBoxDynamic ? "Dynamic" : "Static");
+			}
 			DestroyBodies(bodies);
-			bodies = MakeStressBodies(STRESS_BODY_COUNTS[bodyCountIndex]);
+			bodies = MakeStressBodies(STRESS_BODY_COUNTS[bodyCountIndex], isBlueBoxDynamic);
 			CreateBodies(bodies);
+
+			// 押すカプセルも最初の位置へ作り直す
+			if (pusher.handle.IsValid()) Physics::DestroyBody(pusher.handle);
+			pusher.handle = Physics::CreateBody(pusher.desc);
+
 			windowStepCount = 0;
 			windowTotalMilliseconds = 0.0;
 			windowMaxMilliseconds = 0.0;
@@ -294,15 +337,22 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 			for (const StressBody& body : bodies)
 			{
 				const BodyState state{ Physics::GetState(body.handle) };
-				const Vector4 color{ body.color };
+				// 眠っているBodyは決めた色で 起きているBodyは形ごとの色で描く
+				const Vector4 color{ Physics::IsSleeping(body.handle) ? STRESS_SLEEP_COLOR : body.color };
 				std::visit([&state, color](const auto& _shape) { DrawShape(_shape, state, color); }, body.desc.shapeData);
 			}
+
+			// 押すカプセル
+			const BodyState pusherState{ Physics::GetState(pusher.handle) };
+			const Vector4 pusherColor{ pusher.color };
+			std::visit([&pusherState, pusherColor](const auto& _shape) { DrawShape(_shape, pusherState, pusherColor); }, pusher.desc.shapeData);
 		}
 
 		TSLib::EndFrame();
 	}
 
 	DestroyBodies(bodies);
+	if (pusher.handle.IsValid()) Physics::DestroyBody(pusher.handle);
 	TSLib::Finish();
 	return 0;
 }

@@ -25,6 +25,9 @@ struct BodyData
 	std::uint32_t layer{ 1u << 0 }; // 自分のレイヤー
 	std::uint32_t collisionMask{ 0xFFFFFFFF }; // 判定を行う相手のレイヤー
 	std::uint64_t userData{ 0 }; // ユーザーが定義する値
+	float restTime{ 0.0f }; // 止まっているとみなせる速さが続いている時間(秒)
+	int sleepIsland{ -1 }; // 一緒に眠ったかたまりの番号(眠っていなければ-1)
+	bool isSleeping{ false }; // 眠っているか(眠るのはDynamicだけ)
 };
 
 // Body一つ分のスロット

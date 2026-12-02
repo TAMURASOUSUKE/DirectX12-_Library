@@ -34,6 +34,8 @@ namespace Physics
 	Vector3 GetVelocity(BodyHandle _handle);
 	// 位置・回転・速度をまとめて取得する
 	BodyState GetState(BodyHandle _handle);
+	// 眠っているかを取得する(失敗時はfalse)
+	bool IsSleeping(BodyHandle _handle);
 
 	// 位置を設定する
 	bool SetPosition(BodyHandle _handle, Vector3 _position);
