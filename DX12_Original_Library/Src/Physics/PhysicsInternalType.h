@@ -129,7 +129,7 @@ struct BroadPhaseNode
 	BodyBounds bounds{}; // この節より下の全部を囲む箱
 	int left{ -1 }; // 左の子の番号(葉は-1)
 	int right{ -1 }; // 右の子の番号(葉は-1)
-	int entryIndex{ -1 }; // 葉が指すbroadPhaseEntriesの番号(葉でなければ-1)
+	int entryIndex{ -1 }; // 葉が指すBroadPhaseTreeのentriesの番号(葉でなければ-1)
 };
 
 // 探索木一つ分

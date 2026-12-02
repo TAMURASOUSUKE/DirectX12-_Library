@@ -102,8 +102,13 @@ void PhysicsSystem::Setup()
 	contactEvents.reserve(MAX_CONTACT_EVENT_COUNT);
 	previousPairs.reserve(MAX_CONTACT_COUNT);
 	currentPairs.reserve(MAX_CONTACT_COUNT);
-	broadPhaseEntries.reserve(MAX_BODY_COUNT);
-	broadPhaseNodes.reserve(MAX_BODY_COUNT * 2);
+	movingTree.entries.reserve(MAX_BODY_COUNT);
+	movingTree.nodes.reserve(MAX_BODY_COUNT * 2);
+	staticTree.entries.reserve(MAX_BODY_COUNT);
+	staticTree.nodes.reserve(MAX_BODY_COUNT * 2);
+	movingBodyIndices.reserve(MAX_BODY_COUNT);
+	staticBodyIndices.reserve(MAX_BODY_COUNT);
+	searcherBodyIndices.reserve(MAX_BODY_COUNT);
 	broadPhaseStack.reserve(MAX_BODY_COUNT);
 	broadPhaseCandidates.reserve(MAX_BODY_COUNT);
 	slotBounds.reserve(MAX_BODY_COUNT);
@@ -118,8 +123,13 @@ void PhysicsSystem::Shutdown()
 	contactEvents.clear();
 	previousPairs.clear();
 	currentPairs.clear();
-	broadPhaseEntries.clear();
-	broadPhaseNodes.clear();
+	movingTree.entries.clear();
+	movingTree.nodes.clear();
+	staticTree.entries.clear();
+	staticTree.nodes.clear();
+	movingBodyIndices.clear();
+	staticBodyIndices.clear();
+	searcherBodyIndices.clear();
 	broadPhaseStack.clear();
 	broadPhaseCandidates.clear();
 	slotBounds.clear();
@@ -138,6 +148,8 @@ void PhysicsSystem::Shutdown()
 	{
 		freeList.pop();
 	}
+	isBodyListDirty = true;
+	isStaticTreeDirty = true;
 }
 
 BodyHandle PhysicsSystem::CreateBody(const BodyDesc& _desc)
@@ -188,6 +200,9 @@ BodyHandle PhysicsSystem::CreateBody(const BodyDesc& _desc)
 		index = static_cast<int>(slots.size()); // 空きがないなら新しく作る
 		slots.push_back({ MakeBodyData(_desc), 0, true }); // 新しく確保したので世代は0
 	}
+	// 番号の一覧を作り直す印を立てる 動かないBodyなら木も作り直す
+	isBodyListDirty = true;
+	if (_desc.motionType == MotionType::Static) isStaticTreeDirty = true;
 	const int pack{ Pack(index, static_cast<int>(slots[index].generation)) };
 	return BodyHandle{ PassKey{}, pack };
 }
@@ -196,6 +211,10 @@ bool PhysicsSystem::DestroyBody(BodyHandle _handle)
 {
 	BodyData* data{ Lookup(_handle) };
 	if (!data) return false;
+
+	// 番号の一覧を作り直す印を立てる 動かないBodyなら木も作り直す
+	isBodyListDirty = true;
+	if (data->motionType == MotionType::Static) isStaticTreeDirty = true;
 
 	const int index{ UnpackIndex(_handle.GetRaw(PassKey{})) };
 	slots[index].data = {};
@@ -386,11 +405,13 @@ void PhysicsSystem::Step(float _deltaTime)
 		return;
 	}
 
+	// Bodyを作成、削除したあとなら番号の一覧を作り直す
+	UpdateBodyLists();
+
 	// 重力を速度へ足す(Dynamicだけ)
-	for (BodySlot& slot : slots)
+	for (const int index : movingBodyIndices)
 	{
-		if (!slot.isAlive) continue;
-		BodyData& data{ slot.data };
+		BodyData& data{ slots[index].data };
 		if (data.motionType == MotionType::Dynamic && data.isGravityEnabled) data.velocity += gravity * _deltaTime;
 		// 角速度で向きをすすめる(回す軸 = 角速度の向き 回す角度 = 角速度の大きさ * 時間)
 		const float angularSpeed{ data.angularVelocity.Length() };
@@ -415,11 +436,9 @@ void PhysicsSystem::Step(float _deltaTime)
 	const auto t3{ Clock::now() };
 
 	// 直した後の速度で位置を進める
-	for (BodySlot& slot : slots)
+	for (const int index : movingBodyIndices)
 	{
-		if (!slot.isAlive) continue;
-		BodyData& data{ slot.data };
-		if (data.motionType == MotionType::Static) continue;
+		BodyData& data{ slots[index].data };
 		data.position += data.velocity * _deltaTime;
 	}
 
@@ -471,6 +490,7 @@ bool PhysicsSystem::SetPosition(BodyHandle _handle, Vector3 _position)
 	BodyData* data{ Lookup(_handle) };
 	if (!data || !IsFinite(_position)) return false;
 	data->position = _position;
+	if (data->motionType == MotionType::Static) isStaticTreeDirty = true; // 動かないBodyを動かしたら木を作り直す
 	return true;
 }
 
@@ -479,6 +499,7 @@ bool PhysicsSystem::SetRotation(BodyHandle _handle, Quaternion _rotation)
 	BodyData* data{ Lookup(_handle) };
 	if (!data || !IsValidRotation(_rotation)) return false;
 	data->rotation = _rotation;
+	if (data->motionType == MotionType::Static) isStaticTreeDirty = true; // 動かないBodyを回したら木を作り直す
 	return true;
 }
 
@@ -595,18 +616,25 @@ void PhysicsSystem::UpdateContacts()
 	contacts.clear(); // 容量は残るので確保は起きない
 	contactSolveData.clear();
 
-	// 囲む箱とMorton番号と木を作り直す
-	UpdateBroadPhaseEntries();
+	// 動かないBodyの木は動かないBodyが変わった時だけ作り直す
+	if (isStaticTreeDirty)
+	{
+		BuildBroadPhaseTree(staticBodyIndices, staticTree);
+		isStaticTreeDirty = false;
+	}
+	// 動かせるBodyの木は毎Stepごとに作り直す
+	BuildBroadPhaseTree(movingBodyIndices, movingTree);
 
 	// 探す側のbodyからのみ木へ聞き、細かく調べる組を集める
 	broadPhasePairs.clear();
-	const int slotCount{ static_cast<int>(slots.size()) };
-	for (int indexA = 0; indexA < slotCount; indexA++)
+	for (const int indexA : searcherBodyIndices)
 	{
 		const BodySlot& slotA{ slots[indexA] };
-		if (!slotA.isAlive || !IsBroadPhaseSearcher(slotA.data)) continue;
 
-		QueryBroadPhase(slotBounds[indexA], broadPhaseCandidates);
+		// 動かせるBodyの木へ聞く 自分が動かせるBodyなら動かないBodyへの木も聞く
+		broadPhaseCandidates.clear();
+		QueryBroadPhase(movingTree, slotBounds[indexA], broadPhaseCandidates);
+		if (slotA.data.motionType != MotionType::Static) QueryBroadPhase(staticTree, slotBounds[indexA], broadPhaseCandidates);
 		for (const int indexB : broadPhaseCandidates)
 		{
 			// 自分自身は除く
@@ -1592,32 +1620,49 @@ void PhysicsSystem::PushContactEvent(ContactEventType _type, const ContactPair& 
 	contactEvents.push_back(contactEvent);
 }
 
-void PhysicsSystem::UpdateBroadPhaseEntries()
+void PhysicsSystem::UpdateBodyLists()
 {
-	broadPhaseEntries.clear();
-	broadPhaseNodes.clear();
-	slotBounds.resize(slots.size());
+	if (!isBodyListDirty) return;
+	isBodyListDirty = false;
 
-	// いきているbodyごとに囲む箱を作る
+	movingBodyIndices.clear();
+	staticBodyIndices.clear();
+	searcherBodyIndices.clear();
 	const int slotCount{ static_cast<int>(slots.size()) };
+
 	for (int i = 0; i < slotCount; i++)
 	{
 		const BodySlot& slot{ slots[i] };
 		if (!slot.isAlive) continue;
 
+		if (slot.data.motionType == MotionType::Static) staticBodyIndices.push_back(i);
+		else movingBodyIndices.push_back(i);
+		if (IsBroadPhaseSearcher(slot.data)) searcherBodyIndices.push_back(i);
+	}
+}
+
+void PhysicsSystem::BuildBroadPhaseTree(const std::vector<int>& _bodyIndices, BroadPhaseTree& _tree)
+{
+	_tree.entries.clear();
+	_tree.nodes.clear();
+	slotBounds.resize(slots.size());
+
+	// 渡された番号のBodyごとに囲む箱を作る
+	for (const int index : _bodyIndices)
+	{
 		BroadPhaseEntry entry{};
-		entry.bodyIndex = i;
-		entry.bounds = ComputeBodyBounds(slot.data);
-		slotBounds[i] = entry.bounds;
-		broadPhaseEntries.push_back(entry);
+		entry.bodyIndex = index;
+		entry.bounds = ComputeBodyBounds(slots[index].data);
+		slotBounds[index] = entry.bounds;
+		_tree.entries.push_back(entry);
 	}
 	// 空なら終わる
-	if (broadPhaseEntries.empty()) return;
+	if (_tree.entries.empty()) return;
 
 	// 全部のAABBの中心を点として並べてそれらが入る最小のAABBを作成するための範囲を出す
-	Vector3 centerMin{ (broadPhaseEntries[0].bounds.min + broadPhaseEntries[0].bounds.max) * 0.5f };
+	Vector3 centerMin{ (_tree.entries[0].bounds.min + _tree.entries[0].bounds.max) * 0.5f };
 	Vector3 centerMax{ centerMin }; // 最初は最小値
-	for (const BroadPhaseEntry& entry : broadPhaseEntries)
+	for (const BroadPhaseEntry& entry : _tree.entries)
 	{
 		const Vector3 center{ (entry.bounds.min + entry.bounds.max) * 0.5f };
 		centerMin = Vector3{ (std::min)(centerMin.x, center.x), (std::min)(centerMin.y, center.y), (std::min)(centerMin.z, center.z) };
@@ -1626,7 +1671,7 @@ void PhysicsSystem::UpdateBroadPhaseEntries()
 
 	// 中心の範囲の中の0から1の位置へ直してMorton番号を作る
 	const Vector3 size{ centerMax - centerMin };
-	for (BroadPhaseEntry& entry : broadPhaseEntries)
+	for (BroadPhaseEntry& entry : _tree.entries)
 	{
 		const Vector3 center{ (entry.bounds.min + entry.bounds.max) * 0.5f };
 		const float x{ size.x > Math::EPSILON ? (center.x - centerMin.x) / size.x : 0.0f };
@@ -1636,8 +1681,8 @@ void PhysicsSystem::UpdateBroadPhaseEntries()
 	}
 
 	// Morton番号の小さい順に並べ替える
-	std::sort(broadPhaseEntries.begin(), broadPhaseEntries.end(), [](const BroadPhaseEntry& _left, const BroadPhaseEntry& _right) { return _left.mortonCode < _right.mortonCode; });
-	BuildBroadPhaseNode(0, static_cast<int>(broadPhaseEntries.size() - 1)); // 並べた一覧から木を組み立てる
+	std::sort(_tree.entries.begin(), _tree.entries.end(), [](const BroadPhaseEntry& _left, const BroadPhaseEntry& _right) { return _left.mortonCode < _right.mortonCode; });
+	BuildBroadPhaseNode(_tree, 0, static_cast<int>(_tree.entries.size() - 1)); // 並べた一覧から木を組み立てる
 }
 
 BodyBounds PhysicsSystem::ComputeBodyBounds(const BodyData& _body)
@@ -1670,11 +1715,11 @@ BodyBounds PhysicsSystem::ComputeBodyBounds(const BodyData& _body)
 	return GetBounds(Box{ ToWorldPoint(localCenter, _body), halfSize, _body.rotation });
 }
 
-int PhysicsSystem::FindBroadPhaseSplit(int _first, int _last)
+int PhysicsSystem::FindBroadPhaseSplit(const BroadPhaseTree& _tree, int _first, int _last)
 {
 	// 両端の番号が同じなら違う桁がないので真ん中で分ける
-	const std::uint32_t firstCode{ broadPhaseEntries[_first].mortonCode };
-	const std::uint32_t lastCode{ broadPhaseEntries[_last].mortonCode };
+	const std::uint32_t firstCode{ _tree.entries[_first].mortonCode };
+	const std::uint32_t lastCode{ _tree.entries[_last].mortonCode };
 	if (firstCode == lastCode) return (_first + _last) / 2;
 
 	// 両端の番号で一番上の違う桁を探す
@@ -1690,52 +1735,51 @@ int PhysicsSystem::FindBroadPhaseSplit(int _first, int _last)
 	while (high - low > 1)
 	{
 		int middle{ (low + high) / 2 };
-		if (((broadPhaseEntries[middle].mortonCode >> bit) & 1u) == 0u) low = middle;
+		if (((_tree.entries[middle].mortonCode >> bit) & 1u) == 0u) low = middle;
 		else high = middle;
 	}
 	return low;
 }
 
-int PhysicsSystem::BuildBroadPhaseNode(int _first, int _last)
+int PhysicsSystem::BuildBroadPhaseNode(BroadPhaseTree& _tree, int _first, int _last)
 {
 	// 先に自分の位置をもつ(下のノードを作ると一覧が伸びるため参照ではなく番号で覚えなければならない)
-	const int nodeIndex{ static_cast<int>(broadPhaseNodes.size()) };
-	broadPhaseNodes.push_back(BroadPhaseNode{});
+	const int nodeIndex{ static_cast<int>(_tree.nodes.size()) };
+	_tree.nodes.push_back(BroadPhaseNode{});
 
 	// 一つだけなら葉
 	if (_first == _last)
 	{
-		broadPhaseNodes[nodeIndex].entryIndex = _first;
-		broadPhaseNodes[nodeIndex].bounds = broadPhaseEntries[_first].bounds;
+		_tree.nodes[nodeIndex].entryIndex = _first;
+		_tree.nodes[nodeIndex].bounds = _tree.entries[_first].bounds;
 		return nodeIndex;
 	}
 
 	// 2つに分けてそれぞれの節を作る
-	const int split{ FindBroadPhaseSplit(_first, _last) };
-	const int left{ BuildBroadPhaseNode(_first, split) };
-	const int right{ BuildBroadPhaseNode(split + 1, _last) };
+	const int split{ FindBroadPhaseSplit(_tree, _first, _last) };
+	const int left{ BuildBroadPhaseNode(_tree, _first, split) };
+	const int right{ BuildBroadPhaseNode(_tree, split + 1, _last) };
 
 	// 自分の箱は2つの子の箱を両方囲む箱
-	const BodyBounds& leftBounds{ broadPhaseNodes[left].bounds };
-	const BodyBounds& rightBounds{ broadPhaseNodes[right].bounds };
-	broadPhaseNodes[nodeIndex].left = left;
-	broadPhaseNodes[nodeIndex].right = right;
+	const BodyBounds& leftBounds{ _tree.nodes[left].bounds };
+	const BodyBounds& rightBounds{ _tree.nodes[right].bounds };
+	_tree.nodes[nodeIndex].left = left;
+	_tree.nodes[nodeIndex].right = right;
 	// 左側の箱を右側の指定点まで含めた箱に拡張する関数を使って両方の箱が入った箱にする(minを入れて拡張してからmaxにすることによって確実に入るようにしている)
-	broadPhaseNodes[nodeIndex].bounds = ExpandBounds(ExpandBounds(leftBounds, rightBounds.min), rightBounds.max);
+	_tree.nodes[nodeIndex].bounds = ExpandBounds(ExpandBounds(leftBounds, rightBounds.min), rightBounds.max);
 	return nodeIndex;
 }
 
-void PhysicsSystem::QueryBroadPhase(const BodyBounds& _bounds, std::vector<int>& _result)
+void PhysicsSystem::QueryBroadPhase(const BroadPhaseTree& _tree, const BodyBounds& _bounds, std::vector<int>& _result)
 {
-	_result.clear();
-	if (broadPhaseNodes.empty()) return;
+	if (_tree.nodes.empty()) return;
 
 	// rootから始めて後で調べる節を積みながらたどる
 	broadPhaseStack.clear();
 	broadPhaseStack.push_back(0); // root
 	while (!broadPhaseStack.empty())
 	{
-		const BroadPhaseNode& node{ broadPhaseNodes[broadPhaseStack.back()] };
+		const BroadPhaseNode& node{ _tree.nodes[broadPhaseStack.back()] };
 		broadPhaseStack.pop_back();
 
 		// 箱が重ならなければ この節より下は全部飛ばす
@@ -1744,20 +1788,10 @@ void PhysicsSystem::QueryBroadPhase(const BodyBounds& _bounds, std::vector<int>&
 		// 葉ならBodyを受け取る 
 		if (node.entryIndex >= 0)
 		{
-			_result.push_back(broadPhaseEntries[node.entryIndex].bodyIndex);
+			_result.push_back(_tree.entries[node.entryIndex].bodyIndex);
 			continue;
 		}
-		//	if (node.entryIndex >= 0)
-		//	{
-		//		const int bodyIndex{ broadPhaseEntries[node.entryIndex].bodyIndex };
-		//		if (bodyIndex > _minBodyIndex) _result.push_back(bodyIndex);
-		//		continue;
-		//	}
-
 		broadPhaseStack.push_back(node.left);
 		broadPhaseStack.push_back(node.right);
 	}
-
-	//// 通知が番号の小さい順を前提にしているので並べ替える
-	//std::sort(_result.begin(), _result.end());
 }

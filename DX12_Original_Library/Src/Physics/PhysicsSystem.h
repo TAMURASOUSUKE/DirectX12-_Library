@@ -118,20 +118,23 @@ private:
 	// 通知を一つ一覧へ足す
 	void PushContactEvent(ContactEventType _type, const ContactPair& _pair);
 
-	// 生きているBodyの囲む箱とMorton番号を作り 番号の順に並べ替える
-	void UpdateBroadPhaseEntries();
+	// Bodyを作ったり消したりした後に動かせるbodyと動かせないbody、探す側のbodyの番号の一覧を作り直す
+	void UpdateBodyLists();
+
+	// 渡した番号のBodyと囲む箱とMorton番号を作り番号の順に並べ替えて木を組み立てる
+	void BuildBroadPhaseTree(const std::vector<int>& _bodyIndices, BroadPhaseTree& _tree);
 
 	// Body一つを囲む箱をワールドで求める
 	BodyBounds ComputeBodyBounds(const BodyData& _body);
 
 	// 並んだ一覧の _first から _last を2つに分ける場所を探す(返す番号までが左)
-	int FindBroadPhaseSplit(int _first, int _last);
+	int FindBroadPhaseSplit(const BroadPhaseTree& _tree, int _first, int _last);
 
 	// 並んだ一覧の _first から _last で節を作り その番号を返す(自分自身を呼んで下の節も作る)
-	int BuildBroadPhaseNode(int _first, int _last);
+	int BuildBroadPhaseNode(BroadPhaseTree& _tree, int _first, int _last);
 
-	// 木をたどり 箱が重なるBodyの番号を全て受け取る(自分自身も入る 順番は決まっていない)
-	void QueryBroadPhase(const BodyBounds& _bounds, std::vector<int>& _result);
+	// 木をたどり 箱が重なるBodyの番号をresultの後ろへ足す(自分自身も入る 順番は決まっていない _resultは空にしない)
+	void QueryBroadPhase(const BroadPhaseTree& _tree, const BodyBounds& _bounds, std::vector<int>& _result);
 
 private:
 	std::vector<BodySlot> slots{}; // bodyの台帳
@@ -149,8 +152,13 @@ private:
 
 	std::vector<ContactSolveData> contactSolveData{}; // contactsと同じ並びの解決用データ
 
-	std::vector<BroadPhaseEntry> broadPhaseEntries{}; // 絞り込みで使うBodyの一覧(Morton番号の順)
-	std::vector<BroadPhaseNode> broadPhaseNodes{}; // 絞り込みの木(0番が根)
+	BroadPhaseTree movingTree{}; // 動かせるBodyが入った木
+	BroadPhaseTree staticTree{}; // 動かないBodyの木
+	std::vector<int> movingBodyIndices{}; // 動かせるbodyのslot番号(小さい順)
+	std::vector<int> staticBodyIndices{}; // 動かせないbodyのslot番号(小さい順)
+	std::vector<int> searcherBodyIndices{}; // 木へ聞く側のBodyのslotsの番号(小さい順)
+	bool isBodyListDirty{ true }; // Bodyを作ったり消したりしたときに番号の一覧を作り直す必要があるか
+	bool isStaticTreeDirty{ true }; // 動かないbodyが変わったのでそれ用の木を作り直す必要があるか
 	std::vector<int> broadPhaseStack{}; // 木をたどる時に後で調べる節の番号を積む
 	std::vector<int> broadPhaseCandidates{}; // 木から受け取った相手のBodyの番号
 	std::vector<BodyBounds> slotBounds{}; // slotsと同じ並びの囲む箱
