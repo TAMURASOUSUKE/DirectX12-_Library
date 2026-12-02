@@ -11,9 +11,6 @@ namespace PhysicsSolver
 	// 腕の先の点の速度(中心の速度 + 角速度 × 腕)
 	Vector3 GetPointVelocity(const BodyData& _body, const Vector3& _arm);
 
-	// 腕の先を _direction へ押した時の動きやすさ(質量の逆数 + 回って逃げる分)
-	float GetInverseMassAt(const BodyData& _body, const Vector3& _arm, const Vector3& _direction);
-
 	// 先に求めておいた力積1あたりの角速度の変化を使って AとBへ逆向きに力積を与える
 	void ApplyImpulse(BodyData & _bodyA, BodyData & _bodyB, const Vector3 & _direction, const Vector3 & _turnA, const Vector3 & _turnB, float _impulse);
 

@@ -16,6 +16,10 @@ using namespace::PhysicsShapeTransform;
 using namespace::PhysicsSolver;
 using namespace::PhysicsValidation;
 
+#include <chrono>
+#include <cstdio>
+extern "C" __declspec(dllimport) void __stdcall OutputDebugStringA(const char* _text); // 計測用(後で消す)
+
 namespace {
 	// 一つのレイヤーが一つのCollisionMaskに入っているかを返す
 	bool IsLayerMatched(std::uint32_t _layer, std::uint32_t _collisionMask)
@@ -397,14 +401,18 @@ void PhysicsSystem::Step(float _deltaTime)
 		}
 	}
 
-	// 今の位置で接触を調べる
+	// 計測用(後で消す)
+	using Clock = std::chrono::steady_clock;
+	static double times[4]{};
+	static int stepCount{ 0 };
+
+	const auto t0{ Clock::now() };
 	UpdateContacts();
-
-	// 前のStepの組と比べて通知を溜める
+	const auto t1{ Clock::now() };
 	UpdateContactEvents();
-
-	// 接触している組の速度を直す
+	const auto t2{ Clock::now() };
 	SolveVelocities();
+	const auto t3{ Clock::now() };
 
 	// 直した後の速度で位置を進める
 	for (BodySlot& slot : slots)
@@ -415,8 +423,22 @@ void PhysicsSystem::Step(float _deltaTime)
 		data.position += data.velocity * _deltaTime;
 	}
 
-	// 残っためり込みを位置で戻す
 	CorrectPositions();
+	const auto t4{ Clock::now() };
+
+	// 計測用(後で消す) 120回分の平均を出力ウィンドウへ出す
+	times[0] += std::chrono::duration<double, std::milli>(t1 - t0).count();
+	times[1] += std::chrono::duration<double, std::milli>(t2 - t1).count();
+	times[2] += std::chrono::duration<double, std::milli>(t3 - t2).count();
+	times[3] += std::chrono::duration<double, std::milli>(t4 - t3).count();
+	if (++stepCount == 120)
+	{
+		char text[160]{};
+		sprintf_s(text, "contacts %.3f  events %.3f  solve %.3f  correct %.3f  rows %d\n", times[0] / 120.0, times[1] / 120.0, times[2] / 120.0, times[3] / 120.0, static_cast<int>(contacts.size()));
+		OutputDebugStringA(text);
+		stepCount = 0;
+		for (double& time : times) time = 0.0;
+	}
 }
 
 Vector3 PhysicsSystem::GetPosition(BodyHandle _handle)
@@ -959,7 +981,7 @@ void PhysicsSystem::SolveVelocities()
 {
 	const int contactCount{ static_cast<int>(contacts.size()) };
 
-	// 繰り返しの前に接触ごとの腕と動きやすさを求める(繰り返しの間は位置と向きが変わらないので1回でよい)
+	// 繰り返しの前に接触ごとの腕と力積1あたりの角速度の変と動きやすさを求める(繰り返しの間は位置と向きが変わらないので1回でよい)
 	for (int i = 0; i < contactCount; i++)
 	{
 		ContactSolveData& solve{ contactSolveData[i] };
@@ -977,9 +999,19 @@ void PhysicsSystem::SolveVelocities()
 		const BodyData& bodyB{ slots[solve.indexB].data };
 		solve.armA = result.points[0].worldPosition - bodyA.position;
 		solve.armB = result.points[0].worldPosition - bodyB.position;
-		solve.normalInverseMass = GetInverseMassAt(bodyA, solve.armA, result.normal) + GetInverseMassAt(bodyB, solve.armB, result.normal);
-		solve.tangentInverseMass1 = GetInverseMassAt(bodyA, solve.armA, solve.tangent1) + GetInverseMassAt(bodyB, solve.armB, solve.tangent1);
-		solve.tangentInverseMass2 = GetInverseMassAt(bodyA, solve.armA, solve.tangent2) + GetInverseMassAt(bodyB, solve.armB, solve.tangent2);
+
+		// 力積は向き * 大きさなので向きの分だけ先に慣性の逆数を掛けておく　これにより繰り返しの間は大きさを掛けるだけで済む
+		solve.normalTurnA = ApplyInverseInertia(bodyA, Vector3::Cross(solve.armA, result.normal));
+		solve.normalTurnB = ApplyInverseInertia(bodyB, Vector3::Cross(solve.armB, result.normal));
+		solve.tangentTurnA1 = ApplyInverseInertia(bodyA, Vector3::Cross(solve.armA, solve.tangent1));
+		solve.tangentTurnA2 = ApplyInverseInertia(bodyA, Vector3::Cross(solve.armA, solve.tangent2));
+		solve.tangentTurnB1 = ApplyInverseInertia(bodyB, Vector3::Cross(solve.armB, solve.tangent1));
+		solve.tangentTurnB2 = ApplyInverseInertia(bodyB, Vector3::Cross(solve.armB, solve.tangent2));
+
+		// 動きやすさ = 質量の逆数の合計 + 回って逃げる分
+		solve.normalInverseMass = solve.inverseMassSum + Vector3::Dot(Vector3::Cross(solve.normalTurnA, solve.armA) + Vector3::Cross(solve.normalTurnB, solve.armB), result.normal);
+		solve.tangentInverseMass1 = solve.inverseMassSum + Vector3::Dot(Vector3::Cross(solve.tangentTurnA1, solve.armA) + Vector3::Cross(solve.tangentTurnB1, solve.armB), solve.tangent1);
+		solve.tangentInverseMass2 = solve.inverseMassSum + Vector3::Dot(Vector3::Cross(solve.tangentTurnA2, solve.armA) + Vector3::Cross(solve.tangentTurnB2, solve.armB), solve.tangent2);
 	}
 
 	for (int iteration = 0; iteration < SOLVER_ITERATION_COUNT; iteration++)
@@ -1001,22 +1033,20 @@ void PhysicsSystem::SolveVelocities()
 			const float previousNormalImpulse{ solve.normalImpulse };
 			solve.normalImpulse = (std::max)(previousNormalImpulse + normalImpulse, 0.0f);
 			normalImpulse = solve.normalImpulse - previousNormalImpulse;
-			ApplyImpulse(bodyA, bodyB, solve.armA, solve.armB, normal * normalImpulse);
+			ApplyImpulse(bodyA, bodyB, normal, solve.normalTurnA, solve.normalTurnB, normalImpulse);
 
 			// 摩擦 : 滑る速さを打ち消す ただし「摩擦の強さ × 押し付ける力積」まで
 			const float maxFriction{ solve.friction * solve.normalImpulse };
-			const auto solveTangent = [&](const Vector3& _tangent, float _inverseMass, float& _accumulated)
-				{
-					const float tangentSpeed{ Vector3::Dot(GetPointVelocity(bodyB, solve.armB) - GetPointVelocity(bodyA, solve.armA), _tangent) };
-					float tangentImpulse{ -tangentSpeed / _inverseMass };
-					const float previous{ _accumulated };
-					_accumulated = std::clamp(previous + tangentImpulse, -maxFriction, maxFriction);
-					tangentImpulse = _accumulated - previous;
-					ApplyImpulse(bodyA, bodyB, solve.armA, solve.armB, _tangent * tangentImpulse);
-				};
 
-			solveTangent(solve.tangent1, solve.tangentInverseMass1, solve.tangentImpulse1);
-			solveTangent(solve.tangent2, solve.tangentInverseMass2, solve.tangentImpulse2);
+			const float tangentSpeed1{ Vector3::Dot(GetPointVelocity(bodyB, solve.armB) - GetPointVelocity(bodyA, solve.armA), solve.tangent1) };
+			const float previousTangent1{ solve.tangentImpulse1 };
+			solve.tangentImpulse1 = std::clamp(previousTangent1 - tangentSpeed1 / solve.tangentInverseMass1, -maxFriction, maxFriction);
+			ApplyImpulse(bodyA, bodyB, solve.tangent1, solve.tangentTurnA1, solve.tangentTurnB1, solve.tangentImpulse1 - previousTangent1);
+
+			const float tangentSpeed2{ Vector3::Dot(GetPointVelocity(bodyB, solve.armB) - GetPointVelocity(bodyA, solve.armA), solve.tangent2) };
+			const float previousTangent2{ solve.tangentImpulse2 };
+			solve.tangentImpulse2 = std::clamp(previousTangent2 - tangentSpeed2 / solve.tangentInverseMass2, -maxFriction, maxFriction);
+			ApplyImpulse(bodyA, bodyB, solve.tangent2, solve.tangentTurnA2, solve.tangentTurnB2, solve.tangentImpulse2 - previousTangent2);
 		}
 	}
 }
