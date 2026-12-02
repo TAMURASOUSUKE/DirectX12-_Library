@@ -3,6 +3,7 @@
 #include <stack>
 #include <span>
 #include <cstdint>
+#include "PhysicsConstant.h"
 #include "PhysicsInternalType.h"
 #include "../Collision/CollisionSystem.h"
 #include "../Core/Handle/BodyHandle.h"

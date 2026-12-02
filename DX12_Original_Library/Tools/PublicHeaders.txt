@@ -21,6 +21,8 @@ Core/Handle/VFXHandle.h
 Core/Handle/VFXParticleTypeHandle.h
 Core/Handle/VFXMeshTypeHandle.h
 Core/Handle/BodyHandle.h
+Core/Handle/TriangleMeshHandle.h
+Core/Handle/HeightFieldHandle.h
 
 Debug/DebugLogs.h
 Debug/CPUTimingScope.h
@@ -42,7 +44,6 @@ Facade/Physics.h
 Graphics/GfxType.h
 Physics/PhysicsType.h
 Collision/CollisionType.h
-Collision/CollisionConstant.h
 File/CSVTable.h
 
 Input/InputName.h

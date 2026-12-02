@@ -1,9 +1,12 @@
 #pragma once
 #include <array>
-#include "CollisionConstant.h"
+#include <cstddef>
 #include "../Math/Vector/Vector3.h"
 
 // ユーザーに提供する接触型の作成
+
+// 衝突点の最大個数(下の配列の大きさに使うのでユーザーに公開する 内部だけで使う定数はCollisionConstant.hに置く)
+constexpr std::size_t MAX_CONTACT_POINT_COUNT{ 4 };
 
 // 接触点
 struct CollisionPoint
