@@ -156,6 +156,7 @@ void PhysicsSystem::Shutdown()
 	}
 	isBodyListDirty = true;
 	isStaticTreeDirty = true;
+	isMovingTreeDirty = true;
 }
 
 BodyHandle PhysicsSystem::CreateBody(const BodyDesc& _desc)
@@ -209,6 +210,7 @@ BodyHandle PhysicsSystem::CreateBody(const BodyDesc& _desc)
 	// 番号の一覧を作り直す印を立てる 動かないBodyなら木も作り直す
 	isBodyListDirty = true;
 	if (_desc.motionType == MotionType::Static) isStaticTreeDirty = true;
+	else isMovingTreeDirty = true;
 	const int pack{ Pack(index, static_cast<int>(slots[index].generation)) };
 	return BodyHandle{ PassKey{}, pack };
 }
@@ -221,6 +223,7 @@ bool PhysicsSystem::DestroyBody(BodyHandle _handle)
 	// 番号の一覧を作り直す印を立てる 動かないBodyなら木も作り直す
 	isBodyListDirty = true;
 	if (data->motionType == MotionType::Static) isStaticTreeDirty = true;
+	else isMovingTreeDirty = true;
 
 	const int index{ UnpackIndex(_handle.GetRaw(PassKey{})) };
 	// 支えがなくなる可能性があるので起こす(Dynamicは眠っている物だけ それ以外は全部)
@@ -446,6 +449,7 @@ void PhysicsSystem::Step(float _deltaTime)
 
 	CorrectPositions();
 	UpdateSleep(_deltaTime); // 止まり続けているかたまりを眠らせる
+	isMovingTreeDirty = true; // 位置が進んだので次のRaycastとOverlapとSweepの前に木を作り直す
 }
 
 Vector3 PhysicsSystem::GetPosition(BodyHandle _handle)
@@ -489,6 +493,10 @@ bool PhysicsSystem::SetPosition(BodyHandle _handle, Vector3 _position)
 		isStaticTreeDirty = true; // 動かないBodyを動かしたら木を作り直す
 		WakeAllBodies(); // 上に乗っているbodyの支えが変わるので全部起こす
 	}
+	else
+	{
+		isMovingTreeDirty = true; // 動かせるbodyを動かしたら木を作り直す
+	}
 	if (data->motionType == MotionType::Dynamic) WakeIsland(UnpackIndex(_handle.GetRaw(PassKey{}))); // 眠っていたら一緒に眠ったかたまりごと起こす
 	return true;
 }
@@ -502,6 +510,10 @@ bool PhysicsSystem::SetRotation(BodyHandle _handle, Quaternion _rotation)
 	{
 		isStaticTreeDirty = true; // 動かないBodyを回したら木を作り直す
 		WakeAllBodies(); // 上に乗っているbodyの支えが変わるので全部起こす
+	}
+	else
+	{
+		isMovingTreeDirty = true; // 動かせるbodyを動かしたら木を作り直す
 	}
 	if (data->motionType == MotionType::Dynamic) WakeIsland(UnpackIndex(_handle.GetRaw(PassKey{}))); // 眠っていたら一緒に眠ったかたまりごと起こす
 	return true;
@@ -1826,6 +1838,32 @@ void PhysicsSystem::CollectBroadPhasePairs(int _index)
 		if (other == _index) continue;
 		broadPhasePairs.push_back(BroadPhasePair{ (std::min)(_index, other), (std::max)(_index, other) });
 	}
+}
+
+void PhysicsSystem::CollectQueryCandidates(const BodyBounds& _bounds)
+{
+	// Stepより前やBodyを作った直後でも正しく調べられるように木はここで作り直す
+	UpdateBodyLists();
+	if (isStaticTreeDirty)
+	{
+		BuildBroadPhaseTree(staticBodyIndices, staticTree);
+		isStaticTreeDirty = false;
+	}
+	if (isMovingTreeDirty)
+	{
+		BuildBroadPhaseTree(movingBodyIndices, movingTree);
+		isMovingTreeDirty = false;
+	}
+
+	// 丸めの誤差で触れている相手を落とさないように少し大きめに広げてから木へ聞く
+	const Vector3 margin{ QUERY_BOUNDS_MARGIN, QUERY_BOUNDS_MARGIN, QUERY_BOUNDS_MARGIN };
+	const BodyBounds bounds{ _bounds.min - margin, _bounds.max + margin };
+	queryCandidates.clear();
+	QueryBroadPhase(staticTree, bounds, queryCandidates);
+	QueryBroadPhase(movingTree, bounds, queryCandidates);
+
+	// 木から返る順は決まっていないので小さい順に並べる
+	std::sort(queryCandidates.begin(), queryCandidates.end());
 }
 
 void PhysicsSystem::WakeTouchedBodies()

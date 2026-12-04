@@ -19,3 +19,4 @@ constexpr int MORTON_BIT_COUNT{ 30 }; // Morton番号のbitの数
 constexpr float SLEEP_LINEAR_SPEED{ 0.03f }; // この速度以下であれば止まっているとみなす
 constexpr float SLEEP_ANGULAR_SPEED{ 0.03f }; // この角速度以下であれば止まっているとみなす
 constexpr float SLEEP_TIME{ 0.5f }; // 塊の全部がこの時間止まり続けたら眠らせる(秒)
+constexpr float QUERY_BOUNDS_MARGIN{ 0.01f }; // RaycastとOverlapとSweepで木へ聞く箱を広げる長さ
