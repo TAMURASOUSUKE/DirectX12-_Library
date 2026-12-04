@@ -847,7 +847,7 @@ bool PhysicsSystem::Raycast(Vector3 _origin, Vector3 _direction, float _maxDista
 	// Rayの始まりから届く端までを囲む箱と重なるbodyだけを見る
 	CollectQueryCandidates(ExpandBounds(BodyBounds{_origin, _origin}, _origin + direction * _maxDistance));
 
-	// 全Bodyを見る
+	// 候補を見る
 	for (const int slotIndex : queryCandidates)
 	{
 		BodySlot& slot{ slots[slotIndex] };
@@ -1113,7 +1113,7 @@ bool PhysicsSystem::Overlap(const Shape& _shape, OverlapResult& _result, std::ui
 	// 調べる形を囲む箱と重なるbodyだけを見る
 	CollectQueryCandidates(std::visit([](const auto& _queryShape) { return GetBounds(_queryShape); }, _shape));
 
-	// 全Bodyを見る
+	// 候補のみを見る
 	for (const int slotIndex : queryCandidates)
 	{
 		if (_result.bodyCount >= MAX_OVERLAP_RESULT_COUNT) break;

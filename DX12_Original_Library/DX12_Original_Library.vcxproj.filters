@@ -64,11 +64,11 @@
     <Filter Include="Src\Debug">
       <UniqueIdentifier>{bcbb2943-5265-438b-8294-19078d92d994}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Src\Graphics\Input">
-      <UniqueIdentifier>{fca35b9b-1a6e-4f77-9191-f2684bb4710f}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Src\Physics">
       <UniqueIdentifier>{3268f0d7-48ba-44f2-84ac-887f6c75e91e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Src\Input">
+      <UniqueIdentifier>{fca35b9b-1a6e-4f77-9191-f2684bb4710f}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -121,16 +121,16 @@
       <Filter>Src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Src\Input\KeyboardInput.h">
-      <Filter>Src\Graphics\Input</Filter>
+      <Filter>Src\Input</Filter>
     </ClInclude>
     <ClInclude Include="Src\Input\InputName.h">
-      <Filter>Src\Graphics\Input</Filter>
+      <Filter>Src\Input</Filter>
     </ClInclude>
     <ClInclude Include="Src\Input\InputBase.h">
-      <Filter>Src\Graphics\Input</Filter>
+      <Filter>Src\Input</Filter>
     </ClInclude>
     <ClInclude Include="Src\Input\InputConstant.h">
-      <Filter>Src\Graphics\Input</Filter>
+      <Filter>Src\Input</Filter>
     </ClInclude>
     <ClInclude Include="Src\Facade\Gfx.h">
       <Filter>Src\Facade</Filter>
@@ -196,13 +196,13 @@
       <Filter>Src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Src\Input\GamePadInput.h">
-      <Filter>Src\Graphics\Input</Filter>
+      <Filter>Src\Input</Filter>
     </ClInclude>
     <ClInclude Include="Src\Input\MouseInput.h">
-      <Filter>Src\Graphics\Input</Filter>
+      <Filter>Src\Input</Filter>
     </ClInclude>
     <ClInclude Include="Src\Input\ActionInput.h">
-      <Filter>Src\Graphics\Input</Filter>
+      <Filter>Src\Input</Filter>
     </ClInclude>
     <ClInclude Include="Src\Facade\Sound.h">
       <Filter>Src\Facade</Filter>
@@ -319,13 +319,13 @@
       <Filter>Src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Src\Input\AxisInput.h">
-      <Filter>Src\Graphics\Input</Filter>
+      <Filter>Src\Input</Filter>
     </ClInclude>
     <ClInclude Include="Src\Input\AxisType.h">
-      <Filter>Src\Graphics\Input</Filter>
+      <Filter>Src\Input</Filter>
     </ClInclude>
     <ClInclude Include="Src\Input\InputMethodTracker.h">
-      <Filter>Src\Graphics\Input</Filter>
+      <Filter>Src\Input</Filter>
     </ClInclude>
     <ClInclude Include="Src\Facade\UI.h">
       <Filter>Src\Facade</Filter>
@@ -537,7 +537,7 @@
       <Filter>Src\Graphics</Filter>
     </ClCompile>
     <ClCompile Include="Src\Input\KeyboardInput.cpp">
-      <Filter>Src\Graphics\Input</Filter>
+      <Filter>Src\Input</Filter>
     </ClCompile>
     <ClCompile Include="Src\Facade\Gfx.cpp">
       <Filter>Src\Facade</Filter>
@@ -570,13 +570,13 @@
       <Filter>Src\Graphics</Filter>
     </ClCompile>
     <ClCompile Include="Src\Input\GamePadInput.cpp">
-      <Filter>Src\Graphics\Input</Filter>
+      <Filter>Src\Input</Filter>
     </ClCompile>
     <ClCompile Include="Src\Input\MouseInput.cpp">
-      <Filter>Src\Graphics\Input</Filter>
+      <Filter>Src\Input</Filter>
     </ClCompile>
     <ClCompile Include="Src\Input\ActionInput.cpp">
-      <Filter>Src\Graphics\Input</Filter>
+      <Filter>Src\Input</Filter>
     </ClCompile>
     <ClCompile Include="Src\Facade\Sound.cpp">
       <Filter>Src\Facade</Filter>
@@ -645,10 +645,10 @@
       <Filter>Src\Graphics</Filter>
     </ClCompile>
     <ClCompile Include="Src\Input\AxisInput.cpp">
-      <Filter>Src\Graphics\Input</Filter>
+      <Filter>Src\Input</Filter>
     </ClCompile>
     <ClCompile Include="Src\Input\InputMethodTracker.cpp">
-      <Filter>Src\Graphics\Input</Filter>
+      <Filter>Src\Input</Filter>
     </ClCompile>
     <ClCompile Include="Src\Facade\UI.cpp">
       <Filter>Src\Facade</Filter>
