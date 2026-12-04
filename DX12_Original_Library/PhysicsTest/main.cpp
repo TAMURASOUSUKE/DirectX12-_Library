@@ -16,6 +16,7 @@ struct TestResult
 	int failedCount{ 0 };
 	std::string firstFailure{};
 	double largeFieldStepMilliseconds{ 0.0 }; // 広い高さの格子の上でのStep一回の平均時間
+	double manyBodySweepMilliseconds{ 0.0 }; // 動かないBodyが多い時のSweep一回の平均時間
 };
 
 // 画面に出すためにテスト側で持つBody一つ分の情報(Physicsは描かないので形状と色はここで覚える)
@@ -1022,6 +1023,184 @@ TestResult RunPhysicsTests()
 		}
 	}
 
+	// 絞り込みを通したRaycastとOverlapとSweep 木が古いままだと落とす場面を確かめる(数は形の大きさと置いた位置から決まる 組み立てはAIが書いた)
+	{
+		constexpr float TOLERANCE{ 0.002f }; // 触れたとみなす隙間(0.0001)と原点から遠い位置での誤差を見込む
+		const Vector3 down{ 0.0f, -1.0f, 0.0f };
+		const Vector3 right{ 1.0f, 0.0f, 0.0f };
+
+		// 項目1 動かないBodyを作った直後(Stepを挟まない)でも3つとも当たる(球 中心(300,0,300) 半径0.5)
+		{
+			BodyDesc desc{};
+			desc.shapeData = Sphere{ Vector3::Zero, 0.5f };
+			desc.position = { 300.0f, 0.0f, 300.0f };
+			const BodyHandle body{ Physics::CreateBody(desc) };
+
+			// 真上5から下へ 中心までの距離5から半径0.5を引いた4.5で当たる
+			RaycastResult ray{};
+			check("query created: raycast hit", Physics::Raycast({ 300.0f, 5.0f, 300.0f }, down, 10.0f, ray));
+			check("query created: raycast body", ray.body == body);
+			check("query created: raycast distance", std::abs(ray.distance - 4.5f) < TOLERANCE);
+
+			// 中心が1離れた半径1の球は重なる
+			OverlapResult overlap{};
+			check("query created: overlap hit", Physics::Overlap(Sphere{ { 301.0f, 0.0f, 300.0f }, 1.0f }, overlap));
+			check("query created: overlap count", overlap.bodyCount == 1);
+			check("query created: overlap body", overlap.bodies[0] == body);
+
+			// 中心(297,0,300) 半径0.5の球を+Xへ 中心同士の距離3から半径の合計1を引いた2で当たる
+			RaycastResult sweep{};
+			check("query created: sweep hit", Physics::Sweep(Sphere{ { 297.0f, 0.0f, 300.0f }, 0.5f }, right, 10.0f, sweep));
+			check("query created: sweep body", sweep.body == body);
+			check("query created: sweep distance", std::abs(sweep.distance - 2.0f) < TOLERANCE);
+
+			// 項目2 動かないBodyをSetPositionで動かした直後(Stepを挟まない) 元の位置は外れて新しい位置(300,0,320)で当たる
+			check("query static moved: set position", Physics::SetPosition(body, { 300.0f, 0.0f, 320.0f }));
+			check("query static moved: raycast misses old", !Physics::Raycast({ 300.0f, 5.0f, 300.0f }, down, 10.0f, ray));
+			check("query static moved: raycast hits new", Physics::Raycast({ 300.0f, 5.0f, 320.0f }, down, 10.0f, ray) && ray.body == body);
+			check("query static moved: overlap misses old", !Physics::Overlap(Sphere{ { 301.0f, 0.0f, 300.0f }, 1.0f }, overlap));
+			check("query static moved: overlap hits new", Physics::Overlap(Sphere{ { 301.0f, 0.0f, 320.0f }, 1.0f }, overlap) && overlap.bodies[0] == body);
+			check("query static moved: sweep misses old", !Physics::Sweep(Sphere{ { 297.0f, 0.0f, 300.0f }, 0.5f }, right, 10.0f, sweep));
+			check("query static moved: sweep hits new", Physics::Sweep(Sphere{ { 297.0f, 0.0f, 320.0f }, 0.5f }, right, 10.0f, sweep) && sweep.body == body);
+
+			// 項目3 消した直後(Stepを挟まない)は外れる
+			check("query destroyed: destroyed", Physics::DestroyBody(body));
+			check("query destroyed: raycast misses", !Physics::Raycast({ 300.0f, 5.0f, 320.0f }, down, 10.0f, ray));
+			check("query destroyed: overlap misses", !Physics::Overlap(Sphere{ { 301.0f, 0.0f, 320.0f }, 1.0f }, overlap));
+			check("query destroyed: sweep misses", !Physics::Sweep(Sphere{ { 297.0f, 0.0f, 320.0f }, 0.5f }, right, 10.0f, sweep));
+		}
+
+		// 項目4と5 動かせるBody(Kinematic 球 中心(300,0,340) 半径0.5 +Xへ速度)
+		{
+			constexpr int STEP_COUNT{ 10 };
+			constexpr float MOVE_DISTANCE{ 20.0f }; // STEP_COUNT回のStepで進む距離
+			BodyDesc desc{};
+			desc.shapeData = Sphere{ Vector3::Zero, 0.5f };
+			desc.position = { 300.0f, 0.0f, 340.0f };
+			desc.motionType = MotionType::Kinematic;
+			desc.velocity = { MOVE_DISTANCE / (Time::FixedDeltaTime() * static_cast<float>(STEP_COUNT)), 0.0f, 0.0f };
+			const BodyHandle body{ Physics::CreateBody(desc) };
+
+			// 作った直後(Stepを挟まない)は元の位置で当たる
+			RaycastResult ray{};
+			check("query moving created: raycast hit", Physics::Raycast({ 300.0f, 5.0f, 340.0f }, down, 10.0f, ray) && ray.body == body);
+
+			// 項目4 Stepで進んだ直後 元の位置は外れて進んだ先(320,0,340)で当たる(木はStepの中で位置を進める前に作られる)
+			for (int i{ 0 }; i < STEP_COUNT; i++) Physics::Step(Time::FixedDeltaTime());
+			OverlapResult overlap{};
+			RaycastResult sweep{};
+			check("query moving stepped: raycast misses old", !Physics::Raycast({ 300.0f, 5.0f, 340.0f }, down, 10.0f, ray));
+			check("query moving stepped: raycast hits new", Physics::Raycast({ 320.0f, 5.0f, 340.0f }, down, 10.0f, ray) && ray.body == body);
+			check("query moving stepped: raycast distance", std::abs(ray.distance - 4.5f) < TOLERANCE);
+			check("query moving stepped: overlap misses old", !Physics::Overlap(Sphere{ { 300.0f, 0.0f, 340.0f }, 1.0f }, overlap));
+			check("query moving stepped: overlap hits new", Physics::Overlap(Sphere{ { 320.0f, 0.0f, 340.0f }, 1.0f }, overlap) && overlap.bodies[0] == body);
+			check("query moving stepped: sweep misses old", !Physics::Sweep(Sphere{ { 297.0f, 0.0f, 340.0f }, 0.5f }, right, 10.0f, sweep));
+			check("query moving stepped: sweep hits new", Physics::Sweep(Sphere{ { 317.0f, 0.0f, 340.0f }, 0.5f }, right, 10.0f, sweep) && sweep.body == body);
+			check("query moving stepped: sweep distance", std::abs(sweep.distance - 2.0f) < TOLERANCE);
+
+			// 項目5 動かせるBodyをSetPositionで動かした直後(Stepを挟まない) 元の位置は外れて新しい位置(300,0,360)で当たる
+			check("query moving set: set velocity", Physics::SetVelocity(body, Vector3::Zero));
+			check("query moving set: set position", Physics::SetPosition(body, { 300.0f, 0.0f, 360.0f }));
+			check("query moving set: raycast misses old", !Physics::Raycast({ 320.0f, 5.0f, 340.0f }, down, 10.0f, ray));
+			check("query moving set: raycast hits new", Physics::Raycast({ 300.0f, 5.0f, 360.0f }, down, 10.0f, ray) && ray.body == body);
+			check("query moving set: overlap hits new", Physics::Overlap(Sphere{ { 301.0f, 0.0f, 360.0f }, 1.0f }, overlap) && overlap.bodies[0] == body);
+			check("query moving set: sweep hits new", Physics::Sweep(Sphere{ { 297.0f, 0.0f, 360.0f }, 0.5f }, right, 10.0f, sweep) && sweep.body == body);
+
+			check("query moving: destroyed", Physics::DestroyBody(body));
+		}
+
+		// 項目6 多くのBodyの中から正しい相手だけを返す(半径0.5の球を間隔3で10x10 角は(400,0,400))
+		{
+			constexpr int GRID_COUNT{ 10 };
+			constexpr float SPACING{ 3.0f };
+			constexpr float GRID_ORIGIN{ 400.0f };
+			std::vector<BodyHandle> grid{}; // grid[z * GRID_COUNT + x]
+			for (int z{ 0 }; z < GRID_COUNT; z++)
+			{
+				for (int x{ 0 }; x < GRID_COUNT; x++)
+				{
+					BodyDesc desc{};
+					desc.shapeData = Sphere{ Vector3::Zero, 0.5f };
+					desc.position = { GRID_ORIGIN + SPACING * static_cast<float>(x), 0.0f, GRID_ORIGIN + SPACING * static_cast<float>(z) };
+					grid.push_back(Physics::CreateBody(desc));
+				}
+			}
+
+			// x=4 z=7 の球(412,0,421)の真上5から下へ その球に距離4.5で当たる
+			const BodyHandle target{ grid[7 * GRID_COUNT + 4] };
+			RaycastResult ray{};
+			check("query grid: raycast hit", Physics::Raycast({ 412.0f, 5.0f, 421.0f }, down, 10.0f, ray));
+			check("query grid: raycast body", ray.body == target);
+			check("query grid: raycast distance", std::abs(ray.distance - 4.5f) < TOLERANCE);
+
+			// z=7 の列の左(394,0,421)から+Xへ 最初の球 x=0 (400,0,421)に距離 6 - 1 = 5 で当たる
+			RaycastResult sweep{};
+			check("query grid: sweep hit", Physics::Sweep(Sphere{ { 394.0f, 0.0f, 421.0f }, 0.5f }, right, 40.0f, sweep));
+			check("query grid: sweep body", sweep.body == grid[7 * GRID_COUNT]);
+			check("query grid: sweep distance", std::abs(sweep.distance - 5.0f) < TOLERANCE);
+
+			// 届く距離が4なら最初の球まで届かず外れる
+			check("query grid: sweep short misses", !Physics::Sweep(Sphere{ { 394.0f, 0.0f, 421.0f }, 0.5f }, right, 4.0f, sweep));
+
+			// x=4 z=7 を中心に半径2の球は その球1つだけと重なる(隣は 3 - 0.5 = 2.5 離れている)
+			OverlapResult overlap{};
+			check("query grid: overlap one hit", Physics::Overlap(Sphere{ { 412.0f, 0.0f, 421.0f }, 2.0f }, overlap));
+			check("query grid: overlap one count", overlap.bodyCount == 1);
+			check("query grid: overlap one body", overlap.bodies[0] == target);
+
+			// 半径2.6なら上下左右の隣4つも重なり5つ(斜めは 4.24 - 0.5 = 3.74 離れている)
+			check("query grid: overlap five hit", Physics::Overlap(Sphere{ { 412.0f, 0.0f, 421.0f }, 2.6f }, overlap));
+			check("query grid: overlap five count", overlap.bodyCount == 5);
+
+			// 真ん中を無視すると隣4つ
+			check("query grid: overlap ignore hit", Physics::Overlap(Sphere{ { 412.0f, 0.0f, 421.0f }, 2.6f }, overlap, 0xFFFFFFFF, target));
+			check("query grid: overlap ignore count", overlap.bodyCount == 4);
+
+			for (const BodyHandle body : grid)
+			{
+				check("query grid: destroyed", Physics::DestroyBody(body));
+			}
+		}
+
+		// 項目7 動かないBodyが多い時のSweep一回の時間(半径0.5の球を間隔3で45x45の2025個 角は(500,0,500))
+		// 時間はログへ出すだけで合否には使わない(基準を決めるのは本人)
+		{
+			constexpr int GRID_COUNT{ 45 };
+			constexpr float SPACING{ 3.0f };
+			constexpr float GRID_ORIGIN{ 500.0f };
+			constexpr int SWEEP_COUNT{ 1000 };
+			std::vector<BodyHandle> grid{};
+			for (int z{ 0 }; z < GRID_COUNT; z++)
+			{
+				for (int x{ 0 }; x < GRID_COUNT; x++)
+				{
+					BodyDesc desc{};
+					desc.shapeData = Sphere{ Vector3::Zero, 0.5f };
+					desc.position = { GRID_ORIGIN + SPACING * static_cast<float>(x), 0.0f, GRID_ORIGIN + SPACING * static_cast<float>(z) };
+					grid.push_back(Physics::CreateBody(desc));
+				}
+			}
+
+			// 球の真上へ置いたカプセルを下へ動かす 1回ごとに隣の球の上へずらす(下の端点の高さ3 半径0.4 球の上の端0.5まで 2.1 で当たる)
+			int hitCount{ 0 };
+			const auto startTime{ std::chrono::steady_clock::now() };
+			for (int i{ 0 }; i < SWEEP_COUNT; i++)
+			{
+				const Vector3 lower{ GRID_ORIGIN + SPACING * static_cast<float>(i % GRID_COUNT), 3.0f, GRID_ORIGIN + SPACING * static_cast<float>((i / GRID_COUNT) % GRID_COUNT) };
+				RaycastResult sweep{};
+				if (Physics::Sweep(Capsule{ lower, lower + Vector3{ 0.0f, 1.0f, 0.0f }, 0.4f }, down, 5.0f, sweep) && std::abs(sweep.distance - 2.1f) < TOLERANCE) hitCount++;
+			}
+			const std::chrono::duration<double, std::milli> elapsed{ std::chrono::steady_clock::now() - startTime };
+			result.manyBodySweepMilliseconds = elapsed.count() / static_cast<double>(SWEEP_COUNT);
+			check("query many: all hit at 2.1", hitCount == SWEEP_COUNT);
+
+			for (const BodyHandle body : grid)
+			{
+				check("query many: destroyed", Physics::DestroyBody(body));
+			}
+		}
+	}
+
 	// 接触の通知 項目はIssueの完了条件7つ 組み立てはAIが書いた
 	// 押し戻しで位置が変わらないよう トリガーをSetPositionで動かして触れる 離れるを作る(数は形の大きさと置いた位置から決まる)
 	{
@@ -1768,6 +1947,238 @@ void DrawHitFieldTriangle(const Vector3& _worldPosition, Vector4 _color)
 	Gfx::DrawLine3D(thirdCorner, corner00, _color);
 }
 
+// 絞り込みを通したSweepだけを見る画面にするか(falseにすると元の画面のテストへ戻る)
+constexpr bool IS_QUERY_VIEW_ONLY{ true };
+
+// 絞り込みを通したSweepだけを見る画面 動かないBodyを並べて動かす形が木へ聞く箱と重なるBodyだけ色を変える(組み立てはAIが書いた)
+// 動かす形はMoveCharacterで動かすので並べた球と床にぶつかる 白い形から伸びる線はGで選んだ向きへのSweep
+// 矢印 : 動かす形を水平に動かす  U O : 上下に動かす  G : Sweepの向きの切り替え  W A S D E Q : 注視点  Shift : 注視点を速く  右ドラッグ : カメラ  F1 F4 F5 : Debug Overlay  ESC : 終了
+// 色 : 暗い灰色は木が飛ばすBody  橙は箱と重なって細かく調べるBody  緑は当たったBody  水色の箱は木へ聞く箱
+int RunQueryView(const TestResult& _tests, DebugChannelID _channelID)
+{
+	constexpr int GRID_COUNT{ 30 }; // 一辺に並べる数(30x30の900個)
+	constexpr float SPACING{ 3.0f }; // 並べる間隔
+	constexpr float BODY_RADIUS{ 0.5f }; // 並べる球の半径
+	constexpr float SHAPE_RADIUS{ 0.4f }; // 動かす形の半径
+	constexpr float SHAPE_HALF_HEIGHT{ 0.5f }; // カプセルの中心から端点までの長さ
+	constexpr float SHAPE_MAX_DISTANCE{ 8.0f }; // 進める最大距離
+	constexpr float SHAPE_MOVE_SPEED{ 6.0f }; // キーで動かす速さ(1秒あたり)
+	constexpr float BOUNDS_MARGIN{ 0.01f }; // 木へ聞く箱を広げる長さ(PhysicsConstant.hのQUERY_BOUNDS_MARGINと同じ値)
+	constexpr float MAX_DELTA_TIME{ 1.0f / 30.0f }; // 1フレームで進める時間の上限(止まった後に飛びすぎないため)
+	constexpr float FLOOR_TOP{ -BODY_RADIUS }; // 床の上の面の高さ
+	constexpr float FLOOR_HALF_HEIGHT{ 0.5f }; // 床の厚みの半分
+	constexpr float FLOOR_MARGIN{ 5.0f }; // 床を並べた範囲より外へ広げる長さ
+	constexpr float HIT_POINT_RADIUS{ 0.06f }; // 当たった点を表す球の半径
+	constexpr float HIT_NORMAL_LENGTH{ 0.6f }; // 法線を表す線の長さ
+	constexpr float CAMERA_DISTANCE{ 14.0f };
+	constexpr float CAMERA_MOVE_SPEED{ 8.0f }; // 注視点を動かす速さ(1秒あたり)
+	constexpr float CAMERA_FAST_MOVE_SPEED{ 24.0f }; // Shiftを押している間の速さ
+	constexpr float MOUSE_SENSITIVITY{ 0.2f * Math::DEG_TO_RAD };
+	constexpr float MIN_PITCH{ -30.0f * Math::DEG_TO_RAD };
+	constexpr float MAX_PITCH{ 75.0f * Math::DEG_TO_RAD };
+	const Vector4 SKIPPED_COLOR{ 0.25f, 0.25f, 0.28f, 1.0f }; // 木が飛ばすBody
+	const Vector4 CANDIDATE_COLOR{ 1.0f, 0.6f, 0.1f, 1.0f }; // 箱と重なって細かく調べるBody
+	const Vector4 HIT_COLOR{ 0.2f, 1.0f, 0.2f, 1.0f }; // 当たったBody
+	const Vector4 BOUNDS_COLOR{ 0.3f, 0.8f, 1.0f, 1.0f }; // 木へ聞く箱
+
+	// Debug Overlayへ出す値(画面の文字の代わり)
+	const DebugMetricID sweepCpuMetricID{ Debug::RegisterMetric({ "Sweep CPU", _channelID, DebugMetricUnit::Milliseconds, DebugMetricAggregation::Set, DebugMetricDisplayMode::WindowStatistics }) };
+	const DebugMetricID moveCpuMetricID{ Debug::RegisterMetric({ "MoveCharacter CPU", _channelID, DebugMetricUnit::Milliseconds, DebugMetricAggregation::Set, DebugMetricDisplayMode::WindowStatistics }) };
+	const DebugMetricID bodyCountMetricID{ Debug::RegisterMetric({ "Sweep All Bodies", _channelID, DebugMetricUnit::Count, DebugMetricAggregation::Set, DebugMetricDisplayMode::Current }) };
+	const DebugMetricID candidateCountMetricID{ Debug::RegisterMetric({ "Sweep Candidates", _channelID, DebugMetricUnit::Count, DebugMetricAggregation::Set, DebugMetricDisplayMode::Current }) };
+	const DebugMetricID startupSweepMetricID{ Debug::RegisterMetric({ "Sweep 2025 Static (startup)", _channelID, DebugMetricUnit::Milliseconds, DebugMetricAggregation::Set, DebugMetricDisplayMode::Current }) };
+
+	// 動かないBodyを原点の周りへ並べる(描くためにテスト側でも中心を覚える)
+	std::vector<Vector3> centers{};
+	std::vector<BodyHandle> handles{};
+	for (int z{ 0 }; z < GRID_COUNT; z++)
+	{
+		for (int x{ 0 }; x < GRID_COUNT; x++)
+		{
+			BodyDesc desc{};
+			desc.shapeData = Sphere{ Vector3::Zero, BODY_RADIUS };
+			desc.position = { SPACING * (static_cast<float>(x) - static_cast<float>(GRID_COUNT - 1) * 0.5f), 0.0f, SPACING * (static_cast<float>(z) - static_cast<float>(GRID_COUNT - 1) * 0.5f) };
+			centers.push_back(desc.position);
+			handles.push_back(Physics::CreateBody(desc));
+		}
+	}
+
+	// 並べた球の下へ床を置く(上の面の高さは球の一番下と同じ)
+	const float floorHalfSize{ SPACING * static_cast<float>(GRID_COUNT) * 0.5f + FLOOR_MARGIN };
+	BodyDesc floorDesc{};
+	floorDesc.shapeData = Box{ Vector3::Zero, { floorHalfSize, FLOOR_HALF_HEIGHT, floorHalfSize } };
+	floorDesc.position = { 0.0f, FLOOR_TOP - FLOOR_HALF_HEIGHT, 0.0f };
+	const BodyHandle floorBody{ Physics::CreateBody(floorDesc) };
+
+	Vector3 shapePosition{ 1.5f, 3.0f, 1.5f }; // 動かす形の中心(球と球の間の上から始める)
+	const Vector3 halfAxis{ 0.0f, SHAPE_HALF_HEIGHT, 0.0f }; // カプセルの中心から端点への向きと長さ
+	CharacterMoveSetting moveSetting{}; // MoveCharacterへ渡す設定
+	int directionIndex{ 0 }; // TEST_SWEEP_DIRECTIONSの番号
+	bool wasHit{ false }; // 前のフレームで当たっていたか(変わったときだけログへ出す)
+	BodyHandle lastHitBody{}; // 前のフレームで当たった相手
+	bool isFirstFrame{ true }; // 最初のフレームは必ずログへ出す
+
+	Camera camera{};
+	float cameraYaw{ 0.0f };
+	float cameraPitch{ 25.0f * Math::DEG_TO_RAD };
+	Vector3 cameraTarget{ 0.0f, 1.0f, 0.0f };
+
+	while (TSLib::ProcessMessage() && !Input::IsKeyPushed(KeyCode::Button::ESC))
+	{
+		TSLib::BeginFrame();
+
+		if (Input::IsKeyPushed(KeyCode::Button::F1)) Debug::SetOverlayVisible(!Debug::IsOverlayVisible());
+		if (Input::IsKeyPushed(KeyCode::Button::F4)) Debug::SelectNextOverlayChannel();
+		if (Input::IsKeyPushed(KeyCode::Button::F5)) Debug::SelectPreviousOverlayChannel();
+
+		// 右ドラッグでカメラを回す
+		if (Input::IsMousePress(MouseCode::Click::RIGHT))
+		{
+			const Vector2Int delta{ Input::GetMouseDelta() };
+			cameraYaw = Math::NormalizeAngle(cameraYaw + static_cast<float>(delta.x) * MOUSE_SENSITIVITY);
+			cameraPitch = std::clamp(cameraPitch + static_cast<float>(delta.y) * MOUSE_SENSITIVITY, MIN_PITCH, MAX_PITCH);
+		}
+
+		// カメラの左右の向きに合わせて 画面の奥と右へ動くようにする
+		const Quaternion yawRotation{ Quaternion::FromEuler(0.0f, cameraYaw, 0.0f) };
+		const Vector3 moveForward{ yawRotation.RotateVector(Vector3::Forward) };
+		const Vector3 moveRight{ yawRotation.RotateVector(Vector3::Right) };
+
+		// W A S D : 注視点を水平に動かす  E Q : 上下に動かす  Shift : 速く動かす
+		{
+			Vector3 moveDirection{ Vector3::Zero };
+			if (Input::IsKeyPress(KeyCode::Button::W)) moveDirection += moveForward;
+			if (Input::IsKeyPress(KeyCode::Button::S)) moveDirection -= moveForward;
+			if (Input::IsKeyPress(KeyCode::Button::D)) moveDirection += moveRight;
+			if (Input::IsKeyPress(KeyCode::Button::A)) moveDirection -= moveRight;
+			if (Input::IsKeyPress(KeyCode::Button::E)) moveDirection += Vector3::Up;
+			if (Input::IsKeyPress(KeyCode::Button::Q)) moveDirection -= Vector3::Up;
+			const float moveSpeed{ Input::IsKeyPress(KeyCode::Button::SHIFT) ? CAMERA_FAST_MOVE_SPEED : CAMERA_MOVE_SPEED };
+			cameraTarget += moveDirection * (moveSpeed * Time::DeltaTime());
+		}
+
+		// 矢印 : 動かす形を水平に動かす  U O : 上下に動かす  G : 進む向きの切り替え
+		{
+			Vector3 moveDirection{ Vector3::Zero };
+			if (Input::IsKeyPress(KeyCode::Button::UP)) moveDirection += moveForward;
+			if (Input::IsKeyPress(KeyCode::Button::DOWN)) moveDirection -= moveForward;
+			if (Input::IsKeyPress(KeyCode::Button::RIGHT)) moveDirection += moveRight;
+			if (Input::IsKeyPress(KeyCode::Button::LEFT)) moveDirection -= moveRight;
+			if (Input::IsKeyPress(KeyCode::Button::U)) moveDirection += Vector3::Up;
+			if (Input::IsKeyPress(KeyCode::Button::O)) moveDirection -= Vector3::Up;
+			if (Input::IsKeyPushed(KeyCode::Button::G)) directionIndex = (directionIndex + 1) % static_cast<int>(TEST_SWEEP_DIRECTIONS.size());
+
+			// 動かしたい量をMoveCharacterへ渡して実際に動けた量だけ動く(並べた球と床にぶつかり面に沿って進む 重力は掛けない)
+			const float deltaTime{ (std::min)(Time::DeltaTime(), MAX_DELTA_TIME) };
+			const Vector3 move{ moveDirection * (SHAPE_MOVE_SPEED * deltaTime) };
+			if (move.LengthSquared() > Math::EPSILON * Math::EPSILON)
+			{
+				const Capsule moveCapsule{ shapePosition - halfAxis, shapePosition + halfAxis, SHAPE_RADIUS };
+				CharacterMoveResult moveResult{};
+				const auto timing{ Debug::BeginCPUTiming(moveCpuMetricID) };
+				if (Physics::MoveCharacter(moveCapsule, move, moveSetting, moveResult)) shapePosition += moveResult.movement;
+			}
+		}
+
+		// Sweepを呼んで一回の時間を測る
+		const TestSweepDirection& sweepDirection{ TEST_SWEEP_DIRECTIONS[directionIndex] };
+		const Vector3 direction{ Vector3::Normalized(sweepDirection.direction) };
+		const Capsule capsule{ shapePosition - halfAxis, shapePosition + halfAxis, SHAPE_RADIUS };
+		RaycastResult hit{};
+		bool isHit{ false };
+		double sweepMilliseconds{ 0.0 };
+		{
+			const auto timing{ Debug::BeginCPUTiming(sweepCpuMetricID) };
+			const auto startTime{ std::chrono::steady_clock::now() };
+			isHit = Physics::Sweep(capsule, direction, SHAPE_MAX_DISTANCE, hit);
+			const std::chrono::duration<double, std::milli> elapsed{ std::chrono::steady_clock::now() - startTime };
+			sweepMilliseconds = elapsed.count();
+		}
+
+		// ライブラリが木へ聞く箱と同じ箱をテスト側で作る(動く前の形を囲む箱を 届く端まで動いた先も入るように広げて さらに少し広げる)
+		const Vector3 shapeExtent{ SHAPE_RADIUS, SHAPE_HALF_HEIGHT + SHAPE_RADIUS, SHAPE_RADIUS };
+		const Vector3 sweepMove{ direction * SHAPE_MAX_DISTANCE };
+		const Vector3 margin{ BOUNDS_MARGIN, BOUNDS_MARGIN, BOUNDS_MARGIN };
+		const Vector3 startMin{ shapePosition - shapeExtent };
+		const Vector3 startMax{ shapePosition + shapeExtent };
+		const Vector3 boundsMin{ Vector3{ (std::min)(startMin.x, startMin.x + sweepMove.x), (std::min)(startMin.y, startMin.y + sweepMove.y), (std::min)(startMin.z, startMin.z + sweepMove.z) } - margin };
+		const Vector3 boundsMax{ Vector3{ (std::max)(startMax.x, startMax.x + sweepMove.x), (std::max)(startMax.y, startMax.y + sweepMove.y), (std::max)(startMax.z, startMax.z + sweepMove.z) } + margin };
+
+		// カメラ
+		const Quaternion cameraRotation{ Quaternion::FromEuler(cameraPitch, cameraYaw, 0.0f) };
+		const Vector3 cameraForward{ cameraRotation.RotateVector(Vector3::Forward) };
+		camera.transform.SetRotation(cameraRotation);
+		camera.transform.SetPosition(cameraTarget - cameraForward * CAMERA_DISTANCE);
+		Gfx::SetCamera(camera);
+		Gfx::ClearScreen();
+
+		// 並べたBodyの描画 囲む箱が木へ聞く箱と重なるBodyを数えて色を変える(1つの軸でも離れていれば重ならない)
+		// 床は格子の線で描く 床を囲む箱は上の面より下にあるので 木へ聞く箱の下の端が上の面まで届いていれば候補に数える
+		Gfx::DrawGrid3D({ 0.0f, FLOOR_TOP, 0.0f }, Quaternion::Identity, static_cast<unsigned int>(floorHalfSize / SPACING), SPACING, SKIPPED_COLOR);
+		int candidateCount{ boundsMin.y <= FLOOR_TOP ? 1 : 0 };
+		for (std::size_t i = 0; i < centers.size(); i++)
+		{
+			const Vector3& center{ centers[i] };
+			const bool isOverlapped{
+				center.x + BODY_RADIUS >= boundsMin.x && center.x - BODY_RADIUS <= boundsMax.x &&
+				center.y + BODY_RADIUS >= boundsMin.y && center.y - BODY_RADIUS <= boundsMax.y &&
+				center.z + BODY_RADIUS >= boundsMin.z && center.z - BODY_RADIUS <= boundsMax.z };
+			if (isOverlapped) candidateCount++;
+			Vector4 color{ isOverlapped ? CANDIDATE_COLOR : SKIPPED_COLOR };
+			if (isHit && handles[i] == hit.body) color = HIT_COLOR;
+			Gfx::DrawCapsule3D(center, center, BODY_RADIUS, color, Primitive3DStyle::DebugLine);
+		}
+
+		// 木へ聞く箱と動かす形の描画 動かす前の形は白 当たれば触れた位置の形を緑 外れたら最大距離の位置の形を灰色 当たった点に赤い球と法線
+		{
+			Gfx::DrawBox3D(Box{ (boundsMin + boundsMax) * 0.5f, (boundsMax - boundsMin) * 0.5f, Quaternion::Identity }, BOUNDS_COLOR);
+			const Vector3 offset{ direction * (isHit ? hit.distance : SHAPE_MAX_DISTANCE) };
+			const Vector4 movedColor{ isHit ? HIT_COLOR : Vector4{ 0.5f, 0.5f, 0.5f, 1.0f } };
+			Gfx::DrawCapsule3D(capsule.startPos, capsule.endPos, SHAPE_RADIUS, { 1.0f, 1.0f, 1.0f, 1.0f }, Primitive3DStyle::DebugLine);
+			Gfx::DrawCapsule3D(capsule.startPos + offset, capsule.endPos + offset, SHAPE_RADIUS, movedColor, Primitive3DStyle::DebugLine);
+			Gfx::DrawLine3D(shapePosition, shapePosition + offset, movedColor);
+			if (isHit)
+			{
+				Gfx::DrawCapsule3D(hit.worldPosition, hit.worldPosition, HIT_POINT_RADIUS, { 1.0f, 0.2f, 0.2f, 1.0f }, Primitive3DStyle::Fill);
+				Gfx::DrawLine3D(hit.worldPosition, hit.worldPosition + hit.normal * HIT_NORMAL_LENGTH, { 1.0f, 1.0f, 0.2f, 1.0f });
+			}
+		}
+
+		// Debug Overlayへ出す値
+		Debug::SubmitMetric(bodyCountMetricID, static_cast<double>(centers.size() + 1)); // 並べた球と床
+		Debug::SubmitMetric(candidateCountMetricID, static_cast<double>(candidateCount));
+		Debug::SubmitMetric(startupSweepMetricID, _tests.manyBodySweepMilliseconds);
+
+		// 当たったかと相手が変わったときだけログへ出す(毎フレームは出さない)
+		if (isFirstFrame || isHit != wasHit || hit.body != lastHitBody)
+		{
+			if (isHit)
+			{
+				DEBUG_LOG("Sweep 向き {} : HIT  距離 {}  全Body {}  箱と重なる候補 {}  一回 {} ms\n", sweepDirection.name, hit.distance, centers.size(), candidateCount, sweepMilliseconds);
+			}
+			else
+			{
+				DEBUG_LOG("Sweep 向き {} : MISS  全Body {}  箱と重なる候補 {}  一回 {} ms\n", sweepDirection.name, centers.size(), candidateCount, sweepMilliseconds);
+			}
+			wasHit = isHit;
+			lastHitBody = hit.body;
+			isFirstFrame = false;
+		}
+
+		TSLib::EndFrame();
+	}
+
+	for (const BodyHandle handle : handles)
+	{
+		Physics::DestroyBody(handle);
+	}
+	Physics::DestroyBody(floorBody);
+	TSLib::Finish();
+
+	// 数値テストが失敗した場合は終了コードも失敗にする
+	return _tests.failedCount == 0 ? 0 : 1;
+}
+
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 {
 	if (!TSLib::Initialize(L"PhysicsTest", 1280, 720)) return -1;
@@ -1791,6 +2202,9 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 		DEBUG_LOG_ERROR("STARTUP TESTS : FAIL {} 件  最初の失敗 {}\n", tests.failedCount, tests.firstFailure);
 	}
 	DEBUG_LOG("広い高さの格子(129x129) Step一回の平均 {} ms\n", tests.largeFieldStepMilliseconds);
+
+	// 絞り込みを通したSweepだけを見る画面(trueの間は下の画面のテストを作らず描かずログも出さない)
+	if (IS_QUERY_VIEW_ONLY) return RunQueryView(tests, physicsChannelID);
 
 	std::vector<TestBody> bodies{ MakeTestBodies() };
 	CreateBodies(bodies);

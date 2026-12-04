@@ -143,6 +143,9 @@ private:
 	// 木へ聞き 箱が重なる相手との組を broadPhasePairs へ足す
 	void CollectBroadPhasePairs(int _index);
 
+	// 古くなった木を作り直してから箱が重なるBodyの番号をqueryCandidatesに小さい順に入れる
+	void CollectQueryCandidates(const BodyBounds& _bounds);
+
 	// 起きているBodyに触れられた眠っているBodyを かたまりごと起こす(起こしたBodyの組も集め 起きるBodyがなくなるまでくり返す)
 	void WakeTouchedBodies();
 
@@ -183,11 +186,13 @@ private:
 	std::vector<int> searcherBodyIndices{}; // 木へ聞く側のBodyのslotsの番号(小さい順)
 	std::vector<int> broadPhaseStack{}; // 木をたどる時に後で調べる節の番号を積む
 	std::vector<int> broadPhaseCandidates{}; // 木から受け取った相手のBodyの番号
+	std::vector<int> queryCandidates{}; // RaycastとOverlapとSweepで箱が重なったBodyのslotsの番号
 	std::vector<int> wokenBodyIndices{}; // 起こしたBodyのslots番号
 	std::vector<int> islandParents{}; // slotsと同じ並び塊の中での親の番号(自分自身なら代表)
 	std::vector<float> islandRestTimes{}; // slotsと同じ並び 代表の位置に塊の中で一番短い止まっている時間を入れる
 	bool isBodyListDirty{ true }; // Bodyを作ったり消したりしたときに番号の一覧を作り直す必要があるか
 	bool isStaticTreeDirty{ true }; // 動かないbodyが変わったのでそれ用の木を作り直す必要があるか
+	bool isMovingTreeDirty{ true }; // 動かせるbodyが変わったか動いたのでそれ用の木を作り直す必要がある
 
 	std::vector<ContactEvent> contactEvents{}; // 接触の通知
 	std::vector<ContactPair> previousPairs{}; // 前のStepで触れていた組
