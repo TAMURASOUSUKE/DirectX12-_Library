@@ -844,8 +844,11 @@ bool PhysicsSystem::Raycast(Vector3 _origin, Vector3 _direction, float _maxDista
 	bool isHit{ false }; // 今までのbodyでどれかに当たったか
 	float nearestDistance{ _maxDistance };
 
+	// Rayの始まりから届く端までを囲む箱と重なるbodyだけを見る
+	CollectQueryCandidates(ExpandBounds(BodyBounds{_origin, _origin}, _origin + direction * _maxDistance));
+
 	// 全Bodyを見る
-	for (std::size_t slotIndex = 0; slotIndex < slots.size(); slotIndex++)
+	for (const int slotIndex : queryCandidates)
 	{
 		BodySlot& slot{ slots[slotIndex] };
 		if (!slot.isAlive) continue;
@@ -1107,8 +1110,11 @@ bool PhysicsSystem::Overlap(const Shape& _shape, OverlapResult& _result, std::ui
 	const BodyData identityBody{}; // 調べる形はワールドで渡されるので位置0回転なしにする
 	CollisionSystem& system{ collisionSystem };
 
+	// 調べる形を囲む箱と重なるbodyだけを見る
+	CollectQueryCandidates(std::visit([](const auto& _queryShape) { return GetBounds(_queryShape); }, _shape));
+
 	// 全Bodyを見る
-	for (std::size_t slotIndex = 0; slotIndex < slots.size(); slotIndex++)
+	for (const int slotIndex : queryCandidates)
 	{
 		if (_result.bodyCount >= MAX_OVERLAP_RESULT_COUNT) break;
 		const BodySlot& slot{ slots[slotIndex] };
@@ -1240,7 +1246,12 @@ bool PhysicsSystem::Sweep(const Shape& _shape, Vector3 _direction, float _maxDis
 	bool isHit{ false }; // 今までのbodyでどれかに当たったか
 	float nearestDistance{ _maxDistance };
 
-	for (std::size_t slotIndex = 0; slotIndex < slots.size(); slotIndex++)
+	// 動く前の形を囲む箱を届く端まで動いた先も入るように広げてその箱と重なるbodyだけを見る
+	const BodyBounds startBounds{ GetBounds(moving) };
+	const Vector3 sweepMove{ direction * _maxDistance };
+	CollectQueryCandidates(ExpandBounds(ExpandBounds(startBounds, startBounds.min + sweepMove), startBounds.max + sweepMove));
+
+	for (const int slotIndex : queryCandidates)
 	{
 		BodySlot& slot{ slots[slotIndex] };
 		if (!slot.isAlive) continue;
