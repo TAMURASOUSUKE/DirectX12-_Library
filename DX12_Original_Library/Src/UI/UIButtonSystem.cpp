@@ -1,7 +1,7 @@
 #include <utility>
 #include "../Core/Handle/HandlePacking.h"
 #include "../Debug/DebugLogs.h"
-#include "UIConstant.h"
+#include "UIInternalConstant.h"
 #include "UIButtonSystem.h"
 
 void UIButtonSystem::Setup()

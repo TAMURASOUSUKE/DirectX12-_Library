@@ -1,5 +1,5 @@
 #include "../Debug/DebugLogs.h"
-#include "GraphicsConstant.h"
+#include "GraphicsInternalConstant.h"
 #include "DescriptorManager.h"
 
 DescriptorManager::DescriptorManager()
@@ -72,7 +72,7 @@ void DescriptorManager::Shutdown()
 }
 
 // ヒープに割り当てる関数
-DescriptorHandle DescriptorManager::Allocate(HeapType _type)
+DescriptorHandle DescriptorManager::Allocate(HeapKind _type)
 {
 	auto& h{ data[static_cast<int>(_type)] }; // 指定されたtypeのheapを取り出す
 
@@ -107,7 +107,7 @@ void DescriptorManager::SetDiscriptor(ID3D12GraphicsCommandList* _cmdList)
 }
 
 // ハンドルを戻す
-void DescriptorManager::Free(HeapType _type, const DescriptorHandle& _handle)
+void DescriptorManager::Free(HeapKind _type, const DescriptorHandle& _handle)
 {
 	if (!_handle.IsValid()) return; // 無効はfreelistを汚すのではじく(失敗リソースの後でfreeすることもあるのでここはスキップ)
 	DEBUG_ASSERT(_handle.index < data[static_cast<int>(_type)].slotCount); // ハンドルが範囲内かチェック

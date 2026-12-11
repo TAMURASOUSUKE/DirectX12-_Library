@@ -1,7 +1,7 @@
 #include <cstddef>
 #include <algorithm>
 #include "../Debug/DebugLogs.h"
-#include "UIConstant.h"
+#include "UIInternalConstant.h"
 #include "UIButtonNavigation.h"
 
 bool UIButtonNavigation::Setup(int _columnCount)

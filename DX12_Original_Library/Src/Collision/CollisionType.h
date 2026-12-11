@@ -5,7 +5,7 @@
 
 // ユーザーに提供する接触型の作成
 
-// 衝突点の最大個数(下の配列の大きさに使うのでユーザーに公開する 内部だけで使う定数はCollisionConstant.hに置く)
+// 衝突点の最大個数(下の配列の大きさに使うのでユーザーに公開する 内部だけで使う定数はCollisionInternalConstant.hに置く)
 constexpr std::size_t MAX_CONTACT_POINT_COUNT{ 4 };
 
 // 接触点

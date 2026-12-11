@@ -3,7 +3,7 @@
 #include <stack>
 #include <span>
 #include <cstdint>
-#include "PhysicsConstant.h"
+#include "PhysicsInternalConstant.h"
 #include "PhysicsInternalType.h"
 #include "../Collision/CollisionSystem.h"
 #include "../Core/Handle/BodyHandle.h"
@@ -120,7 +120,7 @@ private:
 	void UpdateContactEvents();
 
 	// 通知を一つ一覧へ足す
-	void PushContactEvent(ContactEventType _type, const ContactPair& _pair);
+	void PushContactEvent(ContactEventKind _type, const ContactPair& _pair);
 
 	// Bodyを作ったり消したりした後に動かせるbodyと動かせないbody、探す側のbodyの番号の一覧を作り直す
 	void UpdateBodyLists();

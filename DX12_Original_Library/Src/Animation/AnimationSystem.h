@@ -2,7 +2,7 @@
 #include <stack>
 #include <vector>
 #include "../Core/Handle/AnimInstanceHandle.h"
-#include "../Graphics/GraphicsType.h"
+#include "../Graphics/GraphicsInternalType.h"
 
 // 3Dアニメーション個体の生成・検索・破棄を管理する
 class AnimationSystem

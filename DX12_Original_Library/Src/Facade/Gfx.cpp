@@ -22,8 +22,8 @@
 #include "../Graphics/TerrainSystem.h"
 #include "../Graphics/ShadowSystem.h"
 #include "../Math/TSMath.h"
-#include "../Graphics/GraphicsConstant.h"
-#include "../Graphics/GraphicsType.h"
+#include "../Graphics/GraphicsInternalConstant.h"
+#include "../Graphics/GraphicsInternalType.h"
 #include "../Graphics/InternalResource/DefaultFontData.h"
 #include "../Animation/AnimationSystem.h"
 #include "../Graphics/Primitive3DSystem.h"
@@ -347,7 +347,7 @@ namespace {
 			// 正射影CBを解放する
 			if (orthConstantBufferData.cbvHandle.IsValid())
 			{
-				DescriptorManager::Instance().Free(HeapType::CBV_SRV_UAV, orthConstantBufferData.cbvHandle);
+				DescriptorManager::Instance().Free(HeapKind::CBV_SRV_UAV, orthConstantBufferData.cbvHandle);
 			}
 
 			orthConstantBufferData = ConstantBufferData{};
@@ -1900,14 +1900,14 @@ bool Gfx::SetModelAlphaMode(ModelHandle _model, int _subMeshIndex, ModelAlphaMod
 	return true;
 }
 
-VFXParticleTypeHandle Gfx::RegisterVFXParticle(const VFXParticleDesc& _desc)
+VFXParticleKindHandle Gfx::RegisterVFXParticle(const VFXParticleDesc& _desc)
 {
 	return vfxPlaySystem.RegisterParticle(_desc);
 }
 
-VFXHandle Gfx::PlayVFX(VFXParticleTypeHandle _particleType, const Vector3& _position)
+VFXHandle Gfx::PlayVFX(VFXParticleKindHandle _particleKind, const Vector3& _position)
 {
-	return vfxPlaySystem.Play(_particleType, _position);
+	return vfxPlaySystem.Play(_particleKind, _position);
 }
 
 bool Gfx::UpdateVFX(VFXHandle _handle, float _deltaTime)
@@ -1930,14 +1930,14 @@ bool Gfx::StopVFX(VFXHandle _handle, bool _immediate)
 	return vfxPlaySystem.Stop(_handle, _immediate);
 }
 
-VFXMeshTypeHandle Gfx::RegisterVFXMesh(const VFXMeshDesc& _desc)
+VFXMeshKindHandle Gfx::RegisterVFXMesh(const VFXMeshDesc& _desc)
 {
 	return vfxPlaySystem.RegisterMesh(_desc);
 }
 
-VFXHandle Gfx::PlayVFX(VFXMeshTypeHandle _meshType, const Vector3& _position, const Quaternion& _rotation)
+VFXHandle Gfx::PlayVFX(VFXMeshKindHandle _meshKind, const Vector3& _position, const Quaternion& _rotation)
 {
-	return vfxPlaySystem.Play(_meshType, _position, _rotation);
+	return vfxPlaySystem.Play(_meshKind, _position, _rotation);
 }
 
 bool Gfx::SetVFXTrailPoint(VFXHandle _handle, const Vector3& _left, const Vector3& _right)

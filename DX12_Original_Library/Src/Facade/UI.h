@@ -3,9 +3,8 @@
 #include <utility>
 #include  <type_traits>
 #include "../Collision/Collider.h" //簡易的な矩形判定ボタンに使用
-#include "../Input/InputName.h"
-#include "../UI/UINavigationType.h"
-#include "../UI/UIButtonType.h"
+#include "../Input/InputType.h"
+#include "../UI/UIType.h"
 #include "../Core/Handle/UIButtonHandle.h"
 
 // UIに関する機能をユーザーに提供する

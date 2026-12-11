@@ -2,7 +2,7 @@
 #include <d3d12.h>
 #include <cstddef>
 #include <vector>
-#include "GraphicsType.h"
+#include "GraphicsInternalType.h"
 #include "RingConstantBuffer.h"
 
 

@@ -1,5 +1,5 @@
 #include "Input.h" // inputはボタンを組み立てる上で必要な下位部品なので依存する
-#include "../Input/InputConstant.h"
+#include "../Input/InputInternalConstant.h"
 #include "../Debug/DebugLogs.h"
 #include "../UI/UIButtonInputSource.h"
 #include "../UI/UIButtonSystem.h"

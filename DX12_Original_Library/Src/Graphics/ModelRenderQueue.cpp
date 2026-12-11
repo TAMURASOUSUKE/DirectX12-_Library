@@ -1,5 +1,5 @@
 #include "../Debug/DebugLogs.h"
-#include "GraphicsConstant.h"
+#include "GraphicsInternalConstant.h"
 #include "ModelRenderQueue.h"
 
 void ModelRenderQueue::Setup()

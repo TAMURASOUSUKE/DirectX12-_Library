@@ -2,7 +2,7 @@
 #include "../Component/Light.h"
 #include "../Component/Shadow.h"
 #include "RingConstantBuffer.h"
-#include "GraphicsType.h"
+#include "GraphicsInternalType.h"
 
 // 影描画に必要な行列とGPUリソースを管理
 class ShadowSystem

@@ -2,7 +2,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
-#include "CollisionConstant.h"
+#include "CollisionInternalConstant.h"
 #include "CollisionInternalType.h"
 #include "ClosestPointFunction.h"
 #include "../Math/TSMath.h"

@@ -1,6 +1,6 @@
 #include <algorithm>
 #include "../Debug/DebugLogs.h"
-#include "FPSConstant.h"
+#include "FPSInternalConstant.h"
 #include "FPSSystem.h"
 
 void FPSSystem::Setup(int _targetFPS)

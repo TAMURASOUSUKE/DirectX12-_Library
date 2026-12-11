@@ -3,7 +3,7 @@
 #include <d3d12.h>
 #include <wrl/client.h>
 #include <stack>
-#include "GraphicsType.h"
+#include "GraphicsInternalType.h"
 using Microsoft::WRL::ComPtr;
 
 #pragma comment(lib, "d3d12.lib")
@@ -38,13 +38,13 @@ public:
 	/// </summary>
 	/// <param name="_tyep">どの種類か</param>
 	/// <returns>CPU、GPUハンドルとインデックス</returns>
-	DescriptorHandle Allocate(HeapType _type);
+	DescriptorHandle Allocate(HeapKind _type);
 
 	// ディスクリプタヒープをセットする関数
 	void SetDiscriptor(ID3D12GraphicsCommandList* _cmdList); 
 
 	// 解放する
-	void Free(HeapType _type, const DescriptorHandle& _handle);
+	void Free(HeapKind _type, const DescriptorHandle& _handle);
 
 private:
 	// コンストラクタ

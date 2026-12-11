@@ -1,6 +1,6 @@
 #pragma once
 #include "FrameDebugSystem.h"
-#include "FrameDebugOverlayType.h"
+#include "DebugInternalType.h"
 
 // 集約された情報を描画情報へ送るクラス
 class FrameDebugOverlay

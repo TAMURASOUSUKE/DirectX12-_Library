@@ -1,6 +1,6 @@
 #pragma once
 #include <windows.h>
-#include "GfxType.h"
+#include "GraphicsType.h"
 
 // DX12の初期化や描画に関する定数を作成する
 constexpr size_t HEAP_COUNT{ 3 }; // 用意するヒープの数

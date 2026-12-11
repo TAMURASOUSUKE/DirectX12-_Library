@@ -4,7 +4,7 @@
 #include <vector>
 #include "../Core/Handle/TexHandle.h"
 #include "RingConstantBuffer.h"
-#include "GraphicsType.h"
+#include "GraphicsInternalType.h"
 using Microsoft::WRL::ComPtr;
 
 

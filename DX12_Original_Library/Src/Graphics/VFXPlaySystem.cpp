@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <array>
 #include "CameraSystem.h"
-#include "GraphicsConstant.h"
+#include "GraphicsInternalConstant.h"
 #include "../Debug/DebugLogs.h"
 #include "../Core/Handle/HandlePacking.h"
 #include "GraphicsResourceManager.h"
@@ -39,39 +39,39 @@ void VFXPlaySystem::Shutdown()
 	}
 
 	slots.clear();
-	particleTypes.clear();
+	particleKinds.clear();
 	dispatchRequests.clear();
-	meshTypes.clear();
+	meshKinds.clear();
 	trailPoints.clear();
 	meshSystem = nullptr;
 	cameraSystem = nullptr;
 	isInitialized = false;
 }
 
-VFXParticleTypeHandle VFXPlaySystem::RegisterParticle(const VFXParticleDesc& _desc)
+VFXParticleKindHandle VFXPlaySystem::RegisterParticle(const VFXParticleDesc& _desc)
 {
 	if (!isInitialized)
 	{
 		DEBUG_LOG_ERROR("VFXPlaySystemが初期化されません\n");
-		return  VFXParticleTypeHandle{};
+		return  VFXParticleKindHandle{};
 	}
 
 	if (!_desc.material.IsValid() || !_desc.updatePipeline.IsValid() || !_desc.resetPipeline.IsValid())
 	{
 		DEBUG_LOG_ERROR("VFX粒子の種類のMaterialまたはPipelineが無効です\n");
-		return VFXParticleTypeHandle{};
+		return VFXParticleKindHandle{};
 	}
 
 	if (_desc.particleCount == 0 || _desc.maxInstances == 0 || _desc.duration <= 0.0f)
 	{
 		DEBUG_LOG_ERROR("VFX粒子の種類のparticleCount maxInstances durationが不正です\n");
-		return VFXParticleTypeHandle{};
+		return VFXParticleKindHandle{};
 	}
 
 	if (slots.size() + _desc.maxInstances > MAX_VFX_PLAY_SLOT_COUNT)
 	{
 		DEBUG_LOG_ERROR("VFXの再生枠が上限を超えます\n");
-		return VFXParticleTypeHandle{};
+		return VFXParticleKindHandle{};
 	}
 
 	GraphicsResourceManager& resourceManager{ GraphicsResourceManager::Instance() };
@@ -89,15 +89,15 @@ VFXParticleTypeHandle VFXPlaySystem::RegisterParticle(const VFXParticleDesc& _de
 	counterDesc.elementStride = sizeof(uint32_t);
 	counterDesc.allowUnorderedAccess = true;
 
-	VFXParticleTypeData particleType{};
-	particleType.desc = _desc;
-	particleType.slotIndices.reserve(_desc.maxInstances);
-	const int particleTypeIndex{ static_cast<int>(particleTypes.size()) };
+	VFXParticleKindData particleKind{};
+	particleKind.desc = _desc;
+	particleKind.slotIndices.reserve(_desc.maxInstances);
+	const int particleKindIndex{ static_cast<int>(particleKinds.size()) };
 
 	for (std::uint32_t i = 0; i < _desc.maxInstances; i++)
 	{
 		VFXPlaySlot slot{};
-		slot.data.particleTypeIndex = particleTypeIndex;
+		slot.data.particleKindIndex = particleKindIndex;
 		slot.data.particleBuffer = resourceManager.CreateGPUBuffer(particleDesc, zeroParticles.data(), zeroParticles.size());
 		slot.data.counterBuffer = resourceManager.CreateGPUBuffer(counterDesc, &zeroCounter, sizeof(zeroCounter));
 		slot.data.material = resourceManager.CloneMaterial(_desc.material);
@@ -107,68 +107,68 @@ VFXParticleTypeHandle VFXPlaySystem::RegisterParticle(const VFXParticleDesc& _de
 		{
 			// 作りかけを全部捨てる(この種類の枠は末尾に並んでいる)
 			ReleaseResources(slot.data);
-			for (int createdIndex : particleType.slotIndices)
+			for (int createdIndex : particleKind.slotIndices)
 			{
 				ReleaseResources(slots[createdIndex].data);
 			}
 			DEBUG_LOG_ERROR("VFXの再生枠の作成に失敗しました\n");
-			return VFXParticleTypeHandle{};
+			return VFXParticleKindHandle{};
 		}
-		particleType.slotIndices.push_back(static_cast<int>(slots.size()));
+		particleKind.slotIndices.push_back(static_cast<int>(slots.size()));
 		slots.push_back(slot);
 	}
-	particleTypes.push_back(std::move(particleType));
-	return VFXParticleTypeHandle{ PassKey{}, particleTypeIndex };
+	particleKinds.push_back(std::move(particleKind));
+	return VFXParticleKindHandle{ PassKey{}, particleKindIndex };
 }
 
-VFXMeshTypeHandle VFXPlaySystem::RegisterMesh(const VFXMeshDesc& _desc)
+VFXMeshKindHandle VFXPlaySystem::RegisterMesh(const VFXMeshDesc& _desc)
 {
 	if (!isInitialized)
 	{
 		DEBUG_LOG_ERROR("VFXPlaySystemが初期化されていません\n");
-		return VFXMeshTypeHandle{};
+		return VFXMeshKindHandle{};
 	}
 
 	if (!_desc.material.IsValid() || _desc.maxInstances == 0 || _desc.duration <= 0.0f)
 	{
 		DEBUG_LOG_ERROR("VFXメッシュの種類のmaterial maxInstances durationが不正です\n");
-		return VFXMeshTypeHandle{};
+		return VFXMeshKindHandle{};
 	}
 
-	const bool isTrail{ _desc.kind == VFXMeshKind::Trail };
+	const bool isTrail{ _desc.shape == VFXMeshShape::Trail };
 	if (isTrail && (_desc.trailPointCount < 2 || _desc.trailPointCount * 2 > MAX_VFX_VERTEX_COUNT || _desc.trailPointLife <= 0.0f))
 	{
 		DEBUG_LOG_ERROR("VFXの帯のtrailPointCount trailPointLifeが不正です\n");
-		return VFXMeshTypeHandle{};
+		return VFXMeshKindHandle{};
 	}
 
 	if (slots.size() + _desc.maxInstances > MAX_VFX_PLAY_SLOT_COUNT)
 	{
 		DEBUG_LOG_ERROR("VFXの再生枠が上限を超えます\n");
-		return VFXMeshTypeHandle{};
+		return VFXMeshKindHandle{};
 	}
 
 	GraphicsResourceManager& resourceManager{ GraphicsResourceManager::Instance() };
 
-	VFXMeshTypeData meshType{};
-	meshType.desc = _desc;
-	meshType.slotIndices.reserve(_desc.maxInstances);
-	const int meshTypeIndex{ static_cast<int>(meshTypes.size()) };
+	VFXMeshKindData meshKind{};
+	meshKind.desc = _desc;
+	meshKind.slotIndices.reserve(_desc.maxInstances);
+	const int meshKindIndex{ static_cast<int>(meshKinds.size()) };
 
 	for (std::uint32_t i = 0; i < _desc.maxInstances; i++)
 	{
 		VFXPlaySlot slot{};
-		slot.data.meshTypeIndex = meshTypeIndex;
+		slot.data.meshKindIndex = meshKindIndex;
 		slot.data.material = resourceManager.CloneMaterial(_desc.material);
 		if (!slot.data.material.IsValid())
 		{
 			// 作りかけを全部捨てる
-			for (int createdIndex : meshType.slotIndices)
+			for (int createdIndex : meshKind.slotIndices)
 			{
 				ReleaseResources(slots[createdIndex].data);
 			}
 			DEBUG_LOG_ERROR("VFXメッシュの再生枠の作成に失敗しました\n");
-			return VFXMeshTypeHandle{};
+			return VFXMeshKindHandle{};
 		}
 		if (isTrail)
 		{
@@ -176,35 +176,35 @@ VFXMeshTypeHandle VFXPlaySystem::RegisterMesh(const VFXMeshDesc& _desc)
 			slot.data.trailStart = static_cast<int>(trailPoints.size());
 			trailPoints.resize(trailPoints.size() + _desc.trailPointCount);
 		}
-		meshType.slotIndices.push_back(static_cast<int>(slots.size()));
+		meshKind.slotIndices.push_back(static_cast<int>(slots.size()));
 		slots.push_back(slot);
 	}
 
 	// 帯の頂点の使い回し領域を一番長い帯に合わせておく
 	if (isTrail) trailVertexScratch.reserve(static_cast<std::size_t>(_desc.trailPointCount) * 2);
 
-	meshTypes.push_back(std::move(meshType));
-	return VFXMeshTypeHandle{ PassKey{}, meshTypeIndex };
+	meshKinds.push_back(std::move(meshKind));
+	return VFXMeshKindHandle{ PassKey{}, meshKindIndex };
 }
 
-VFXHandle VFXPlaySystem::Play(VFXParticleTypeHandle _particleType, const Vector3& _position)
+VFXHandle VFXPlaySystem::Play(VFXParticleKindHandle _particleKind, const Vector3& _position)
 {
 	if (!isInitialized) return VFXHandle{};
 
-	if (!_particleType.IsValid())
+	if (!_particleKind.IsValid())
 	{
-		DEBUG_LOG_ERROR("無効なVFXParticleTypeHandleです\n");
+		DEBUG_LOG_ERROR("無効なVFXParticleKindHandleです\n");
 		return VFXHandle{};
 	}
-	const int particleTypeIndex{ _particleType.GetRaw(PassKey{}) };
-	if (particleTypeIndex < 0 || particleTypeIndex >= static_cast<int>(particleTypes.size()))
+	const int particleKindIndex{ _particleKind.GetRaw(PassKey{}) };
+	if (particleKindIndex < 0 || particleKindIndex >= static_cast<int>(particleKinds.size()))
 	{
-		DEBUG_LOG_ERROR("範囲外のVFXParticleTypeHandleです\n");
+		DEBUG_LOG_ERROR("範囲外のVFXParticleKindHandleです\n");
 		return VFXHandle{};
 	}
 
 	// 空き枠を線形に探す
-	for (int slotIndex : particleTypes[particleTypeIndex].slotIndices)
+	for (int slotIndex : particleKinds[particleKindIndex].slotIndices)
 	{
 		VFXPlaySlot& slot{ slots[slotIndex] };
 		if (slot.data.isPlaying) continue;
@@ -220,24 +220,24 @@ VFXHandle VFXPlaySystem::Play(VFXParticleTypeHandle _particleType, const Vector3
 	return VFXHandle{};
 }
 
-VFXHandle VFXPlaySystem::Play(VFXMeshTypeHandle _meshType, const Vector3& _position, const Quaternion& _rotation)
+VFXHandle VFXPlaySystem::Play(VFXMeshKindHandle _meshKind, const Vector3& _position, const Quaternion& _rotation)
 {
 	if (!isInitialized) return VFXHandle{};
 
-	if (!_meshType.IsValid())
+	if (!_meshKind.IsValid())
 	{
-		DEBUG_LOG_ERROR("無効なVFXMeshTypeHandleです\n");
+		DEBUG_LOG_ERROR("無効なVFXMeshKindHandleです\n");
 		return VFXHandle{};
 	}
-	const int meshTypeIndex{ _meshType.GetRaw(PassKey{}) };
-	if (meshTypeIndex < 0 || meshTypeIndex >= static_cast<int>(meshTypes.size()))
+	const int meshKindIndex{ _meshKind.GetRaw(PassKey{}) };
+	if (meshKindIndex < 0 || meshKindIndex >= static_cast<int>(meshKinds.size()))
 	{
-		DEBUG_LOG_ERROR("範囲外のVFXMeshTypeHandleです\n");
+		DEBUG_LOG_ERROR("範囲外のVFXMeshKindHandleです\n");
 		return VFXHandle{};
 	}
 
 	// 空き枠を線形に探す
-	for (int slotIndex : meshTypes[meshTypeIndex].slotIndices)
+	for (int slotIndex : meshKinds[meshKindIndex].slotIndices)
 	{
 		VFXPlaySlot& slot{ slots[slotIndex] };
 		if (slot.data.isPlaying) continue;
@@ -262,17 +262,17 @@ bool VFXPlaySystem::Update(VFXHandle _handle, float _deltaTime)
 	if (!data) return false;
 
 	// メッシュ(板 帯)の枠は粒子の台帳を読む前に分ける
-	if (data->meshTypeIndex >= 0)
+	if (data->meshKindIndex >= 0)
 	{
-		const VFXMeshDesc& meshDesc{ meshTypes[data->meshTypeIndex].desc };
+		const VFXMeshDesc& meshDesc{ meshKinds[data->meshKindIndex].desc };
 		data->elapsed += _deltaTime;
 
 		// ここで種類で分ける
-		if (meshDesc.kind == VFXMeshKind::Trail) return UpdateTrail(_handle, *data, meshDesc, _deltaTime);
+		if (meshDesc.shape == VFXMeshShape::Trail) return UpdateTrail(_handle, *data, meshDesc, _deltaTime);
 		return UpdateQuad(_handle, *data, meshDesc);
 	}
 
-	const VFXParticleDesc& desc{ particleTypes[data->particleTypeIndex].desc };
+	const VFXParticleDesc& desc{ particleKinds[data->particleKindIndex].desc };
 
 	data->elapsed += _deltaTime;
 
@@ -316,11 +316,11 @@ bool VFXPlaySystem::Stop(VFXHandle _handle, bool _immediate)
 	VFXPlayData* data{ Lookup(_handle) };
 	if (!data) return false;
 
-	if (data->meshTypeIndex >= 0)
+	if (data->meshKindIndex >= 0)
 	{
-		const VFXMeshDesc& meshDesc{ meshTypes[data->meshTypeIndex].desc };
+		const VFXMeshDesc& meshDesc{ meshKinds[data->meshKindIndex].desc };
 		// 帯の既定は点の受け付けだけ止めて残りが寿命で消えるのを待つ
-		if (meshDesc.kind == VFXMeshKind::Trail && !_immediate)
+		if (meshDesc.shape == VFXMeshShape::Trail && !_immediate)
 		{
 			if (data->elapsed < meshDesc.duration) data->elapsed = meshDesc.duration;
 			return true;
@@ -330,7 +330,7 @@ bool VFXPlaySystem::Stop(VFXHandle _handle, bool _immediate)
 		return true;
 	}
 
-	const VFXParticleDesc& desc{ particleTypes[data->particleTypeIndex].desc };
+	const VFXParticleDesc& desc{ particleKinds[data->particleKindIndex].desc };
 
 	if (!_immediate)
 	{
@@ -350,10 +350,10 @@ bool VFXPlaySystem::SetTrailPoint(VFXHandle _handle, const Vector3& _left, const
 	VFXPlayData* data{ Lookup(_handle) };
 	if (!data) return false;
 
-	if (data->meshTypeIndex < 0) return false;
+	if (data->meshKindIndex < 0) return false;
 
-	const VFXMeshDesc& desc{ meshTypes[data->meshTypeIndex].desc };
-	if (desc.kind != VFXMeshKind::Trail) return false;
+	const VFXMeshDesc& desc{ meshKinds[data->meshKindIndex].desc };
+	if (desc.shape != VFXMeshShape::Trail) return false;
 
 	// 受け付けの秒数を過ぎていたら足さない
 	if (data->elapsed >= desc.duration) return false;

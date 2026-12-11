@@ -4,7 +4,7 @@
 #include <dxgi1_6.h>
 #include <wrl/client.h>
 #include <functional>
-#include "GraphicsConstant.h"
+#include "GraphicsInternalConstant.h"
 using Microsoft::WRL::ComPtr;
 
 // DX12の初期化や終了処理、フレームの最初の処理と最後の処理を担当する

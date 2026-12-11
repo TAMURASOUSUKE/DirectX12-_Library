@@ -1,7 +1,7 @@
 #include "../GraphicsResourceManager.h"
 #include "../GraphicsMetrics.h"
 #include "../GPUMarker.h"
-#include "../GraphicsConstant.h"
+#include "../GraphicsInternalConstant.h"
 #include "DebugCube.h"
 
 void DebugCube::Initialize()

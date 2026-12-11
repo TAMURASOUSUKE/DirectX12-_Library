@@ -1,7 +1,7 @@
 #pragma once
 #include <chrono>
 #include <vector>
-#include "FrameDebugType.h"
+#include "DebugType.h"
 
 // 1フレームの間に提出されたデータを管理し画面に表示するための準備を行うシステム
 class FrameDebugSystem

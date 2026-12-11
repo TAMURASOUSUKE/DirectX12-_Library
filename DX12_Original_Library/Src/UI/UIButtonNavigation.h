@@ -1,7 +1,7 @@
 #pragma once
 #include <vector>
 #include "../Core/Handle/UIButtonHandle.h"
-#include "UINavigationType.h"
+#include "UIType.h"
 
 // 登録されたボタン選択位置を管理する
 class UIButtonNavigation

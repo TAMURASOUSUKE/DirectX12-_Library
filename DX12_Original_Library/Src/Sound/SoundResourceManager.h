@@ -1,7 +1,7 @@
 #pragma once
 #include <vector>
 #include "../Core/Handle/SoundHandle.h"
-#include "SoundType.h"
+#include "SoundInternalType.h"
 
 // 音関連のリソース管理を集約するクラス
 class SoundResourceManager

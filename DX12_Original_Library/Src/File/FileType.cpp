@@ -1,4 +1,4 @@
-#include "CSVTable.h"
+#include "FileType.h"
 
 int CSVTable::FindColumn(const char* _columnName) const
 {

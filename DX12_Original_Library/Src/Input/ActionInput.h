@@ -1,7 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <vector>
-#include "InputName.h"
+#include "InputType.h"
 // 参照引数に完全な型は必要ないので前方宣言で済ませる
 class KeyboardInput;
 class MouseInput;

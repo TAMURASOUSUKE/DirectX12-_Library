@@ -1,5 +1,5 @@
 #pragma once
-#include "../Debug/FrameDebugOverlayType.h"
+#include "../Debug/DebugInternalType.h"
 
 struct DebugFrameData;
 

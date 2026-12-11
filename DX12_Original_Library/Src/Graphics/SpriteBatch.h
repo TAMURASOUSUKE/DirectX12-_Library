@@ -2,7 +2,7 @@
 #include <array>
 #include "../Core/Handle/TexHandle.h"
 #include "RingConstantBuffer.h"
-#include "GraphicsType.h"
+#include "GraphicsInternalType.h"
 #include "GraphicsMetrics.h"
 
 // 描画順を記録するためのもの

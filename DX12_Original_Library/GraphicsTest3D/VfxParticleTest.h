@@ -11,7 +11,7 @@
 // 使う公開API（ライブラリ側）:
 //   Gfx::SetMaterialParameter(material, 0, ParticleLookParameter)  b0 space1 に見た目のパラメータを置く（粒子Bufferはライブラリが枠ごとに結ぶ）
 //   Gfx::RegisterVFXParticle(VFXParticleDesc)                      粒子の種類を登録し、同時再生数ぶんの枠（Buffer2本 + Materialの複製）を作る
-//   Gfx::PlayVFX(particleType, position)                             空き枠を1つ借りて再生開始
+//   Gfx::PlayVFX(particleKind, position)                             空き枠を1つ借りて再生開始
 //   Gfx::UpdateVFX(handle, dt)                                      経過を進め、Dispatchと描画登録を行う。終了した更新で false
 //   Gfx::SetVFXPosition(handle, position)                           発生位置を動かす（発生速度は位置の差分からライブラリが出す）
 //   Gfx::IsFinishedVFX(handle)                                      終了していれば true（無効ハンドルにも true）
@@ -51,7 +51,7 @@ struct VfxParticleTest
 		float orbitRadius{ 0.0f };        // 0なら動かない
 		float orbitSpeed{ 0.0f };         // rad/s
 
-		VFXParticleTypeHandle particleType{};
+		VFXParticleKindHandle particleKind{};
 		std::vector<VFXHandle> playing{}; // 再生中のハンドル。終了したものは毎フレーム外す
 		float replayTimer{ 0.0f };
 		float orbitAngle{ 0.0f };
@@ -228,8 +228,8 @@ private:
 		_kind.desc.resetPipeline = resetCounterPipeline;
 		_kind.desc.particleCount = PARTICLE_COUNT;
 
-		_kind.particleType = Gfx::RegisterVFXParticle(_kind.desc);
-		if (!_kind.particleType.IsValid())
+		_kind.particleKind = Gfx::RegisterVFXParticle(_kind.desc);
+		if (!_kind.particleKind.IsValid())
 		{
 			DEBUG_LOG_ERROR("VFX粒子の種類の登録に失敗しました({})\n", _kind.name);
 			return false;
@@ -253,7 +253,7 @@ private:
 		if (_kind.replayTimer >= _kind.replayInterval)
 		{
 			_kind.replayTimer = 0.0f;
-			const VFXHandle handle{ Gfx::PlayVFX(_kind.particleType, position) };
+			const VFXHandle handle{ Gfx::PlayVFX(_kind.particleKind, position) };
 			if (handle.IsValid())
 			{
 				_kind.playing.push_back(handle);

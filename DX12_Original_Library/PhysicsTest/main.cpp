@@ -1211,7 +1211,7 @@ TestResult RunPhysicsTests()
 		const Vector3 AWAY_POSITION{ 310.0f, 0.0f, 0.0f }; // 動かない球から離れた位置
 
 		// 溜まっている通知のうち 種類とuserDataの組が合う物を数える(AとBの並びはどちらでもよい)
-		const auto countEvents = [](ContactEventType _type, std::uint64_t _userData1, std::uint64_t _userData2)
+		const auto countEvents = [](ContactEventKind _type, std::uint64_t _userData1, std::uint64_t _userData2)
 			{
 				int count{ 0 };
 				for (const ContactEvent& contactEvent : Physics::GetContactEvents())
@@ -1249,52 +1249,52 @@ TestResult RunPhysicsTests()
 
 		// 条件1と5 触れ始めたStepでBeginが1回だけ出る(片方がトリガーなら どちらもDynamicでなくても出る)
 		Physics::Step(Time::FixedDeltaTime());
-		check("event: begin once", countEvents(ContactEventType::Begin, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
-		check("event: no stay on begin step", countEvents(ContactEventType::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
-		check("event: no end on begin step", countEvents(ContactEventType::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		check("event: begin once", countEvents(ContactEventKind::Begin, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
+		check("event: no stay on begin step", countEvents(ContactEventKind::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		check("event: no end on begin step", countEvents(ContactEventKind::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
 		Physics::ClearContactEvents();
 
 		// 条件2 触れ続けている間はStayが毎Step出る Beginは2回目以降出ない
 		Physics::Step(Time::FixedDeltaTime());
-		check("event: stay each step", countEvents(ContactEventType::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
-		check("event: begin not repeated", countEvents(ContactEventType::Begin, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		check("event: stay each step", countEvents(ContactEventKind::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
+		check("event: begin not repeated", countEvents(ContactEventKind::Begin, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
 		Physics::ClearContactEvents();
 
 		// 条件2 SetContactStayEventEnabled(false)でStayが出なくなる(触れたままなのでBeginとEndも出ない)
 		Physics::SetContactStayEventEnabled(false);
 		Physics::Step(Time::FixedDeltaTime());
-		check("event: stay disabled", countEvents(ContactEventType::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
-		check("event: no begin while stay disabled", countEvents(ContactEventType::Begin, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
-		check("event: no end while stay disabled", countEvents(ContactEventType::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		check("event: stay disabled", countEvents(ContactEventKind::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		check("event: no begin while stay disabled", countEvents(ContactEventKind::Begin, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		check("event: no end while stay disabled", countEvents(ContactEventKind::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
 		Physics::SetContactStayEventEnabled(true);
 		Physics::ClearContactEvents();
 
 		// 条件7 空にするまで溜まる Stepを2回呼ぶと1回目の分も残って2つになる
 		Physics::Step(Time::FixedDeltaTime());
 		Physics::Step(Time::FixedDeltaTime());
-		check("event: accumulated over two steps", countEvents(ContactEventType::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 2);
+		check("event: accumulated over two steps", countEvents(ContactEventKind::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 2);
 		Physics::ClearContactEvents();
 		check("event: cleared", Physics::GetContactEvents().empty());
 
 		// 条件3 離れたStepでEndが1回だけ出る 次のStepでは出ない
 		Physics::SetPosition(trigger, AWAY_POSITION);
 		Physics::Step(Time::FixedDeltaTime());
-		check("event: end once", countEvents(ContactEventType::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
-		check("event: no stay on end step", countEvents(ContactEventType::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		check("event: end once", countEvents(ContactEventKind::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
+		check("event: no stay on end step", countEvents(ContactEventKind::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
 		Physics::ClearContactEvents();
 		Physics::Step(Time::FixedDeltaTime());
-		check("event: end not repeated", countEvents(ContactEventType::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		check("event: end not repeated", countEvents(ContactEventKind::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
 		Physics::ClearContactEvents();
 
 		// 条件4 触れているBodyをDestroyBodyすると 次のStepでEndが出て userDataで見分けられる
 		Physics::SetPosition(trigger, TOUCH_POSITION);
 		Physics::Step(Time::FixedDeltaTime());
-		check("event: begin again", countEvents(ContactEventType::Begin, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
+		check("event: begin again", countEvents(ContactEventKind::Begin, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
 		Physics::ClearContactEvents();
 		check("event: target destroyed", Physics::DestroyBody(target));
 		check("event: no end before step", Physics::GetContactEvents().empty()); // 消した時点ではまだ出ない
 		Physics::Step(Time::FixedDeltaTime());
-		check("event: end after destroy with userData", countEvents(ContactEventType::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
+		check("event: end after destroy with userData", countEvents(ContactEventKind::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
 		Physics::ClearContactEvents();
 
 		// 条件4の続き 消してすぐ同じ番号で作り直しても 前のBodyとのStayにならず EndとBeginが1つずつ出る(世代で見分ける)
@@ -1304,9 +1304,9 @@ TestResult RunPhysicsTests()
 		Physics::DestroyBody(target);
 		target = Physics::CreateBody(targetDesc); // Stepを挟まずに作り直すので消した番号が使い回される
 		Physics::Step(Time::FixedDeltaTime());
-		check("event: reused slot ends", countEvents(ContactEventType::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
-		check("event: reused slot begins", countEvents(ContactEventType::Begin, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
-		check("event: reused slot no stay", countEvents(ContactEventType::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
+		check("event: reused slot ends", countEvents(ContactEventKind::End, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
+		check("event: reused slot begins", countEvents(ContactEventKind::Begin, USER_DATA_TRIGGER, USER_DATA_TARGET) == 1);
+		check("event: reused slot no stay", countEvents(ContactEventKind::Stay, USER_DATA_TRIGGER, USER_DATA_TARGET) == 0);
 		Physics::DestroyBody(target);
 		Physics::Step(Time::FixedDeltaTime());
 		Physics::ClearContactEvents();
@@ -1333,10 +1333,10 @@ TestResult RunPhysicsTests()
 			if (contact.bodyA == trigger || contact.bodyB == trigger) meshContactCount++;
 		}
 		check("event: mesh two triangles touched", meshContactCount == 2);
-		check("event: mesh begin once", countEvents(ContactEventType::Begin, USER_DATA_TRIGGER, USER_DATA_MESH) == 1);
+		check("event: mesh begin once", countEvents(ContactEventKind::Begin, USER_DATA_TRIGGER, USER_DATA_MESH) == 1);
 		Physics::ClearContactEvents();
 		Physics::Step(Time::FixedDeltaTime());
-		check("event: mesh stay once", countEvents(ContactEventType::Stay, USER_DATA_TRIGGER, USER_DATA_MESH) == 1);
+		check("event: mesh stay once", countEvents(ContactEventKind::Stay, USER_DATA_TRIGGER, USER_DATA_MESH) == 1);
 		Physics::ClearContactEvents();
 
 		// 片付け 消した後のStepでEndを出し切ってから空にする(画面のテストへ持ち越さない)
@@ -1963,7 +1963,7 @@ int RunQueryView(const TestResult& _tests, DebugChannelID _channelID)
 	constexpr float SHAPE_HALF_HEIGHT{ 0.5f }; // カプセルの中心から端点までの長さ
 	constexpr float SHAPE_MAX_DISTANCE{ 8.0f }; // 進める最大距離
 	constexpr float SHAPE_MOVE_SPEED{ 6.0f }; // キーで動かす速さ(1秒あたり)
-	constexpr float BOUNDS_MARGIN{ 0.01f }; // 木へ聞く箱を広げる長さ(PhysicsConstant.hのQUERY_BOUNDS_MARGINと同じ値)
+	constexpr float BOUNDS_MARGIN{ 0.01f }; // 木へ聞く箱を広げる長さ(PhysicsInternalConstant.hのQUERY_BOUNDS_MARGINと同じ値)
 	constexpr float MAX_DELTA_TIME{ 1.0f / 30.0f }; // 1フレームで進める時間の上限(止まった後に飛びすぎないため)
 	constexpr float FLOOR_TOP{ -BODY_RADIUS }; // 床の上の面の高さ
 	constexpr float FLOOR_HALF_HEIGHT{ 0.5f }; // 床の厚みの半分
@@ -2183,7 +2183,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 {
 	if (!TSLib::Initialize(L"PhysicsTest", 1280, 720)) return -1;
 	Time::SetTargetFPS(60);
-	System::SetCursorMode(System::CursorMode::Normal);
+	App::SetCursorMode(App::CursorMode::Normal);
 
 	// 起動時の数値テスト
 	const TestResult tests{ RunPhysicsTests() };
@@ -2484,18 +2484,18 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 
 			// トリガーに触れている相手の数を数える
 			const bool isTriggerEvent{ contactEvent.userDataA == EVENT_TRIGGER_USER_DATA || contactEvent.userDataB == EVENT_TRIGGER_USER_DATA };
-			if (isTriggerEvent && contactEvent.type == ContactEventType::Begin) eventTriggerTouchCount++;
-			if (isTriggerEvent && contactEvent.type == ContactEventType::End) eventTriggerTouchCount--;
+			if (isTriggerEvent && contactEvent.type == ContactEventKind::Begin) eventTriggerTouchCount++;
+			if (isTriggerEvent && contactEvent.type == ContactEventKind::End) eventTriggerTouchCount--;
 
-			if (contactEvent.type == ContactEventType::Begin)
+			if (contactEvent.type == ContactEventKind::Begin)
 			{
 				DEBUG_LOG("通知 Begin : {} と {}  (userData {} と {})\n", nameA, nameB, contactEvent.userDataA, contactEvent.userDataB);
 			}
-			if (contactEvent.type == ContactEventType::End)
+			if (contactEvent.type == ContactEventKind::End)
 			{
 				DEBUG_LOG("通知 End   : {} と {}  (userData {} と {})\n", nameA, nameB, contactEvent.userDataA, contactEvent.userDataB);
 			}
-			if (contactEvent.type == ContactEventType::Stay && isStayLogEnabled)
+			if (contactEvent.type == ContactEventKind::Stay && isStayLogEnabled)
 			{
 				DEBUG_LOG("通知 Stay  : {} と {}\n", nameA, nameB);
 			}

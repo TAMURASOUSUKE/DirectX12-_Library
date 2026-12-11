@@ -102,7 +102,7 @@
     <ClInclude Include="Src\Graphics\GraphicsDevice.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Graphics\GraphicsConstant.h">
+    <ClInclude Include="Src\Graphics\GraphicsInternalConstant.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Src\Component\Transform.h">
@@ -111,7 +111,7 @@
     <ClInclude Include="Src\Graphics\DescriptorManager.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Graphics\GraphicsType.h">
+    <ClInclude Include="Src\Graphics\GraphicsInternalType.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Src\Graphics\ShaderSystem.h">
@@ -123,13 +123,13 @@
     <ClInclude Include="Src\Input\KeyboardInput.h">
       <Filter>Src\Input</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Input\InputName.h">
+    <ClInclude Include="Src\Input\InputType.h">
       <Filter>Src\Input</Filter>
     </ClInclude>
     <ClInclude Include="Src\Input\InputBase.h">
       <Filter>Src\Input</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Input\InputConstant.h">
+    <ClInclude Include="Src\Input\InputInternalConstant.h">
       <Filter>Src\Input</Filter>
     </ClInclude>
     <ClInclude Include="Src\Facade\Gfx.h">
@@ -216,10 +216,10 @@
     <ClInclude Include="Src\Core\Handle\SoundHandle.h">
       <Filter>Src\Core\Handle</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Sound\SoundType.h">
+    <ClInclude Include="Src\Sound\SoundInternalType.h">
       <Filter>Src\Sound</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Sound\SoundConstant.h">
+    <ClInclude Include="Src\Sound\SoundInternalConstant.h">
       <Filter>Src\Sound</Filter>
     </ClInclude>
     <ClInclude Include="Src\Sound\SoundResourceManager.h">
@@ -237,7 +237,7 @@
     <ClInclude Include="Src\FPS\FPSSystem.h">
       <Filter>Src\FPS</Filter>
     </ClInclude>
-    <ClInclude Include="Src\FPS\FPSConstant.h">
+    <ClInclude Include="Src\FPS\FPSInternalConstant.h">
       <Filter>Src\FPS</Filter>
     </ClInclude>
     <ClInclude Include="Src\FPS\FPSCounter.h">
@@ -249,7 +249,7 @@
     <ClInclude Include="Src\Facade\TSTime.h">
       <Filter>Src\Facade</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Facade\TimeInternal.h">
+    <ClInclude Include="Src\Facade\TSTimeInternal.h">
       <Filter>Src\Facade</Filter>
     </ClInclude>
     <ClInclude Include="Src\Core\Handle\RTHandle.h">
@@ -264,7 +264,7 @@
     <ClInclude Include="Src\Core\TextEncoding.h">
       <Filter>Src\Core</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Graphics\GfxType.h">
+    <ClInclude Include="Src\Graphics\GraphicsType.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Src\Core\Handle\HandlePassKey.h">
@@ -276,13 +276,13 @@
     <ClInclude Include="Src\Graphics\InternalResource\DefaultFontData.h">
       <Filter>Src\Graphics\InternalResource</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Facade\SystemInternal.h">
+    <ClInclude Include="Src\Facade\AppInternal.h">
       <Filter>Src\Facade</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Facade\System.h">
+    <ClInclude Include="Src\Facade\App.h">
       <Filter>Src\Facade</Filter>
     </ClInclude>
-    <ClInclude Include="Src\File\CSVTable.h">
+    <ClInclude Include="Src\File\FileType.h">
       <Filter>Src\File</Filter>
     </ClInclude>
     <ClInclude Include="Src\Facade\File.h">
@@ -321,9 +321,6 @@
     <ClInclude Include="Src\Input\AxisInput.h">
       <Filter>Src\Input</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Input\AxisType.h">
-      <Filter>Src\Input</Filter>
-    </ClInclude>
     <ClInclude Include="Src\Input\InputMethodTracker.h">
       <Filter>Src\Input</Filter>
     </ClInclude>
@@ -333,7 +330,7 @@
     <ClInclude Include="Src\UI\UIButtonInputSource.h">
       <Filter>Src\UI</Filter>
     </ClInclude>
-    <ClInclude Include="Src\UI\UIButtonType.h">
+    <ClInclude Include="Src\UI\UIType.h">
       <Filter>Src\UI</Filter>
     </ClInclude>
     <ClInclude Include="Src\UI\UIButton.h">
@@ -345,16 +342,13 @@
     <ClInclude Include="Src\UI\UIButtonSystem.h">
       <Filter>Src\UI</Filter>
     </ClInclude>
-    <ClInclude Include="Src\UI\UIConstant.h">
+    <ClInclude Include="Src\UI\UIInternalConstant.h">
       <Filter>Src\UI</Filter>
     </ClInclude>
     <ClInclude Include="Src\Facade\UIInternal.h">
       <Filter>Src\Facade</Filter>
     </ClInclude>
     <ClInclude Include="Src\UI\UIButtonNavigation.h">
-      <Filter>Src\UI</Filter>
-    </ClInclude>
-    <ClInclude Include="Src\UI\UINavigationType.h">
       <Filter>Src\UI</Filter>
     </ClInclude>
     <ClInclude Include="Src\UI\UINavigationRepeater.h">
@@ -375,7 +369,7 @@
     <ClInclude Include="Src\Graphics\ShadowSystem.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Debug\FrameDebugType.h">
+    <ClInclude Include="Src\Debug\DebugType.h">
       <Filter>Src\Debug</Filter>
     </ClInclude>
     <ClInclude Include="Src\Debug\FrameDebugSystem.h">
@@ -387,7 +381,7 @@
     <ClInclude Include="Src\Debug\FrameDebugOverlay.h">
       <Filter>Src\Debug</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Debug\FrameDebugOverlayType.h">
+    <ClInclude Include="Src\Debug\DebugInternalType.h">
       <Filter>Src\Debug</Filter>
     </ClInclude>
     <ClInclude Include="Src\Facade\DebugInternal.h">
@@ -411,7 +405,7 @@
     <ClInclude Include="Src\Core\Handle\GPUBufferHandle.h">
       <Filter>Src\Core\Handle</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Graphics\UploadType.h">
+    <ClInclude Include="Src\Graphics\UploadInternalType.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Src\Graphics\UploadSystem.h">
@@ -438,7 +432,7 @@
     <ClInclude Include="Src\Graphics\VFXDrawPacket.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Core\Handle\VFXParticleTypeHandle.h">
+    <ClInclude Include="Src\Core\Handle\VFXParticleKindHandle.h">
       <Filter>Src\Core\Handle</Filter>
     </ClInclude>
     <ClInclude Include="Src\Core\Handle\VFXHandle.h">
@@ -447,7 +441,7 @@
     <ClInclude Include="Src\Graphics\VFXPlaySystem.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Core\Handle\VFXMeshTypeHandle.h">
+    <ClInclude Include="Src\Core\Handle\VFXMeshKindHandle.h">
       <Filter>Src\Core\Handle</Filter>
     </ClInclude>
     <ClInclude Include="Src\Core\Handle\BodyHandle.h">
@@ -465,7 +459,7 @@
     <ClInclude Include="Src\Physics\PhysicsInternalType.h">
       <Filter>Src\Physics</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Physics\PhysicsConstant.h">
+    <ClInclude Include="Src\Physics\PhysicsInternalConstant.h">
       <Filter>Src\Physics</Filter>
     </ClInclude>
     <ClInclude Include="Src\Physics\PhysicsSystem.h">
@@ -480,7 +474,7 @@
     <ClInclude Include="Src\Collision\CollisionType.h">
       <Filter>Src\Collision</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Collision\CollisionConstant.h">
+    <ClInclude Include="Src\Collision\CollisionInternalConstant.h">
       <Filter>Src\Collision</Filter>
     </ClInclude>
     <ClInclude Include="Src\Physics\PhysicsValidation.h">
@@ -614,13 +608,13 @@
     <ClCompile Include="Src\Graphics\InternalResource\DefaultFontData.cpp">
       <Filter>Src\Graphics\InternalResource</Filter>
     </ClCompile>
-    <ClCompile Include="Src\Facade\System.cpp">
+    <ClCompile Include="Src\Facade\App.cpp">
       <Filter>Src\Facade</Filter>
     </ClCompile>
     <ClCompile Include="Src\Facade\File.cpp">
       <Filter>Src\Facade</Filter>
     </ClCompile>
-    <ClCompile Include="Src\File\CSVTable.cpp">
+    <ClCompile Include="Src\File\FileType.cpp">
       <Filter>Src\File</Filter>
     </ClCompile>
     <ClCompile Include="Src\Animation\AnimationSystem.cpp">

@@ -10,8 +10,8 @@
 #include "Gfx.h" // デバッグシステムとつなぐために必要
 #include "InputInternal.h"
 #include "SoundInternal.h"
-#include "TimeInternal.h"
-#include "SystemInternal.h"
+#include "TSTimeInternal.h"
+#include "AppInternal.h"
 #include "UIInternal.h"
 #include "DebugInternal.h"
 #include "PhysicsInternal.h"
@@ -250,10 +250,10 @@ namespace
 // 初期化
 bool TSLib::Initialize(const wchar_t* _title, int _width, int _height)
 {
-	return Initialize(_title, _width, _height, System::WindowMode::Windowed);
+	return Initialize(_title, _width, _height, App::WindowMode::Windowed);
 }
 
-bool TSLib::Initialize(const wchar_t* _title, int _virtualWidth, int _virtualHeight, System::WindowMode _mode)
+bool TSLib::Initialize(const wchar_t* _title, int _virtualWidth, int _virtualHeight, App::WindowMode _mode)
 {
 	HRESULT comResult{};
 	comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED); // COMを初期化
@@ -266,11 +266,11 @@ bool TSLib::Initialize(const wchar_t* _title, int _virtualWidth, int _virtualHei
 	bool result{ false };
 
 	TimeInternal::Initialize();
-	result = SystemInternal::Initialize(_title, _virtualWidth, _virtualHeight, _mode);
+	result = AppInternal::Initialize(_title, _virtualWidth, _virtualHeight, _mode);
 	DEBUG_ASSERT(result && "Windowの初期化に失敗しました\n");
 	if (!result) return result;
-	const Vector2Int clientSize{ SystemInternal::GetClientSize() };
-	result = GfxInternal::Initialize(SystemInternal::GetHWND(), clientSize.x, clientSize.y, _virtualWidth, _virtualHeight); // グラフィックの初期化とウィンドウ作成
+	const Vector2Int clientSize{ AppInternal::GetClientSize() };
+	result = GfxInternal::Initialize(AppInternal::GetHWND(), clientSize.x, clientSize.y, _virtualWidth, _virtualHeight); // グラフィックの初期化とウィンドウ作成
 	DEBUG_ASSERT(result && "描画機能の初期化に失敗しました\n");
 	if (!result) return result;
 	result = ComputeInternal::Initialize();
@@ -282,7 +282,7 @@ bool TSLib::Initialize(const wchar_t* _title, int _virtualWidth, int _virtualHei
 
 	RegisterDefaultDebugMetrics(); // ライブラリ標準機能のデバッグ設定
 
-	result = InputInternal::Initialize(SystemInternal::GetHWND());
+	result = InputInternal::Initialize(AppInternal::GetHWND());
 	DEBUG_ASSERT(result && "入力処理の初期化に失敗しました\n");
 	if (!result) return result;
 	UIInternal::Initialize(); 
@@ -292,9 +292,9 @@ bool TSLib::Initialize(const wchar_t* _title, int _virtualWidth, int _virtualHei
 	if (!result) return result;
 
 	// コールバックの配線接続 : ラムダで渡す
-	SystemInternal::SetOnWheel([](short _delta) { InputInternal::AddMouseWheelDelta(_delta); });
-	SystemInternal::SetOnResize([](int _width, int _height) { GfxInternal::RequestResize(_width, _height); });
-	SystemInternal::SetOnCursorWarp([]() { InputInternal::ResetMouseCursorTracking(); });
+	AppInternal::SetOnWheel([](short _delta) { InputInternal::AddMouseWheelDelta(_delta); });
+	AppInternal::SetOnResize([](int _width, int _height) { GfxInternal::RequestResize(_width, _height); });
+	AppInternal::SetOnCursorWarp([]() { InputInternal::ResetMouseCursorTracking(); });
 	return result;
 }
 
@@ -329,11 +329,11 @@ void TSLib::BeginFrame()
 	}
 	{
 		const auto timing{ Debug::BeginCPUTiming(uiUpdateCpuMetricID) };
-		UIInternal::BeginFrame({ Time::UnscaledDeltaTime(), System::GetClientSize(), Gfx::GetVirtualSize() }); // 入力の更新後にUIの更新
+		UIInternal::BeginFrame({ Time::UnscaledDeltaTime(), App::GetClientSize(), Gfx::GetVirtualSize() }); // 入力の更新後にUIの更新
 	}
 	{
 		const auto timing{ Debug::BeginCPUTiming(cursorUpdateCpuMetricID) };
-		SystemInternal::UpdateCursorLock(); // マウス移動量を取得した後に中央へ
+		AppInternal::UpdateCursorLock(); // マウス移動量を取得した後に中央へ
 	}
 	{
 		const auto timing{ Debug::BeginCPUTiming(graphicsBeginCpuMetricID) };
@@ -391,7 +391,7 @@ void TSLib::Finish()
 		DEBUG_LOG_ERROR("GPU待機に失敗したためComputeとGfxの終了処理が呼ばれませんでした\n");
 	}
 
-	SystemInternal::Finish(); // システムの終了処理
+	AppInternal::Finish(); // システムの終了処理
 	TimeInternal::Finish(); // 時間管理の終了処理
 	CoUninitialize(); // COMも閉じる
 }

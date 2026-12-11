@@ -1,4 +1,4 @@
-#include "../GraphicsConstant.h"
+#include "../GraphicsInternalConstant.h"
 #include "../GraphicsResourceManager.h"
 #include "../GraphicsMetrics.h"
 #include "../DescriptorManager.h"

@@ -1,7 +1,7 @@
 #pragma once
 #include <vector>
 #include <span>
-#include "GfxType.h"
+#include "GraphicsType.h"
 #include "../Animation/AnimationSystem.h"
 #include "CameraSystem.h"
 #include "../Component/Transform.h"

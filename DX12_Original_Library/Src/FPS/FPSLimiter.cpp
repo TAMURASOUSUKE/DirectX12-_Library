@@ -2,7 +2,7 @@
 #include <intrin.h>
 #include <ratio>
 #include "../Debug/DebugLogs.h"
-#include "FPSConstant.h"
+#include "FPSInternalConstant.h"
 #include "FPSLimiter.h"
 
 FPSLimiter::~FPSLimiter()

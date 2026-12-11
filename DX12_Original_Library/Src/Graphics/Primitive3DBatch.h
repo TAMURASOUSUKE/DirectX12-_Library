@@ -5,8 +5,8 @@
 #include <cstddef>
 #include <d3d12.h>
 #include "RingConstantBuffer.h"
-#include "GraphicsType.h"
-#include "GraphicsConstant.h"
+#include "GraphicsInternalType.h"
+#include "GraphicsInternalConstant.h"
 
 // Primitive3DBatchが所有する単位メッシュの識別子
 enum class Primitive3DMeshID : std::size_t
