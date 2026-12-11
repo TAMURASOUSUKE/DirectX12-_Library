@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <vector>
 #include <span>
-#include "UploadType.h"
+#include "UploadInternalType.h"
 
 using Microsoft::WRL::ComPtr;
 

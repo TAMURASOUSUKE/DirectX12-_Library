@@ -4,7 +4,7 @@
 #include "../Debug/DebugLogs.h"
 #include "../Core/Handle/HandlePacking.h"
 #include "../Graphics/GraphicsResourceManager.h" // 今後リファクタリングで分離候補
-#include "../Graphics/GraphicsConstant.h"
+#include "../Graphics/GraphicsInternalConstant.h"
 #include "AnimationSystem.h"
 
 void AnimationSystem::Setup()

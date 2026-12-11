@@ -2,7 +2,7 @@
 #include <vector>
 #include <cstring>
 #include "../Debug/DebugLogs.h"
-#include "GraphicsConstant.h"
+#include "GraphicsInternalConstant.h"
 #include "../Core/Handle/TexHandle.h"
 #include "GraphicsDevice.h"
 #include "GraphicsMetrics.h"

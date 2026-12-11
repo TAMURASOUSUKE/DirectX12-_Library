@@ -1,5 +1,5 @@
-#include "InputName.h"
-#include "InputConstant.h"
+#include "InputType.h"
+#include "InputInternalConstant.h"
 #include "KeyboardInput.h"
 
 // 公開ヘッダーに直接書いたキーコードがWin32のVirtual-Key Codeと一致しているかをコンパイル時に確認する

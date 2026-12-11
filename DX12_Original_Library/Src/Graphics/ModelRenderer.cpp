@@ -2,7 +2,7 @@
 #include <array>
 #include <cstddef>
 #include "../Component/Transform.h"
-#include "GraphicsType.h"
+#include "GraphicsInternalType.h"
 #include "ShaderSystem.h"
 #include "LightSystem.h"
 #include "CameraSystem.h"

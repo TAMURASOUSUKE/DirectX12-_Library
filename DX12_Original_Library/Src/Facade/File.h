@@ -3,7 +3,7 @@
 #include <vector>
 #include <cstdint>
 #include <array>
-#include "../File/CSVTable.h"
+#include "../File/FileType.h"
 
 // 汎用的な外部ファイル操作機能を提供する(正常に読み込めた空のファイルを区別するために戻り値はbool)
 namespace File

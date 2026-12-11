@@ -3,9 +3,9 @@
 #include <array>
 #include <vector>
 #include <span>
-#include "GfxType.h"
 #include "GraphicsType.h"
-#include "GraphicsConstant.h"
+#include "GraphicsInternalType.h"
+#include "GraphicsInternalConstant.h"
 #include "VFXDrawPacket.h"
 #include "RingConstantBuffer.h"
 #include "../Core/Handle/MaterialHandle.h"

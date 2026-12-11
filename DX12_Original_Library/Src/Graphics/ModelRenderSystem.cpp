@@ -2,7 +2,7 @@
 #include <algorithm>
 #include "GraphicsResourceManager.h"
 #include "../Debug/DebugLogs.h"
-#include "GraphicsConstant.h"
+#include "GraphicsInternalConstant.h"
 #include "ModelRenderSystem.h"
 
 namespace

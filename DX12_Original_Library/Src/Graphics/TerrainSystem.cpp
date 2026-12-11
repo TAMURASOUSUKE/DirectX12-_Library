@@ -1,5 +1,5 @@
 #include <utility>
-#include "GraphicsConstant.h"
+#include "GraphicsInternalConstant.h"
 #include "GraphicsResourceManager.h"
 #include "../Debug/DebugLogs.h"
 #include "GraphicsMetrics.h"

@@ -28,7 +28,7 @@ struct VfxStressTest
 
 	ShaderHandle pixelShader{}; // 再生に使うShader
 	MaterialHandle material{}; // 再生に使うMaterial(テンプレート)
-	VFXMeshTypeHandle meshType{}; // 再生する板の種類
+	VFXMeshKindHandle meshKind{}; // 再生する板の種類
 	std::vector<VFXHandle> playing{}; // 再生中のハンドル
 	float elapsed{ 0.0f }; // 開始からの秒数
 	float recreateTimer{ 0.0f }; // 次の作り直しまでの秒数
@@ -64,14 +64,14 @@ struct VfxStressTest
 
 		VFXMeshDesc desc{};
 		desc.material = material;
-		desc.kind = VFXMeshKind::Quad;
+		desc.shape = VFXMeshShape::Quad;
 		desc.billboardMode = BillboardMode::FaceCamera;
 		desc.width = 1.0f;
 		desc.height = 1.0f;
 		desc.duration = 0.5f;
 		desc.maxInstances = PLAY_COUNT;
-		meshType = Gfx::RegisterVFXMesh(desc);
-		if (!meshType.IsValid()) return false;
+		meshKind = Gfx::RegisterVFXMesh(desc);
+		if (!meshKind.IsValid()) return false;
 
 		playing.reserve(PLAY_COUNT);
 		return true;
@@ -106,7 +106,7 @@ struct VfxStressTest
 		while (playing.size() < PLAY_COUNT)
 		{
 			const float column{ static_cast<float>(playCount % PLAY_COUNT) };
-			const VFXHandle handle{ Gfx::PlayVFX(meshType, Vector3{ column * 1.2f - 5.4f, 60.0f, 0.0f }, Quaternion::Identity) };
+			const VFXHandle handle{ Gfx::PlayVFX(meshKind, Vector3{ column * 1.2f - 5.4f, 60.0f, 0.0f }, Quaternion::Identity) };
 			if (!handle.IsValid())
 			{
 				rejectedCount++;

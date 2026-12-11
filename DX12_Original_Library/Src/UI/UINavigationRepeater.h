@@ -1,6 +1,6 @@
 #pragma once
 #include "../Math/Vector/Vector2.h"
-#include "UINavigationType.h"
+#include "UIType.h"
 
 // 入力ベクトルと時間から移動すべき一方向を返すクラス
 class UINavigationRepeater

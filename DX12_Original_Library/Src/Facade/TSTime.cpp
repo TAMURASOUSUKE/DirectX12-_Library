@@ -1,7 +1,7 @@
 #include "../Graphics/GraphicsDevice.h" // VSync制御で使う
-#include "../FPS/FPSConstant.h"
+#include "../FPS/FPSInternalConstant.h"
 #include "../FPS/FPSSystem.h"
-#include "TimeInternal.h"
+#include "TSTimeInternal.h"
 #include "TSTime.h"
 
 namespace {

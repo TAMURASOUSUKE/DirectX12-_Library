@@ -147,7 +147,7 @@ UploadResult UploadSystem::EnqueueBuffer(ID3D12Resource* _destination, const voi
 	// 転送先と状態遷移、対応するコピー情報の位置を保存する
 	UploadRequest& request{ batch.requests[requestIndex] };
 	request.destination = _destination; // ComPtrで転送先Resourceの参照を保持
-	request.type = UploadType::Buffer;
+	request.type = UploadKind::Buffer;
 	request.beforBuffer = _beforeState; // 現在の構造体のメンバ名
 	request.afterBuffer = _afterState;
 	request.firstCopyIndex = copyIndex;
@@ -368,7 +368,7 @@ UploadResult UploadSystem::EnqueueTexture(ID3D12Resource* _destination, std::spa
 	// Texture一つ分の要求としてまとめる
 	UploadRequest& request{ batch.requests[requestIndex] };
 	request.destination = _destination;
-	request.type = UploadType::Texture;
+	request.type = UploadKind::Texture;
 	request.beforBuffer = _beforeState;
 	request.afterBuffer = _afterState;
 	request.firstCopyIndex = copyIndex;
@@ -439,7 +439,7 @@ bool UploadSystem::RecordPendingUploads(ID3D12GraphicsCommandList* _commandList)
 		}
 
 		// バッファの場合の確認
-		if (request.type == UploadType::Buffer)
+		if (request.type == UploadKind::Buffer)
 		{
 			if (request.copyCount != 1 || request.firstCopyIndex >= batch.bufferCopies.size())
 			{
@@ -475,7 +475,7 @@ bool UploadSystem::RecordPendingUploads(ID3D12GraphicsCommandList* _commandList)
 			}
 		}
 		// Textureの場合
-		else if (request.type == UploadType::Texture)
+		else if (request.type == UploadKind::Texture)
 		{
 			const bool isTexture{
 				destinationDesc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE1D ||
@@ -602,7 +602,7 @@ bool UploadSystem::RecordPendingUploads(ID3D12GraphicsCommandList* _commandList)
 		}
 
 		// Bufferの場合の処理
-		if (request.type == UploadType::Buffer)
+		if (request.type == UploadKind::Buffer)
 		{
 			const BufferCopy& copy{ batch.bufferCopies[request.firstCopyIndex] };
 			const UploadPage& page{ pages[copy.pageIndex] };
@@ -617,7 +617,7 @@ bool UploadSystem::RecordPendingUploads(ID3D12GraphicsCommandList* _commandList)
 			);
 		}
 		// Textureは転送処理が別なので分ける
-		else if (request.type == UploadType::Texture)
+		else if (request.type == UploadKind::Texture)
 		{
 			// TextureはSubresourceごとに命令を記録
 			for (std::size_t i = 0; i < request.copyCount; i++)

@@ -12,7 +12,7 @@
 #include"../Debug/DebugLogs.h"
 #include "../Core/Handle/HandlePacking.h"
 #include "../Math/TSMath.h"
-#include "UploadType.h"
+#include "UploadInternalType.h"
 #include "GraphicsDevice.h"
 #include "DescriptorManager.h"
 #include "GraphicsResourceManager.h"
@@ -444,14 +444,14 @@ bool GraphicsResourceManager::Setup(ID3D12Device* _device)
 	}
 
 	// nullSRVの作成(何もリソースが紐づけされていないディスクリプタ)
-	nullTexSRV = DescriptorManager::Instance().Allocate(HeapType::CBV_SRV_UAV); // ヒープを確保
+	nullTexSRV = DescriptorManager::Instance().Allocate(HeapKind::CBV_SRV_UAV); // ヒープを確保
 	if (!nullTexSRV.IsValid())
 	{
 		DEBUG_LOG_ERROR("ユーザー未入力用のTextureSlot用SRVの確保に失敗しました\n");
 		Shutdown(); 
 		return false;
 	}
-	nullBufferSRV = DescriptorManager::Instance().Allocate(HeapType::CBV_SRV_UAV); // ヒープを確保
+	nullBufferSRV = DescriptorManager::Instance().Allocate(HeapKind::CBV_SRV_UAV); // ヒープを確保
 	if (!nullBufferSRV.IsValid())
 	{
 		DEBUG_LOG_ERROR("ユーザー未入力用のBufferSlot用SRVの確保に失敗しました\n");
@@ -485,8 +485,8 @@ void GraphicsResourceManager::Shutdown()
 		[](TextureData& _texture)
 		{
 			// GPUは停止済みなのでDescriptorを即座に返す
-			if (_texture.srvHandle.IsValid()) DescriptorManager::Instance().Free(HeapType::CBV_SRV_UAV, _texture.srvHandle);
-			if (_texture.uavHandle.IsValid()) DescriptorManager::Instance().Free(HeapType::CBV_SRV_UAV, _texture.uavHandle);
+			if (_texture.srvHandle.IsValid()) DescriptorManager::Instance().Free(HeapKind::CBV_SRV_UAV, _texture.srvHandle);
+			if (_texture.uavHandle.IsValid()) DescriptorManager::Instance().Free(HeapKind::CBV_SRV_UAV, _texture.uavHandle);
 			_texture = TextureData{}; // ComPtrも含めて空にする
 		}
 	};
@@ -517,8 +517,8 @@ void GraphicsResourceManager::Shutdown()
 		[](RenderTargetData& _rt)
 		{
 			// RTVとSRVを解放する
-			if (_rt.rtvHandle.IsValid()) DescriptorManager::Instance().Free(HeapType::RTV, _rt.rtvHandle);
-			if (_rt.srvHandle.IsValid()) DescriptorManager::Instance().Free(HeapType::CBV_SRV_UAV, _rt.srvHandle);
+			if (_rt.rtvHandle.IsValid()) DescriptorManager::Instance().Free(HeapKind::RTV, _rt.rtvHandle);
+			if (_rt.srvHandle.IsValid()) DescriptorManager::Instance().Free(HeapKind::CBV_SRV_UAV, _rt.srvHandle);
 			_rt = RenderTargetData{}; // 初期状態へ戻す
 		}
 	};
@@ -548,8 +548,8 @@ void GraphicsResourceManager::Shutdown()
 	{
 		[](GPUBufferData& _buffer)
 		{
-			if (_buffer.srvHandle.IsValid()) DescriptorManager::Instance().Free(HeapType::CBV_SRV_UAV, _buffer.srvHandle);
-			if (_buffer.uavHandle.IsValid()) DescriptorManager::Instance().Free(HeapType::CBV_SRV_UAV, _buffer.uavHandle);
+			if (_buffer.srvHandle.IsValid()) DescriptorManager::Instance().Free(HeapKind::CBV_SRV_UAV, _buffer.srvHandle);
+			if (_buffer.uavHandle.IsValid()) DescriptorManager::Instance().Free(HeapKind::CBV_SRV_UAV, _buffer.uavHandle);
 			_buffer = GPUBufferData{};
 		}
 	};
@@ -574,9 +574,9 @@ void GraphicsResourceManager::Shutdown()
 			releaseGPUBuffer(buffer);
 		}
 	}
-	DescriptorManager::Instance().Free(HeapType::CBV_SRV_UAV, nullTexSRV);
+	DescriptorManager::Instance().Free(HeapKind::CBV_SRV_UAV, nullTexSRV);
 	nullTexSRV = {};
-	DescriptorManager::Instance().Free(HeapType::CBV_SRV_UAV, nullBufferSRV);
+	DescriptorManager::Instance().Free(HeapKind::CBV_SRV_UAV, nullBufferSRV);
 	nullBufferSRV = {};
 	// 生存しているmodel
 	modelSlots.clear(); // ComPtrも解放
@@ -656,22 +656,22 @@ void GraphicsResourceManager::CollectDeferredReleases(UINT64 _completedFenceValu
 		// GPUが使い終わったのでDescriptorを返す
 		for (TextureData& texture : batch.textures)
 		{
-			DescriptorManager::Instance().Free(HeapType::CBV_SRV_UAV, texture.srvHandle);
-			if (texture.uavHandle.IsValid()) DescriptorManager::Instance().Free(HeapType::CBV_SRV_UAV, texture.uavHandle); // ファイルからの読み込みにはuavはないので確認してから
+			DescriptorManager::Instance().Free(HeapKind::CBV_SRV_UAV, texture.srvHandle);
+			if (texture.uavHandle.IsValid()) DescriptorManager::Instance().Free(HeapKind::CBV_SRV_UAV, texture.uavHandle); // ファイルからの読み込みにはuavはないので確認してから
 		}
 
 		for (RenderTargetData& rt : batch.renderTargets)
 		{
 			// 両方ともここで開放
-			DescriptorManager::Instance().Free(HeapType::RTV, rt.rtvHandle);
-			DescriptorManager::Instance().Free(HeapType::CBV_SRV_UAV, rt.srvHandle);
+			DescriptorManager::Instance().Free(HeapKind::RTV, rt.rtvHandle);
+			DescriptorManager::Instance().Free(HeapKind::CBV_SRV_UAV, rt.srvHandle);
 		}
 
 		// GPUが使用し終えたBufferのDescriptorを返す
 		for (GPUBufferData& buffer : batch.gpuBuffers)
 		{
-			if (buffer.srvHandle.IsValid()) DescriptorManager::Instance().Free(HeapType::CBV_SRV_UAV, buffer.srvHandle);
-			if (buffer.uavHandle.IsValid()) DescriptorManager::Instance().Free(HeapType::CBV_SRV_UAV, buffer.uavHandle);
+			if (buffer.srvHandle.IsValid()) DescriptorManager::Instance().Free(HeapKind::CBV_SRV_UAV, buffer.srvHandle);
+			if (buffer.uavHandle.IsValid()) DescriptorManager::Instance().Free(HeapKind::CBV_SRV_UAV, buffer.uavHandle);
 		}
 
 		// pop_frontによって各リソースが破棄されて内部のComPtrもここで解放
@@ -817,7 +817,7 @@ ConstantBufferData GraphicsResourceManager::CreateConstantBuffer(const void* _da
 
 	// 定数バッファの設定
 	D3D12_CONSTANT_BUFFER_VIEW_DESC cbvDesc{};
-	DescriptorHandle cbvHandle{ DescriptorManager::Instance().Allocate(HeapType::CBV_SRV_UAV) }; // CBVのスロットを確保
+	DescriptorHandle cbvHandle{ DescriptorManager::Instance().Allocate(HeapKind::CBV_SRV_UAV) }; // CBVのスロットを確保
 
 	if (!cbvHandle.IsValid())
 	{
@@ -1538,17 +1538,17 @@ RTHandle GraphicsResourceManager::CreateRenderTarget(UINT _width, UINT _height)
 	}
 
 	// RTVとSRVを作る
-	DescriptorHandle rtv{ DescriptorManager::Instance().Allocate(HeapType::RTV) }; // RTVで確保
+	DescriptorHandle rtv{ DescriptorManager::Instance().Allocate(HeapKind::RTV) }; // RTVで確保
 	if (!rtv.IsValid())
 	{
 		DEBUG_LOG_ERROR("RTVでのDescriptorHandleの確保に失敗しました\n");
 		return RTHandle{};
 	}
-	DescriptorHandle srv{ DescriptorManager::Instance().Allocate(HeapType::CBV_SRV_UAV) }; // SRVで確保
+	DescriptorHandle srv{ DescriptorManager::Instance().Allocate(HeapKind::CBV_SRV_UAV) }; // SRVで確保
 	if (!srv.IsValid())
 	{
 		DEBUG_LOG_ERROR("SRVでのDescriptorHandleの確保に失敗しました\n");
-		DescriptorManager::Instance().Free(HeapType::RTV, rtv); // SRV確保に失敗したので先に取ったRTVを返す
+		DescriptorManager::Instance().Free(HeapKind::RTV, rtv); // SRV確保に失敗したので先に取ったRTVを返す
 		return RTHandle{};
 	}
 
@@ -1682,19 +1682,19 @@ GPUBufferHandle GraphicsResourceManager::CreateGPUBuffer(const GPUBufferDesc& _d
 			{
 				if (data.srvHandle.IsValid())
 				{
-					descriptorManager.Free(HeapType::CBV_SRV_UAV, data.srvHandle);
+					descriptorManager.Free(HeapKind::CBV_SRV_UAV, data.srvHandle);
 					data.srvHandle = {};
 				}
 				if (data.uavHandle.IsValid())
 				{
-					descriptorManager.Free(HeapType::CBV_SRV_UAV, data.uavHandle);
+					descriptorManager.Free(HeapKind::CBV_SRV_UAV, data.uavHandle);
 					data.uavHandle = {};
 				}
 			}
 	};
 
 	// 読み取り用のSRVの置き場所の確保
-	data.srvHandle = descriptorManager.Allocate(HeapType::CBV_SRV_UAV);
+	data.srvHandle = descriptorManager.Allocate(HeapKind::CBV_SRV_UAV);
 	if (!data.srvHandle.IsValid())
 	{
 		DEBUG_LOG_ERROR("GPUBufferのSRVハンドルを確保できませんでした\n");
@@ -1716,7 +1716,7 @@ GPUBufferHandle GraphicsResourceManager::CreateGPUBuffer(const GPUBufferDesc& _d
 	if (_desc.allowUnorderedAccess)
 	{
 		// 書き込み用のUAVの置き場所の確保
-		data.uavHandle = descriptorManager.Allocate(HeapType::CBV_SRV_UAV);
+		data.uavHandle = descriptorManager.Allocate(HeapKind::CBV_SRV_UAV);
 		if (!data.uavHandle.IsValid())
 		{
 			DEBUG_LOG_ERROR("GPUBufferのUAVのハンドルを確保できませんでした\n");
@@ -1878,19 +1878,19 @@ TexHandle GraphicsResourceManager::CreateUAVTexture(const TextureDesc& _desc)
 			{
 				if (data.srvHandle.IsValid())
 				{
-					descriptorManager.Free(HeapType::CBV_SRV_UAV, data.srvHandle);
+					descriptorManager.Free(HeapKind::CBV_SRV_UAV, data.srvHandle);
 					data.srvHandle = {};
 				}
 				if (data.uavHandle.IsValid())
 				{
-					descriptorManager.Free(HeapType::CBV_SRV_UAV, data.uavHandle);
+					descriptorManager.Free(HeapKind::CBV_SRV_UAV, data.uavHandle);
 					data.uavHandle = {};
 				}
 			}
 	};
 
 	// 読み取り用のSRVの置き場所の確保
-	data.srvHandle = descriptorManager.Allocate(HeapType::CBV_SRV_UAV);
+	data.srvHandle = descriptorManager.Allocate(HeapKind::CBV_SRV_UAV);
 	if (!data.srvHandle.IsValid())
 	{
 		DEBUG_LOG_ERROR("TextureのSRVハンドルを確保できませんでした\n");
@@ -1907,7 +1907,7 @@ TexHandle GraphicsResourceManager::CreateUAVTexture(const TextureDesc& _desc)
 	device->CreateShaderResourceView(data.resource.Get(), &srvDesc, data.srvHandle.cpu);
 
 	// 書き込み用のUAVの置き場所の確保
-	data.uavHandle = descriptorManager.Allocate(HeapType::CBV_SRV_UAV);
+	data.uavHandle = descriptorManager.Allocate(HeapKind::CBV_SRV_UAV);
 	if (!data.uavHandle.IsValid())
 	{
 		DEBUG_LOG_ERROR("TextureのUAVのハンドルを確保できませんでした\n");
@@ -2519,7 +2519,7 @@ TexHandle GraphicsResourceManager::CreateTextureFromScratch(const DirectX::Scrat
 	if (FAILED(result)) return TexHandle{};
 
 	// SRVの作成(メタデータから引っ張ってきたものを使う)
-	DescriptorHandle srv{ DescriptorManager::Instance().Allocate(HeapType::CBV_SRV_UAV) }; // 確保
+	DescriptorHandle srv{ DescriptorManager::Instance().Allocate(HeapKind::CBV_SRV_UAV) }; // 確保
 	if (!srv.IsValid())
 	{
 		// 枯渇していた場合の対処
@@ -2554,7 +2554,7 @@ TexHandle GraphicsResourceManager::CreateTextureFromScratch(const DirectX::Scrat
 		if (!FlushUploads(uploadSystem))
 		{
 			DEBUG_LOG_ERROR("溜まっている記録の送信に失敗しました\n");
-			DescriptorManager::Instance().Free(HeapType::CBV_SRV_UAV, texData.srvHandle);
+			DescriptorManager::Instance().Free(HeapKind::CBV_SRV_UAV, texData.srvHandle);
 			texData.srvHandle = {};
 			return TexHandle{};
 		}
@@ -2563,14 +2563,14 @@ TexHandle GraphicsResourceManager::CreateTextureFromScratch(const DirectX::Scrat
 		if (uploadResult != UploadResult::Success)
 		{
 			DEBUG_LOG_ERROR("再度試しましたがTextureのGPU転送記録予約に失敗しました\n");
-			DescriptorManager::Instance().Free(HeapType::CBV_SRV_UAV, texData.srvHandle);
+			DescriptorManager::Instance().Free(HeapKind::CBV_SRV_UAV, texData.srvHandle);
 			texData.srvHandle = {};
 			return TexHandle{};
 		}
 		break;
 	case UploadResult::OtherFailed:
 		DEBUG_LOG_ERROR("TextureのGPU転送記録予約に失敗しました\n");
-		DescriptorManager::Instance().Free(HeapType::CBV_SRV_UAV, texData.srvHandle);
+		DescriptorManager::Instance().Free(HeapKind::CBV_SRV_UAV, texData.srvHandle);
 		texData.srvHandle = {};
 		return TexHandle{};
 	}

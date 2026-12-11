@@ -14,7 +14,7 @@
 #include "../Core/Handle/RTHandle.h"
 #include "../Core/Handle/ComputePipelineHandle.h"
 #include "UploadSystem.h"
-#include "GraphicsType.h"
+#include "GraphicsInternalType.h"
 using Microsoft::WRL::ComPtr;
 #pragma comment(lib, "d3d12.lib")
 

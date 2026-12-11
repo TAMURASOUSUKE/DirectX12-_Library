@@ -1,7 +1,7 @@
 #include <cmath>
-#include "InputName.h"
+#include "InputType.h"
 #include "../Debug/DebugLogs.h"
-#include "InputConstant.h"
+#include "InputInternalConstant.h"
 #include "MouseInput.h"
 
 // 公開ヘッダーに直接書いたキーコードがWin32のVirtual-Key Codeと一致しているかをコンパイル時に確認する

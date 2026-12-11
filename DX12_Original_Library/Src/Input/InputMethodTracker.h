@@ -1,5 +1,5 @@
 #pragma once
-#include "InputName.h"
+#include "InputType.h"
 // 何によって操作しているか追跡するクラス
 class InputMethodTracker
 {

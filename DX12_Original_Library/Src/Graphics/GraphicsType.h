@@ -1,765 +1,338 @@
 #pragma once
-#include <d3d12.h>
-#include <wrl/client.h>
-#include <vector>
-#include <array>
 #include <cstddef>
+#include <array>
 #include <cstdint>
-#include <string>
-#include "GfxType.h"
-#include "../Math/TSMath.h"
-#include "../Core/Handle/TexHandle.h"
-#include "../Core/Handle/ModelHandle.h"
 #include "../Core/Handle/MaterialHandle.h"
-#include "GraphicsConstant.h"
-using Microsoft::WRL::ComPtr;
+#include "../Core/Handle/GPUBufferHandle.h"
+#include "../Core/Handle/TexHandle.h"
+#include "../Core/Handle/ComputePipelineHandle.h"
+#include "../Core/Handle/ModelHandle.h"
 
-// 描画関連で汎用的に使う型を定義する
+// MaterialParameterの1スロットへ保存できる最大サイズ
+inline constexpr std::size_t MAX_MATERIAL_PARAMETER_SIZE{ 256 };
 
-	// ライブラリ内蔵Shaderを識別するID
-enum class BuiltinShaderID : size_t
+// 一回のComputeで指定できるリソース数
+inline constexpr std::size_t MAX_COMPUTE_SRV_COUNT{ 4 };
+inline constexpr std::size_t MAX_COMPUTE_UAV_COUNT{ 4 };
+
+// 一回のComputeへ渡せる定数データの最大サイズ
+inline constexpr std::size_t MAX_COMPUTE_PARAMETER_SIZE{ 256 };
+
+// 描画するスプライトのレイヤー
+enum class RenderLayer
 {
-	ShapeVS,
-	ShapePS,
-
-	Primitive3DVS,
-	Primitive3DUnlitPS,
-	Primitive3DLitPS,
-
-	ModelVS,
-	ModelPS,
-	ModelShadowVS,
-
-	TextureVS,
-	TexturePS,
-
-	TerrainVS,
-	TerrainHS,
-	TerrainDS,
-	TerrainPS,
-
-	PostEffectVS,
-	PostEffectPS,
-
-	VFXVS,
-
-	Count,
-
-	// Shaderを使用しない場合用
-	None = Count
+	BackGround, // 3D描画より後ろ
+	ForeGround, // 3D描画より手前
 };
 
-// heapの種類
-enum class HeapType
+// モデルのglTFマテリアルの透明表現
+enum class ModelAlphaMode
 {
-	CBV_SRV_UAV, // GPU可視
-	RTV, // 描画先
-	DSV, // 深度
+	Opaque, // 完全不透明
+	Mask, // AlphaCutoffを基準に描画するか完全破棄する
+	Blend, // 背景色とAlphaで混ぜる
 };
 
-// 規定のパイプラインステートを選ぶためのID
-enum class PipelineID
-{
-	Sprite, // 画像
-	Model, // 3Dモデル	
-	ModelShadow, // 光源視点でモデルの深度だけを描画
-	ModelDoubleSided, // モデルの両面描画 
-	ModelBlend, // ブレンド状態のモデル描画
-	ModelBlendDoubleSided, // ブレンド状態のモデルの両面描画
-	ShapeFill, //  2D基本図形塗りつぶし
-	ShapeWire, // 2D基本図形ワイヤー
-	Primitive3DFill, // 3D基礎図形塗りつぶし
-	Primitive3DMeshWire, // 3D基礎図形メッシュをワイヤー表示
-	Primitive3DDebugLine, // あたり判定可視化用のLineList
-	TerrainWire, // テッセレーションデモ
-	PostEffect, // シーンRTを画面へ描画するPSO
-	Count,
-};
-
-// 規定のルートシグネチャを選ぶためのID
-enum class RootSigID
-{
-	Texture, // 画像用
-	Model, // 3Dモデル
-	Shape, // 2D基本形状
-	Primitive3D, // インスタンシング対応3D基礎図形
-	Terrain, // テッセレーションデモ
-	PostEffect, // シーンRTのSRVのPSから読むためのルートシグネチャ
-	Compute, // Compute計算を行う
-	VFX, // VFX用
-	Count,
-};
-
-// Compute用RootParameter番号
-enum class ComputeRootParameter : UINT
-{
-	ConstantBuffer, // b0
-	InputBuffer, // 入力スロットの先頭ここからSRV数分を使用
-	OutputBuffer = static_cast<UINT>(InputBuffer) + static_cast<UINT>(MAX_COMPUTE_SRV_COUNT), // 入力スロットの直後から出力スロットを配置する
-	Count = static_cast<UINT>(OutputBuffer) + static_cast<UINT>(MAX_COMPUTE_UAV_COUNT),
-};
-
-// ブレンドモードの設定
-enum class BlendMode
+// ユーザーが作るMaterialのPSOを組む時の設定
+enum class MaterialBlendMode
 {
 	Opaque, // 不透明
-	Alpha,  // 透明度計算含み
-	Additive, // 加算合成
-	Count,
+	Mask, // 閾値以下は破棄
+	Blend, // 背景とAlphaで混ぜる
+	Additive, // 加算合成を行う
 };
 
-// セマンティクス設定を選択するためのもの
-enum class InputLayout
+// シェーダーを適用する描画用途
+enum class ShaderUsage
 {
-	None, // なし(ポストエフェクト等に対応させるため)
-	Texture, // 画像(position + uv)
-	Sprite, // 画像(position + uv + color)
-	Model, // 3Dモデル
-	Shape, // 2D形状
-	Primitive3D, // 3D基礎図形
-	VFX, // VFX用
-	Count,
+	PostEffect, 
+	Sprite, 
+	Model, 
+	Compute,
+	VFX,
 };
 
-// GraphicsPipelineが色を書き込むRenderTargetの設定
-enum class ColorTargetParam
+// シェーダーステージの種類
+enum class ShaderStage
 {
-	SceneColor, // 通常の画面色へ出力する
-	None,       // ShadowPassなど、色を出力せず深度だけ書き込む
-	Count,
+	Vertex, // 公開materialで対応済み
+	Pixel, // 公開materialで対応済み
+	// 以下はShaderとしてコンパイル可能ではあるが現在のCreateMaterialではまだ使用不可
+	Hull,
+	Domain,
+	Geometry,
+	Compute,
 };
 
-// 深度を表す
-enum class DepthParam
+// 出力をTextureで使う際にFormatを選ぶための列挙
+enum class TextureFormat
 {
-	None, // 深度計算なし
-	ReadWrite, // 読み込み書き込みができる
-	ReadOnly, // 読み込みだけ
-	ShadowWrite, // D32_FLOATのShadowMapへ書き込む
-	Count,
+	RGBA8_UNORM,  // RGBA各成分が8bitの符号なし正規化整数
+	RGBA16_FLOAT, // 各成分が16bitの浮動小数点
+	R32_FLOAT, // Rの成分だけ持っている32bitの浮動小数点
 };
 
-// DescriptorTabel内の1レンジ
-struct DescriptorRangeDesc
+// フォントアトラスの設定構造体(デフォルトでフォントを用意しているが変更したい時にここを設定してもらう)
+struct BitmapFont
 {
-	D3D12_DESCRIPTOR_RANGE_TYPE type{ D3D12_DESCRIPTOR_RANGE_TYPE_SRV }; // リソースの種類
-	UINT numDescriptors{ 1 }; // 個数
-	UINT baseShaderRegister{ 0 }; // 開始レジスタ番号
-	UINT registerSpace{ 0 }; // レジスタの空間区切り
-	UINT offset{ D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND }; // オフセット
+	TexHandle texture; // アトラス画像のハンドル
+	int texWidth{ 0 }; // テクスチャ全体の幅(px)
+	int texHeight{ 0 }; // テクスチャ全体の高さ(px)
+	int cellWidth{ 0 }; // 1セルの幅(px)
+	int cellHeight{ 0 }; // 1セルの高さ(px)
+	int cols{ 0 }; // 1行あたりのセルの量
+	int firstCode{ 0 }; // 先頭セルが表す文字コード(CP437配列なら0, スペース始まりなら32)
 };
 
-// ルートパラーメータ1つ
-struct RootParamDesc
+// 画像の状態
+enum class SpriteFlip
 {
-	D3D12_ROOT_PARAMETER_TYPE type{ D3D12_ROOT_PARAMETER_TYPE_CBV }; // 種類 : デフォルトはCBV
-	D3D12_SHADER_VISIBILITY visibility{ D3D12_SHADER_VISIBILITY_ALL }; // アクセスできる範囲
-	// CBV/SRV/UAV,Constant用
-	UINT shaderRegister{ 0 };
-	UINT registerSpace{ 0 };
-	UINT num32BitValues{ 0 };
-
-	// DescriptorTableの場合のみ使用
-	std::vector<DescriptorRangeDesc> ranges{};
+	None,
+	Horizontal,
+	Vertical,
+	Both
 };
 
-// RootSignature全体の設定
-struct RootSignatureDesc
+// 等間隔のグリッド状に分割されたテクスチャアトラス
+struct TextureAtlas
 {
-	RootSigID rootSignatureID{RootSigID::Count}; // IDを無効値として設定する
+	TexHandle texture{}; // アトラス画像本体
+	int columns{ 0 };    // 横方向の分割数
+	int rows{ 0 };       // 縦方向の分割数
+	int frameCount{ 0 }; // 実際に使用するセル数
 
-	std::vector<RootParamDesc> parameters{}; // パラメータ
-	std::vector<D3D12_STATIC_SAMPLER_DESC> staticSamplers{}; // サンプラー
-
-	D3D12_ROOT_SIGNATURE_FLAGS flags{ D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT };
+	bool IsValid() const
+	{
+		const long long capacity{ static_cast<long long>(columns) * rows };
+		return texture.IsValid() && columns > 0 && rows > 0 && frameCount > 0 && frameCount <= capacity;
+	}
 };
 
-// GraphicsのPSO生成時に使う設定構造体
-struct GraphicsPipelineDesc
+// スプライトアニメーションの設定と再生状態
+struct SpriteAnimationState
 {
-	RootSigID rootSignatureID{ RootSigID::Count }; // ルートシグネチャの鍵
-	PipelineID pipelineID{PipelineID::Count}; // パイプラインステートの鍵
-	// 内蔵Shaderを指定する
-	BuiltinShaderID  vs{ BuiltinShaderID::None }; // 頂点シェーダー
-	BuiltinShaderID ps{ BuiltinShaderID::None }; // ピクセルシェーダー
-	BuiltinShaderID hs{ BuiltinShaderID::None }; // ハルシェーダー
-	BuiltinShaderID ds{ BuiltinShaderID::None }; // ドメインシェーダー
-	BuiltinShaderID gs{ BuiltinShaderID::None }; // ジオメトリシェーダー
-	InputLayout layout{ InputLayout::None }; // 入力レイアウト
-	BlendMode blend{ BlendMode::Opaque }; // ブレンドモード
-	DepthParam depth{ DepthParam::None }; // 深度設定
-	ColorTargetParam colorTarget{ ColorTargetParam::SceneColor }; // PSOが色用RenderTargetを持つかを指定する
-	D3D12_CULL_MODE cullMode{ D3D12_CULL_MODE_NONE }; // カリング
-	D3D12_PRIMITIVE_TOPOLOGY_TYPE topology{ D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE }; // 形状
-	D3D12_FILL_MODE fillMode{ D3D12_FILL_MODE_SOLID }; // fillモード
-	bool frontCounterClockwise{ false };  // どちらを表にするかtrue = 反時計回り
-	INT depthBias{ D3D12_DEFAULT_DEPTH_BIAS }; // ShadowMapなど深度を書き込む位置を定数分奥へずらす
-	float depthBiasClamp{ D3D12_DEFAULT_DEPTH_BIAS_CLAMP }; // DepthBiasへ設定できる最大値 0は制限なし
-	float slopeScaledDepthBias{ D3D12_DEFAULT_SLOPE_SCALED_DEPTH_BIAS }; // ポリゴンの傾きに応じて深度を追加でずらす
+	int firstFrame{ 0 };   // 使用する最初のセル
+	int lastFrame{ 0 };    // 使用する最後のセル（この番号を含む）
+	int currentFrame{ 0 }; // 現在表示しているセル
+
+	float secondsPerFrame{ 0.1f }; // 1コマの表示秒数
+	float elapsedTime{ 0.0f };     // コマ送り用の蓄積時間
+
+	bool isLoop{ true }; // ループするか
+	bool isFinished{ false }; // アニメーションが終了したか
+
+	SpriteAnimationState() = default;
+
+	// 必要な設定を引数だけで指定する
+	SpriteAnimationState(int _firstFrame, int _lastFrame, float _secondsPerFrame, bool _isLoop = true) :
+		firstFrame{ _firstFrame }, lastFrame{ _lastFrame }, currentFrame{ _firstFrame }, secondsPerFrame{ _secondsPerFrame }, isLoop{ _isLoop }
+	{}
+
+	bool IsValid(const TextureAtlas& _atlas) const
+	{
+		return _atlas.IsValid()
+			&& firstFrame >= 0
+			&& lastFrame >= firstFrame
+			&& lastFrame < _atlas.frameCount
+			&& currentFrame >= firstFrame
+			&& currentFrame <= lastFrame
+			&& secondsPerFrame > 0.0f;
+	}
+
+	int GetFrameIndex() const { return currentFrame; }
+
+	void Reset()
+	{
+		currentFrame = firstFrame;
+		elapsedTime = 0.0f;
+		isFinished = false;
+	}
 };
 
-// 書き込みを行うためのCPUハンドルと読み取るためのGPUハンドルとそのインデックスをまとめたハンドル
-struct DescriptorHandle
+// 画像をどの用途として読み込むか
+enum class TextureUsage
 {
-	D3D12_CPU_DESCRIPTOR_HANDLE cpu{}; // CPUハンドル
-	D3D12_GPU_DESCRIPTOR_HANDLE gpu{}; // GPUハンドル
-	UINT index{ INVALID_INDEX }; // インデックス(デフォルトは無効値)
-
-	// 無効値か確かめる関数
-	bool IsValid() const { return index != INVALID_INDEX; }
+	Color, // 表示用カラー画像(sRGBとして読み込む) 
+	Data, // ハイトマップやノーマルマップなどの数値データ,Linerとして読み込む	
 };
 
-// テクスチャの情報をまとめた構造体
-struct TextureData
+// 3Dの基本図形の描画方法を設定する
+enum class Primitive3DStyle
 {
-	ComPtr<ID3D12Resource> resource; // テクスチャリソース
-	DescriptorHandle srvHandle; // ShaderReosurceViewハンドル
-	DescriptorHandle uavHandle; // Computeから出力する際に使う
+	Fill, // 塗りつぶし
+	MeshWireframe, // メッシュをワイヤー表示
+	DebugLine, // あたり判定可視化などデバッグ途用として余計な線を描画しないワイヤー表示
+};
+
+// ビルボードの状態を表す列挙体
+enum class BillboardMode
+{
+	None, // 向きはTransformに合わせる
+	FaceCamera, // 常にカメラ方向を向く
+	AxisY, // Y軸を固定して水平方向だけカメラを向く
+};
+
+// 1段階分のLOD設定
+struct ModelLODLevel
+{
+	float minDistance{ 0.0f };
+	// この段階で描画するモデル
+	ModelHandle model{};
+};
+
+// 一つの描画対象が前フレームまで使用していたLODを保持(ヒステリシスを行うための閾値を決定づけるために必要)
+struct ModelLODState
+{
+	std::size_t currentLevelIndex{ 0 }; // 現在選択してるLOD
+	bool isInitialized{ false }; // 初回は過去のLODがないので通常の距離判定を行う
+	void Reset()
+	{
+		currentLevelIndex = 0;
+		isInitialized = false;
+	}
+};
+
+// GPUで使用するStructuredBufferの設定
+struct GPUBufferDesc
+{
+	std::size_t elementCount{ 0 }; // 格納する要素数
+	std::size_t elementStride{ 0 }; // 1要素のサイズ(byte)
+	bool allowUnorderedAccess{ false }; // UAVによる書き込みを許可するか
+};
+
+// 出力UAVをTextureにする際の設定
+struct TextureDesc
+{
 	int width{ 0 }; // 画像の横幅
 	int height{ 0 }; // 画像の縦幅
-	D3D12_RESOURCE_STATES currentState{ D3D12_RESOURCE_STATE_COMMON }; // 記録した使用状態
+	TextureFormat format{ TextureFormat::RGBA8_UNORM }; // 使用するformat
 };
 
-// 頂点バッファ一つ分の情報をまとめた構造体
-struct VertexBuffer
+// Computeへ接続するリソースの種類
+enum class ComputeResourceKind
 {
-	ComPtr<ID3D12Resource> resource; // リソースオブジェクト
-	D3D12_VERTEX_BUFFER_VIEW vertexView{}; // 頂点バッファビュー
-	UINT sizeInBytes{ 0 }; // バッファ全体のサイズ
-	void* mappedPtr{ nullptr }; // CPUハンドルを入れるマップしたポインタ
+	None, // 未設定
+	Buffer,
+	Texture,
 };
 
-// インデックスバッファとしての情報をまとめた構造体
-struct IndexBuffer
+// Computeへ接続するリソース一つ分
+struct ComputeResourceBinding
 {
-	ComPtr<ID3D12Resource> resource; // リソースオブジェクト
-	D3D12_INDEX_BUFFER_VIEW indexView{}; // インデックスバッファビュー
-	UINT indexCount{ 0 }; // インデックスの数
-};
+	ComputeResourceBinding() = default;
 
-// 定数バッファを作成したら返ってくる構造体
-struct ConstantBufferData
-{
-	ComPtr<ID3D12Resource> resource; // リソースオブジェクト
-	void* mappedPtr{nullptr}; // マップしたポインタ(CPUハンドルを入れる)
-	DescriptorHandle cbvHandle; // シェーダーにバインドするためのハンドル
-};
+	// 指定したリソースの種類によってタイプが自動的に決定されるコンストラクタ
+	ComputeResourceBinding(GPUBufferHandle _handle) : type{ ComputeResourceKind::Buffer }, buffer{ _handle } {} // Buffer
+	ComputeResourceBinding(TexHandle _handle) : type{ ComputeResourceKind::Texture }, texture{ _handle } {} // Texture
 
-// RootCBV等に使える汎用的なDescriptorを通さない構造体
-struct DynamicBuffer
-{
-	ComPtr<ID3D12Resource> resource; // リソースオブジェクト
-	void* mappedPtr{ nullptr }; // マップしたポインタ(CPUハンドル)
-};
-
-// 頂点定義
-struct TexVertex
-{
-	float position[3]; // 座標
-	float uv[2]; // uv座標 
-};
-
-// 頂点定義
-struct SpriteVertex
-{
-	float position[3]; // 画面座標
-	float uv[2];       // テクスチャUV
-	float color[4];    // Tintカラーと透明度
-};
-
-// 頂点定義
-struct ShapeVertex
-{
-	float position[3];
-	float color[4];
-};
-
-// 管理するスロット(実体と世代で管理するResourceManagerにfreelistがあるので占有しているかのフラグはなし)
-struct TextureSlot
-{
-	TextureData data; // 実体
-	uint32_t generation{ 0 }; // 世代
-};
-
-// 頂点内のデータを定義する構造体(Vectorを付けるとalignasによりoffsetがずれるため使わない)
-struct ModelVertex
-{
-	float position[3]; // 位置
-	float normal[3]; // 法線
-	float uv[2]; // uv
-	float weight[4]; // ボーンの重み
-	uint32_t bones[4]; // ボーン
-};
-
-// 3D基礎図形の単位メッシュを構成する頂点
-struct Primitive3DVertex
-{
-	float position[3]; // 単位メッシュのローカル座標
-	float normal[3]; // 法線
-};
-
-// 3D基礎図形の個体ごとに異なるデータ
-struct Primitive3DInstanceData
-{
-	Mat4x4 world{ Mat4x4::Identity }; // 単位メッシュを配置するWorld行列
-	Mat4x4 worldInverseTranspose{ Mat4x4::Identity }; // 非均一スケールでも法線を正しく変換するための逆転置行列
-	Vector4 color{ 1.0f, 1.0f, 1.0f, 1.0f }; // 個体ごとの色
-};
-
-// 1フレーム中の全基礎図形で共有するデータ
-struct Primitive3DFrameData
-{
-	Mat4x4 viewProjection{ Mat4x4::Identity };
-};
-// C++とHLSLのメモリ配置が食い違った場合、コンパイル時に発見する
-static_assert(sizeof(Primitive3DVertex) == 24);
-static_assert(sizeof(Primitive3DInstanceData) == 144);
-static_assert(sizeof(Primitive3DFrameData) == 64);
-
-namespace MaterialTex 
-{
-	// intの暗黙変換を行うため通常のenum
-	enum
-	{
-		BaseColor,
-		Normal,
-		MetallicRoughness,
-		Emissive,
-		Count,
-	};
-}
-
-// materialの定数バッファ
-struct MaterialCB
-{
-	// パディング = 16byteに調整するための変数
-	Vector4 baseColorFactor{ 1.0f, 1.0f, 1.0f, 1.0f }; // 拡散色(デフォルトは白)
-	float metallic{ 1.0f }; //　金属度
-	float roughness{ 1.0f }; // 粗さ
-	float pad0{ 0.0f };
-	float pad1{ 0.0f };
-	Vector3 emissiveFactor{ 0.0f, 0.0f, 0.0f }; // 自己発光色
-	float pad2{ 0.0f }; 
-	std::uint32_t alphaMode{ 0 }; // αモード設定
-	float alphaCutoff{ 0.5f }; // Maskにおいてどの値から切り捨てるか
-	float pad3{ 0.0f };
-	float pad4{ 0.0f };
-};
-
-// materialCB検査
-static_assert(sizeof(MaterialCB) % 16 == 0, "MaterialCBは16byte境界に合わせる必要があります");
-
-// cgltfのデータを読み込み時にこのライブラリのMaterialAlphaモードへ変える
-enum class MaterialAlphaMode : std::uint32_t
-{
-	Opaque = 0,
-	Mask = 1,
-	Blend = 2,
-	Additive = 3,
-};
-// Modeが半透明かのヘルパー
-inline bool IsTranslucent(MaterialAlphaMode _alphaMode)
-{
-	if (_alphaMode == MaterialAlphaMode::Blend || _alphaMode == MaterialAlphaMode::Additive) return true;
-	return  false;
-}
-
-// material内部のテクスチャ情報等を持つ
-struct PBRMaterialData
-{
-	TexHandle textures[MaterialTex::Count]{}; // テクスチャ群
-	Vector4 baseColorFactor{ 1.0f, 1.0f, 1.0f, 1.0f }; // 拡散色(デフォルトは白)
-	float metallic{ 1.0f }; //　金属度
-	float roughness{ 1.0f }; // 粗さ
-	Vector3 emissiveFactor{ 0.0f, 0.0f, 0.0f }; // 自己発光色
-};
-
-// このmaterialの描画状態を持つ
-struct MaterialRenderState
-{
-	bool doubleSided{ false }; // 両面描画か
-	MaterialAlphaMode alphaMode{ MaterialAlphaMode::Opaque }; // Alphaモード
-	float alphaCutoff{ 0.5f }; // AlphaModeのMaskにおいてα値がどこ未満なら捨てるかの値
-};
-
-// material本体
-struct Material
-{
-	TexHandle textures[MaterialTex::Count]; // テクスチャ群
-	Vector4 baseColorFactor{ 1.0f, 1.0f, 1.0f, 1.0f }; // 拡散色(デフォルトは白)
-	float metallic{ 1.0f }; //　金属度
-	float roughness{ 1.0f }; // 粗さ
-	Vector3 emissiveFactor{ 0.0f, 0.0f, 0.0f }; // 自己発光色
-	bool doubleSided{ false }; // 両面描画を行うか
-	MaterialAlphaMode alphaMode{ MaterialAlphaMode::Opaque }; // Alphaモード
-	float alphaCutoff{ 0.5f }; // AlphaModeのMaskにおいてα値がどこ未満なら捨てるかの値
-};
-
-// サブメッシュ単位の構造体
-struct SubMesh
-{
-	VertexBuffer vertexBuffer; // 頂点バッファ
-	IndexBuffer indexBuffer; // インデックスバッファ(この中にIndexCountがあるためそれを使う)
-	Material material; // glTFから読み込んだモデル本体のmaterial
-	MaterialHandle materialOverride{}; // ユーザーが上書きしたmaterial
-};
-
-// ボーン一つ分のデータを持つ
-struct Bone
-{
-	int parentIndex{ -1 }; // 親ボーンのIndex(Rootは-1)
-	Mat4x4 inverseBindMatrix; // IBM行列(gltfから読む。頂点をバインドポーズのボーン原点から見た位置へ戻す)
-	Mat4x4 localPose; // ボーンのローカル姿勢行列(親から見た相対、アニメーションで更新される)
-
-	// バインドポーズのTRS(animationされないボーンの初期値に使う)
-	Vector3 bindTranslation{ Vector3::Zero };
-	Quaternion bindRotation{ Quaternion::Identity };
-	Vector3 bindScale{ Vector3::Zero };
-	std::string name{}; // Bone名
-};
-
-// アニメーションのパスを明示的に出せるようにする名前空間
-namespace AnimPath {
-	enum
-	{
-		Translation ,
-		Rotation,
-		Scale
-	};
-}
-
-// アニメーションの１本分のチャンネル
-struct AnimChannel
-{
-	int boneIndex{ -1 }; // どのボーンか
-	int path{ 0 }; // どの扱い方をするか
-	std::vector<float> times; // 時刻配列(キーフレームの時刻)
-	std::vector<Vector4> values; // 値配列(T/Sはxyz + あまり, Rはxyzw)
-};
-
-// アニメーション本体のデータ
-struct Animation
-{
-	std::string name; // アニメーションの名前
-	float duration{ 0.0f }; // アニメーションの長さ(時刻の最大値)
-	std::vector<AnimChannel> channels; // アニメーションのチャンネル配列
-};
-
-// Boneの子になっているBoneではないNode
-struct ModelSocket
-{
-	std::string name{}; // 名前
-	int boneIndex{ -1 }; // boneの番号
-	Mat4x4 localToBone{ Mat4x4::Identity }; // このnodeの空間からboneの空間への変換
-};
-
-// モデルそのものを構成する構造体
-struct ModelData
-{
-	std::vector<SubMesh> subMeshes; // 構成するサブメッシュ
-	std::vector<Bone> bones; // 構成するボーン
-	std::vector<Animation> animations; // 構成するアニメーション
-	Mat4x4 skeletonRoot{ Mat4x4::Identity }; // Armature変換用(ルートの親)
-	std::vector<TexHandle> ownedTextures; // モデル読み込み時にこのモデル用としてReosurceManagerが用意したTexture群
-	std::vector<ModelSocket> sockets; // Boneに付いているnode
-};
-
-// 行列にする前のBone1本分のローカル姿勢
-struct  AnimBoneLocalPose
-{
-	Vector3 translation{ Vector3::Zero };
-	Quaternion rotation{ Quaternion::Identity };
-	Vector3 scale{ Vector3::One };
-};
-
-// アニメーションブレンド中に必要な遷移元の再生状態
-struct AnimationBlendState
-{
-	int sourceAnim{ -1 }; // 遷移元のクリップ番号
-	float sourceTime{ 0.0f }; // 遷移元のクリップの現在時刻
-
-	// PlayRangeで指定された遷移元の再生区間
-	float sourceStartTime{ 0.0f }; 
-	float sourceEndTime{ 0.0f };
-
-	// 遷移元もブレンド中に再生を続けるための速度
-	float sourcePlaybackSpeed{ 1.0f };
-
-	// ブレンド開始から経過した時間
-	float elapsedTime{ 0.0f };
-
-	// ブレンドが完了するまでの時間
-	float duration{ 0.0f };
-
-	// 遷移元のループ設定
-	bool sourceIsLoop{ true };
-	// 現在クロスフェード中か
-	bool isActive{ false };
-
-	// 遷移元がクリップではなく割り込んだ瞬間の姿勢か
-	bool isFromSnapshot{ false };
-};
-
-// 個体ごとのアニメーションの状態
-struct AnimInstanceData
-{
-	ModelHandle modelHandle; // どのモデルかを判別するハンドル
-	std::vector<Mat4x4> globalPoses; // この個体の現在のボーン姿勢
-	std::vector<Mat4x4> skinningMatrices; // スキニング行列
-	int currentAnim{ 0 }; // 現在のアニメーション
-	float currentTime{ 0.0f }; // 再生時刻
-	float playbackStartTime{ 0.0f }; // 再生開始時刻
-	float playbackEndTime{ 0.0f }; // 再生終了時刻
-	float playbackSpeed{ 1.0f }; // 再生速度(負数にすると逆再生)
-	bool isPaused{ false }; // 再生停止か
-	bool isLoop{ true };       // 最後まで行ったら先頭へ戻すか
-	bool isPlaying{ false };   // 現在時間を進めるか
-	bool isFinished{ false };  // 非ループ再生が最後まで到達したか
-	AnimationBlendState blend{}; // 現在行っているアニメーションブレンドの状態
-	std::vector<AnimBoneLocalPose> blendSnapshot{}; // クロスフェード中に割り込まれた瞬間の混ざった姿勢
-	int rootMotionBone{ -1 }; // Root Motionを取り出すBone(-1なら取り出さない)
-	Vector3 rootMotionDelta{ Vector3::Zero }; // まだ受け取られていない水平の移動量(モデル空間)
-	bool isRootMotionVertical{ false }; // RootMotionでY軸位置を取り出すか
-}; 
-
-struct AnimInstanceSlot
-{
-	AnimInstanceData data{}; // 個体ごとの再生状態
-	uint32_t generation{ 0 }; // 古いハンドルを見分ける世代
-};
-
-// 管理するスロット
-struct ModelSlot
-{
-	ModelData data; // 実体
-	uint32_t generation{ 0 }; // 世代
-};
-
-// TerrainのCB
-struct TerrainCB
-{
-	Mat4x4 mvp{ Mat4x4::Identity }; // mvp行列
-	Vector4 color{ 1.0f, 1.0f, 1.0f, 1.0f }; // 色
-	float heightScale{ 1.0f }; // 高さ具合
-	float tessFactor{ 4.0f }; // 分割係数
-	float padding[2]{};
-};
-
-// VFX描画に必要なCB
-struct VFXFrameCB
-{
-	Mat4x4 viewProjection{ Mat4x4::Identity }; // vp行列
-	float cameraUp[4]{ 0.0f, 0.0f, 0.0f, 0.0f }; // カメラ上方向
-	float cameraRight[4]{ 0.0f, 0.0f, 0.0f, 0.0f }; // カメラ右方向
-};
-
-// オフスクリーン描画先1個分
-struct RenderTargetData
-{
-	ComPtr<ID3D12Resource> resource{}; // 画像を保持するgpuリソース
-	DescriptorHandle rtvHandle{}; // RenderTargetとして書き込むview
-	DescriptorHandle srvHandle{}; // Shaderから読み込むview
-	UINT width{ 0 }; // 横幅
-	UINT height{ 0 }; // 縦幅
-};
-
-// RenderTarget管理スロット
-struct RenderTargetSlot
-{
-	RenderTargetData data{}; // 実データ
-	uint32_t generation{ 0 }; // 世代
-};
-
-// Shader一つ分の実データ
-struct ShaderData
-{
-	ShaderUsage usage{ ShaderUsage::PostEffect }; // 一旦ポストエフェクト
-	ShaderStage stage{ ShaderStage::Pixel };
-	ComPtr<ID3DBlob> blob{};
-};
-
-// Shaderを管理するスロット
-struct ShaderSlot
-{
-	ShaderData data{};
-	uint32_t generation{ 0 }; // 世代
-};
-
-// Materialユーザーパラメータの1Slot分
-struct MaterialParameterBlock
-{
-	std::array<std::byte, MAX_MATERIAL_PARAMETER_SIZE> parameterData{}; // SetMaterialParameterで設定されたCPU側のパラメータ保管庫GPUへ送るまではここで保持
-	size_t parameterSize{ 0 }; // ユーザーが渡した実際のデータサイズ
-	bool hasParameter{ false }; // 一度でもパラメータが設定されたか
-};
-
-// TextureとGPUBufferを持つVFXParticleで扱うslot
-struct MaterialResourceSlot
-{
+	ComputeResourceKind type{ ComputeResourceKind::None }; // 接続するリソースの種類
+	GPUBufferHandle buffer{};
 	TexHandle texture{};
-	GPUBufferHandle gpuBuffer{};
-
-	bool operator==(const MaterialResourceSlot& _other) const
-	{
-		return texture == _other.texture && gpuBuffer == _other.gpuBuffer;
-	}
-
-	bool operator!=(const MaterialResourceSlot& _other) const
-	{
-		return !(*this  == _other);
-	}
 };
 
-using MaterialParameterSet = std::array<MaterialParameterBlock, MATERIAL_PARAMETER_SLOT_COUNT>;
-using MaterialResourceSet = std::array<MaterialResourceSlot, MATERIAL_RESOURCE_PARAMETER_SLOT_COUNT>;
-
-// PSOの状態が内蔵か外部Shaderから作られたものかを設定する
-enum class MaterialPipelineSource
+// 一回のCompute実行に必要な設定
+struct ComputeDispatchDesc
 {
-	Builtin,
-	Custom,
+	ComputePipelineHandle pipeline{};
+
+	// 配列番号をHLSL側のレジスタ番号へ対応させる
+	std::array<ComputeResourceBinding, MAX_COMPUTE_SRV_COUNT> inputs{}; // t0から
+	std::array<ComputeResourceBinding, MAX_COMPUTE_UAV_COUNT> outputs{}; // u0から
+
+	// 起動するスレッドグループ数
+	std::uint32_t groupCountX{ 1 };
+	std::uint32_t groupCountY{ 1 };
+	std::uint32_t groupCountZ{ 1 };
 };
 
-// material一つ分の実データ
-struct MaterialData
+// PSO作成時に使われるMaterialの設定
+struct MaterialRenderDesc
 {
-	ShaderUsage usage{ ShaderUsage::PostEffect }; // Shaderがどの描画カテゴリだったか
-	ComPtr<ID3D12PipelineState> pipelineState{}; // Shaderと用途ごとのPSO設定から生成したもの(内蔵PSOならShaderSystemでIDから生成するが外部はそのIDに登録できないのでmaterialが直接持つ)
-	MaterialPipelineSource pipelineSource{ MaterialPipelineSource::Builtin }; // PSOの状態
-	MaterialParameterSet parameters{}; // slot0-3のユーザーパラメータ
-	MaterialResourceSet resourceSlots{}; // ユーザーが定義するリソースのスロット
-	PBRMaterialData pbr{}; // 表面をどう表現するか
-	MaterialRenderState renderState{}; // どう描画するか
+	MaterialBlendMode blendMode{ MaterialBlendMode::Opaque }; // 色をどう混ぜ合わせるか
+	bool doubleSided{ false }; // 両面を描画するか
 };
 
-// Computeの実行要求
-struct ComputeDispatchRequest
+// VFXに使われる頂点の情報をまとめた型
+struct VFXVertex
 {
-	ComputeDispatchDesc desc{};
-	std::array<std::byte, MAX_COMPUTE_PARAMETER_SIZE> parameter{};
-	std::size_t parameterSize{ 0 };
+	float position[3]{ 0.0f, 0.0f, 0.0f }; // ワールド位置
+	float uv[2]{ 0.0f, 0.0f }; // UV
+	float color[4]{ 1.0f, 1.0f, 1.0f, 1.0f }; // 頂点色(αは不透明度または加算の強さ)
 };
+static_assert(sizeof(VFXVertex) == sizeof(float) * 9, "VFXVertexは詰め物なしの36バイトである必要があります(入力レイアウトと一致させる)");
 
-// VFXの粒子の種類一つ分のデータ(再生中に変わらない設定と この種類が持つ再生枠の番号)
-struct VFXParticleTypeData
+// パーティクルの更新で行うパラメータ
+struct alignas(16) ParticleUpdateParameter
 {
-	VFXParticleDesc desc{}; // 登録時に受け取った設定
-	std::vector<int> slotIndices{}; // この種類が持つ再生枠の番号 Playはこの中から空きを線形に探す
+	float emitPosition[3]{ 0.0f, 0.0f, 0.0f }; // 発生地点
+	float deltaTime{ 0.0f }; // 更新時間
+	float gravity[3]{ 0.0f, -9.8f, 0.0f }; // 重力
+	std::uint32_t emitCount{ 0 }; // 生成数
+	std::uint32_t particleCount{ 0 }; // パーティクルの数
+	std::uint32_t randomSeed{ 0 }; // ランダム
+	float lifeMin{ 0.5f }; // 寿命の最短
+	float lifeMax{ 1.5f }; // 寿命の最長
+	float speedMin{ 5.0f }; // スピードの下限
+	float speedMax{ 12.0f }; // スピードの上限
+	float size{ 0.1f }; // サイズ
+	float drag{ 0.6f }; // 空気抵抗 減衰率
+	float color[4]{ 1.0f, 0.6f, 0.2f, 1.0f }; // 色
+	float emitVelocity[3]{ 0.0f, 0.0f, 0.0f }; // 生成した瞬間の速度ベクトル
+	float swirl{ 0.0f }; // 粒子の渦巻などの回転運動の強さ
+	float coneDirection[3]{ 0.0f, 1.0f, 0.0f }; // 円錐状に出す際のベクトル
+	float coneBias{ 0.8f }; // 円錐の広がり具合
+	float spawnRadius{ 0.0f }; // 発生する範囲の半径
+	float groundY{ -1.0e6f }; // 接地判定を行うY座標
+	float bounce{ 0.0f }; // 地面に衝突したときの跳ね返り
+	float sizeSpread{ 0.4f }; // サイズのばらつき具合
 };
+static_assert(sizeof(ParticleUpdateParameter) == 128, "ParticleUpdateParameter must match the HLSL cbuffer (128 bytes)");
 
-// VFXのメッシュの種類一つ分
-struct VFXMeshTypeData
+constexpr std::uint32_t VFX_PARTICLE_STRIDE{ 64 }; // Particle.hlsli の Particle 1個の大きさ
+constexpr std::uint32_t VFX_PARTICLE_THREAD_PER_GROUP{ 256 }; // 更新CSの numthreads
+// VFXのパーティクルの設定
+struct VFXParticleDesc
 {
-	VFXMeshDesc desc{}; // 登録時に受け取った設定
-	std::vector<int> slotIndices{}; // この種類が持つ再生枠の番号
+	MaterialHandle material; // 使用するmaterial
+	ComputePipelineHandle updatePipeline; // 更新用のPSO
+	ComputePipelineHandle resetPipeline; // パーティクルをリセットするためのPSO
+	std::uint32_t particleCount{ 0 };   // 枠1つあたりの粒子数
+	std::uint32_t maxInstances{ 0 };    // 同時再生数
+	float duration{ 0.0f };  // 発生を続ける秒数
+	std::uint32_t emitPerFrame{ 0 };   // 発生中の毎フレーム発生数
+	ParticleUpdateParameter parameter; // 再生中に変わらない部分（重力・寿命・速度・色など）
 };
 
-// 帯の点一つ分
-struct VFXTrailPoint
+// 再生管理で使うMeshの形状
+enum class VFXMeshShape
 {
-	Vector3 left{ Vector3::Zero }; // 左の位置
-	Vector3 right{ Vector3::Zero }; // 右の位置
-	float age{ 0.0f }; // 渡されてからの秒数
+	Quad, // 板
+	Trail, // 帯
 };
 
-// VFXの再生枠一つ分の状態
-struct VFXPlayData
+// VFXのメッシュの種類設定
+struct VFXMeshDesc
 {
-	int particleTypeIndex{ -1 }; // どの種類の枠か
-	bool isPlaying{ false }; // 再生中か
-	float elapsed{ 0.0f }; // 再生開始からの経過時間
-	Vector3 position{}; // 発生位置
-	Vector3 previousPosition{}; // 前回更新時の発生位置(発生速度 = 差分 / dt)
-	GPUBufferHandle particleBuffer{}; // この枠の粒子Buffer
-	GPUBufferHandle counterBuffer{}; // この枠の空き取り合いカウンタ
-	MaterialHandle material{}; // 定義のMaterialの複製 slot0にこの枠の粒子Bufferを結んである
-	int meshTypeIndex{ -1 }; // メッシュの枠ならどの種類か 粒子の枠は-1
-	Quaternion rotation{}; // 板の向き
-	int trailStart{ 0 }; // 帯の点の区間の開始位置
-	int trailHead{ 0 }; // 帯の区間の一番古い点
-	int trailCount{ 0 }; // 今持っている点の数
+	MaterialHandle material; // 使用するmaterial
+	VFXMeshShape shape{ VFXMeshShape::Quad }; // 板か帯か
+	BillboardMode billboardMode{ BillboardMode::None }; // 板の向きの決め方(帯では使わない)
+	float width{ 1.0f }; // 板の幅
+	float height{ 1.0f }; // 板の高さ
+	float duration{ 0.0f }; // 再生する秒数
+	std::uint32_t maxInstances{ 0 }; // 同時再生数
+	std::uint32_t trailPointCount{ 0 }; // 帯が覚えておく点の数(板では使わない)
+	float trailPointLife{ 0.0f }; // 帯の点が消えるまでの秒数(板では使わない)
 };
 
-// VFXの再生枠を管理するスロット
-struct VFXPlaySlot
+constexpr std::size_t VFX_TIME_PARAMETER_SLOT{ 3 }; // ライブラリが時間を書くMaterialParameterのslot
+
+// ライブラリが再生中のMaterialへ毎フレーム書く値
+struct VFXTimeParameter
 {
-	VFXPlayData data{}; // 再生枠の状態
-	uint32_t generation{ 0 }; // 古いハンドルを見分ける世代
+	float progress{ 0.0f }; // 進み具合(0で開始1で終了)
+	float elapsed{ 0.0f }; // 開始からの経過時間
+	float duration{ 0.0f }; // 再生する秒数
+	float padding{ 0.0f };
 };
 
-// materialを管理するスロット
-struct MaterialSlot
-{
-	MaterialData data{};
-	uint32_t generation{ 0 }; // 世代
-};
-
-// ComputePipeline一つ分のデータ
-struct ComputePipelineData
-{
-	ComPtr<ID3D12PipelineState> pipelineState{}; // ComputeShaderを実行するPSO
-	ComPtr<ID3D12RootSignature> rootSignature{}; // Pipelineが使用するResourceの接続契約
-};
-
-// ComputePipelineを管理するSlot
-struct ComputePipelineSlot
-{
-	ComputePipelineData data{}; // 実データ
-	uint32_t generation{ 0 }; // 世代
-};
-
-// GPUBuffer一つ分のデータ
-struct GPUBufferData
-{
-	ComPtr<ID3D12Resource> resource{}; // バッファ本体
-	DescriptorHandle srvHandle{}; // 読み取り用View
-	DescriptorHandle uavHandle{}; // 読み書き用View
-	GPUBufferDesc desc{}; // 要素数、要素サイズ、書き込み許可
-	UINT64 sizeInBytes{ 0 }; // バッファ全体のサイズ
-	D3D12_RESOURCE_STATES currentState{ D3D12_RESOURCE_STATE_COMMON }; // 記録した状態遷移の追跡用
-};
-
-// GPUBufferを管理するSlot
-struct GPUBufferSlot
-{
-	GPUBufferData data{}; // 実データ
-	uint32_t generation{ 0 }; // 世代
-};
-
-// 登録から実行までComputeSystemが保持する要求
-struct ComputeDispatchCommand
-{
-	ComputeDispatchDesc desc{}; // 設定
-
-	std::array<std::byte, MAX_COMPUTE_PARAMETER_SIZE> parameterData{};
-	std::size_t parameterSize{ 0 };
-};
-
-// Compute一回で使用するResourceの情報
-struct ComputeBarrierResource
-{
-	ID3D12Resource* resource{ nullptr }; // リソース
-	D3D12_RESOURCE_STATES* currentState{ nullptr }; // 元の状態変数の場所をコピーする
-	D3D12_RESOURCE_STATES requiredState{ D3D12_RESOURCE_STATE_COMMON }; // 今回必要な状態
-	bool requireUAVOrdering{ false }; // UAV状態を継続する場合も先行アクセスとの順序を守るか
-};
-
-// Compute1回分のバリアを動的確保せずにまとめる
-struct ComputeBarrierBatch
-{
-	std::array<ComputeBarrierResource, MAX_COMPUTE_SRV_COUNT + MAX_COMPUTE_UAV_COUNT> resources{};
-	std::array<D3D12_RESOURCE_BARRIER, MAX_COMPUTE_SRV_COUNT + MAX_COMPUTE_UAV_COUNT> barriers{}; // DirectX側に渡すために連続させる
-	std::size_t resourceCount{ 0 }; // 登録済みのresoruceの個数
-};
-
-// 1回のGPU送信に対応する解放待ちのリソース
-struct DeferredReleaseBatch
-{
-	UINT64 fenceValue{ 0 }; // GPUがこの値まで完了したら解放可能
-	std::vector<TextureData> textures{}; // SRVとTextureResourceを保持する
-	std::vector<ModelData> models{}; // VB・IB・Material等を保持する
-	std::vector<RenderTargetData> renderTargets{}; // RenderTargetのリソースとRTV/SRVを保持する
-	std::vector<ComPtr<ID3D12PipelineState>> pipelineStates{}; // GPUが使用中かもしれないmaterialのPSO
-	std::vector<ComputePipelineData> computePipelines{}; // コンピュート計算に使う際のPSO
-	std::vector<GPUBufferData> gpuBuffers{}; // GPU使用完了までResourceとDescriptorを保持する
-};
+static_assert(sizeof(VFXTimeParameter) == 16, "VFXTimeParameterはHLSLのcbufferと同じ16バイトである必要があります");

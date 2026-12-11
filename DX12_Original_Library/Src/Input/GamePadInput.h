@@ -1,7 +1,7 @@
 #pragma once
 #include <windows.h>
 #include <XInput.h>
-#include "InputName.h"
+#include "InputType.h"
 #include "../Math/TSMath.h"
 #include "InputBase.h"
 

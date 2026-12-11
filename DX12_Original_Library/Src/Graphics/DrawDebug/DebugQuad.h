@@ -2,7 +2,7 @@
 #pragma once
 #include <d3d12.h>
 #include "../Core/Handle/TexHandle.h"
-#include "../GraphicsType.h"
+#include "../GraphicsInternalType.h"
 
 #pragma comment(lib, "d3d12.lib")
 

@@ -1,12 +1,12 @@
 #include <d3dcompiler.h>
 #include <vector>
-#include "GraphicsType.h"
+#include "GraphicsInternalType.h"
 #include "../Debug/DebugLogs.h"
 #include "../Core/TextEncoding.h"
 #include "PipelineFactory.h"
 #pragma comment(lib, "d3dcompiler.lib")
 
-// GraphicsTypeに設定されているenumを実の値へと変換する
+// GraphicsInternalTypeに設定されているenumを実の値へと変換する
 namespace
 {
 	// テクスチャの入力レイアウト

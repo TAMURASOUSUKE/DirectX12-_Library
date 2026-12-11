@@ -1,6 +1,6 @@
 #pragma once
 #include <d3d12.h>
-#include "GraphicsType.h"
+#include "GraphicsInternalType.h"
 
 // パケット転送の際に無駄な転送を避けるためGPUアドレスを共有するための構造体
 struct PreparedModelDrawData

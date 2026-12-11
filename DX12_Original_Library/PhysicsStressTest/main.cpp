@@ -215,7 +215,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 {
 	if (!TSLib::Initialize(L"PhysicsStressTest", 1280, 720)) return -1;
 	Time::SetTargetFPS(60);
-	System::SetCursorMode(System::CursorMode::Normal);
+	App::SetCursorMode(App::CursorMode::Normal);
 
 	// Step一回の時間をDebug Overlayへ出す(F1で表示 F4とF5でPhysicsのチャンネルへ切り替える)
 	const DebugChannelID physicsChannelID{ Debug::RegisterChannel("Physics") };
