@@ -91,7 +91,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 {
 	if (!TSLib::Initialize(L"CollisionTest", 1280, 720)) return -1;
 	Time::SetTargetFPS(60);
-	System::SetCursorMode(System::CursorMode::Normal);
+	App::SetCursorMode(App::CursorMode::Normal);
 
 	// BoxテストとCapsuleテストを両方実行する
 	TestResult tests{ RunCollisionTests() };

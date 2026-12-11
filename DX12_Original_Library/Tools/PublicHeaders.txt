@@ -18,15 +18,15 @@ Core/Handle/UIButtonHandle.h
 Core/Handle/ComputePipelineHandle.h
 Core/Handle/GPUBufferHandle.h
 Core/Handle/VFXHandle.h
-Core/Handle/VFXParticleTypeHandle.h
-Core/Handle/VFXMeshTypeHandle.h
+Core/Handle/VFXParticleKindHandle.h
+Core/Handle/VFXMeshKindHandle.h
 Core/Handle/BodyHandle.h
 Core/Handle/TriangleMeshHandle.h
 Core/Handle/HeightFieldHandle.h
 
 Debug/DebugLogs.h
 Debug/CPUTimingScope.h
-Debug/FrameDebugType.h
+Debug/DebugType.h
 
 Facade/Collision.h
 Facade/Debug.h
@@ -35,22 +35,20 @@ Facade/Input.h
 Facade/Sound.h
 Facade/TSLib.h
 Facade/TSTime.h
-Facade/System.h
+Facade/App.h
 Facade/File.h
 Facade/UI.h
 Facade/Compute.h
 Facade/Physics.h
 
-Graphics/GfxType.h
+Graphics/GraphicsType.h
 Physics/PhysicsType.h
 Collision/CollisionType.h
-File/CSVTable.h
+File/FileType.h
 
-Input/InputName.h
-Input/AxisType.h
+Input/InputType.h
 
-UI/UINavigationType.h
-UI/UIButtonType.h
+UI/UIType.h
 
 Math/MathConstant.h
 Math/TSMath.h

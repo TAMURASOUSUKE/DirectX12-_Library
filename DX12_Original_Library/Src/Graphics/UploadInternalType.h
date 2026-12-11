@@ -11,7 +11,7 @@ using Microsoft::WRL::ComPtr;
 constexpr std::size_t INVALID_UPLOAD_INDEX{ static_cast<std::size_t>(-1) };
 
 // 転送するリソースの種類
-enum class UploadType
+enum class UploadKind
 {
 	Buffer, // バッファ
 	Texture, // テクスチャ
@@ -72,7 +72,7 @@ struct TextureCopy
 struct UploadRequest
 {
 	ComPtr<ID3D12Resource> destination{}; // 転送が終わる前に元のハンドルが破棄されても本体を保持できるようにする
-	UploadType type{ UploadType::Buffer }; // リソースの種類
+	UploadKind type{ UploadKind::Buffer }; // リソースの種類
 	D3D12_RESOURCE_STATES beforBuffer{ D3D12_RESOURCE_STATE_COMMON }; // リソースの遷移前の状態
 	D3D12_RESOURCE_STATES afterBuffer{ D3D12_RESOURCE_STATE_COMMON }; // リソースの遷移後の状態
 	std::size_t firstCopyIndex{ 0 }; // 最初にコピーした位置のインデックス

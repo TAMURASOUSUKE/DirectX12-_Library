@@ -26,7 +26,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	if (!TSLib::Initialize(L"ComputeTest", 1280, 720)) return -1;
 	// マウスカーソルの状態を設定
 	bool isLocked{ false };
-	if (!System::SetCursorMode(System::CursorMode::Normal)) DEBUG_LOG_ERROR("マウスカーソルの状態設定に失敗しました\n");
+	if (!App::SetCursorMode(App::CursorMode::Normal)) DEBUG_LOG_ERROR("マウスカーソルの状態設定に失敗しました\n");
 
 	// BufferTest
 

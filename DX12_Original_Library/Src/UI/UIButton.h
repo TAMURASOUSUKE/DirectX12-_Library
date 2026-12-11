@@ -1,6 +1,6 @@
 #pragma once
 #include <functional>
-#include "UIButtonType.h"
+#include "UIType.h"
 #include "UIButtonInputSource.h"
 
 // 指定された操作でアクションを起こすことができるボタン

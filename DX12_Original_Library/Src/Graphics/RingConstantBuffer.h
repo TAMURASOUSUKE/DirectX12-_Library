@@ -2,7 +2,7 @@
 #include <windows.h>
 #include <d3d12.h>
 #include <wrl/client.h>
-#include "GraphicsConstant.h"
+#include "GraphicsInternalConstant.h"
 using Microsoft::WRL::ComPtr;
 
 // 定数バッファをリングバッファとして管理して定数バッファに書き込み中に切り替えが行われないようにする

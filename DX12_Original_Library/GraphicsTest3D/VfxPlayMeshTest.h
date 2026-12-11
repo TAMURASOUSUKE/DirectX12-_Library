@@ -10,7 +10,7 @@
 // 使う公開API（ライブラリ側）:
 //   Gfx::SetMaterialParameter(material, 0, LookParameter)   b0 space1 に種類ごとの見た目を置く（テンプレートの値はSlotごとの複製へ引き継がれる）
 //   Gfx::RegisterVFXMesh(VFXMeshDesc)                       板か帯の種類を登録し、maxInstancesぶんのSlot（Materialの複製 帯なら点の置き場）を作る
-//   Gfx::PlayVFX(meshType, position, rotation)              空いているSlotを1つ借りて再生開始
+//   Gfx::PlayVFX(meshKind, position, rotation)              空いているSlotを1つ借りて再生開始
 //   Gfx::SetVFXTrailPoint(handle, left, right)              帯へこのフレームの左右の点を1組渡す
 //   Gfx::UpdateVFX(handle, dt)                              経過を進め、時間をb3 space1へ書き、描画登録を行う。終了した更新で false
 //   Gfx::StopVFX(handle, false)                             帯は点の受け付けだけ止まり、残りは寿命で消える
@@ -50,7 +50,7 @@ struct VfxPlayMeshTest
 		std::uint32_t stepCount{ 1 };     // 何回ずらしたら元の位置へ戻るか
 		Quaternion rotation{ Quaternion::Identity };
 
-		VFXMeshTypeHandle meshType{};
+		VFXMeshKindHandle meshKind{};
 		std::vector<VFXHandle> playing{}; // 再生中のハンドル。終了したものは毎フレーム外す
 		float replayTimer{ 0.0f };
 		std::uint32_t playCount{ 0 };     // 再生開始に成功した回数
@@ -76,7 +76,7 @@ struct VfxPlayMeshTest
 	// 帯
 	MaterialHandle trailMaterial{};
 	VFXMeshDesc trailDesc{};
-	VFXMeshTypeHandle trailType{};
+	VFXMeshKindHandle trailType{};
 	std::vector<TrailPlaying> trails{};
 	float trailReplayTimer{ 0.0f };
 	float trailReplayInterval{ 2.0f };
@@ -128,7 +128,7 @@ struct VfxPlayMeshTest
 	{
 		for (QuadKind& kind : quadKinds) UpdateQuadKind(kind, _deltaTime);
 		UpdateTrails(_deltaTime);
-		if (grid.meshType.IsValid()) UpdateGrid(_deltaTime);
+		if (grid.meshKind.IsValid()) UpdateGrid(_deltaTime);
 	}
 
 private:
@@ -212,9 +212,9 @@ private:
 		if (!_kind.desc.material.IsValid()) return false;
 		if (!Gfx::SetMaterialParameter(_kind.desc.material, 0, _kind.look)) return false;
 
-		_kind.desc.kind = VFXMeshKind::Quad;
-		_kind.meshType = Gfx::RegisterVFXMesh(_kind.desc);
-		if (!_kind.meshType.IsValid())
+		_kind.desc.shape = VFXMeshShape::Quad;
+		_kind.meshKind = Gfx::RegisterVFXMesh(_kind.desc);
+		if (!_kind.meshKind.IsValid())
 		{
 			DEBUG_LOG_ERROR("VFXメッシュの種類の登録に失敗しました({})\n", _kind.name);
 			return false;
@@ -239,7 +239,7 @@ private:
 		if (!Gfx::SetMaterialParameter(trailMaterial, 0, look)) return false;
 
 		trailDesc.material = trailMaterial;
-		trailDesc.kind = VFXMeshKind::Trail;
+		trailDesc.shape = VFXMeshShape::Trail;
 		trailDesc.duration = 1.2f;       // 点を受け付ける秒数
 		trailDesc.maxInstances = 2;
 		trailDesc.trailPointCount = 32;
@@ -291,7 +291,7 @@ private:
 			_kind.replayTimer = 0.0f;
 			const float stepIndex{ static_cast<float>((_kind.playCount + _kind.rejectedCount) % _kind.stepCount) };
 			const Vector3 position{ center + _kind.offset + _kind.step * stepIndex };
-			const VFXHandle handle{ Gfx::PlayVFX(_kind.meshType, position, _kind.rotation) };
+			const VFXHandle handle{ Gfx::PlayVFX(_kind.meshKind, position, _kind.rotation) };
 			if (handle.IsValid())
 			{
 				_kind.playing.push_back(handle);
@@ -318,7 +318,7 @@ private:
 			const float column{ static_cast<float>(gridNext % GRID_SIDE) };
 			const float row{ static_cast<float>(gridNext / GRID_SIDE) };
 			const Vector3 position{ center + grid.offset + Vector3{ column * 0.6f, row * 0.6f, 0.0f } };
-			const VFXHandle handle{ Gfx::PlayVFX(grid.meshType, position, Quaternion::Identity) };
+			const VFXHandle handle{ Gfx::PlayVFX(grid.meshKind, position, Quaternion::Identity) };
 			if (handle.IsValid())
 			{
 				grid.playing.push_back(handle);

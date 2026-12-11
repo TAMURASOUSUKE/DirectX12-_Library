@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <d3d12.h>
 #include <wrl/client.h>
-#include "GraphicsConstant.h"
+#include "GraphicsInternalConstant.h"
 #include "GraphicsMetrics.h"
 using Microsoft::WRL::ComPtr;
 

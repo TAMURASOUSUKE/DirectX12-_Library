@@ -2,7 +2,7 @@
 #include "../Math/Vector/Vector2Int.h"
 
 // OSやアプリケーション全体に関する機能を提供する
-namespace System
+namespace App
 {
 	enum class WindowMode
 	{

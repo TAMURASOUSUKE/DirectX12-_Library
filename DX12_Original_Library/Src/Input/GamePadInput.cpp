@@ -2,8 +2,8 @@
 #include "../Debug/DebugLogs.h"
 #include <windows.h>
 #include <algorithm>
-#include "InputConstant.h"
-#include "InputName.h"
+#include "InputInternalConstant.h"
+#include "InputType.h"
 #pragma comment(lib, "Xinput.lib")
 
 // 公開ヘッダーに直接書いたパッドーコードがXInputと一致しているかをコンパイル時に確認する

@@ -2,8 +2,7 @@
 #include <vector>
 #include <cstddef>
 #include "../Math/Vector/Vector2.h"
-#include "InputName.h"
-#include "AxisType.h"
+#include "InputType.h"
 // 参照引数に完全な型は必要ないので前方宣言で済ませる
 class KeyboardInput;
 class MouseInput;

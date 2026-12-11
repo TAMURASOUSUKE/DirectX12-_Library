@@ -1,7 +1,7 @@
 #pragma once
 #include <string>
 #include "../Debug/CPUTimingScope.h"
-#include "../Debug/FrameDebugType.h"
+#include "../Debug/DebugType.h"
 
 // ユーザーにマクロ以外のデバッグ機能を提供する空間
 namespace Debug

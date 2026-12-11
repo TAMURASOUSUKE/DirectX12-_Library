@@ -5,8 +5,8 @@
 #include "../Debug/DebugLogs.h"
 #include "../Core/Handle/SoundHandle.h"
 #include "../Core/Handle/HandlePacking.h"
-#include "SoundConstant.h"
-#include "SoundType.h"
+#include "SoundInternalConstant.h"
+#include "SoundInternalType.h"
 #include "SoundResourceManager.h"
 #pragma comment(lib, "xaudio2.lib")
 

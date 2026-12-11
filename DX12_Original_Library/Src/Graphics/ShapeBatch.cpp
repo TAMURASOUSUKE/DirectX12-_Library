@@ -1,8 +1,8 @@
 #include "../Debug/DebugLogs.h"
 #include "GraphicsDevice.h"
 #include "GraphicsMetrics.h"
-#include "GraphicsType.h"
-#include "GraphicsConstant.h"
+#include "GraphicsInternalType.h"
+#include "GraphicsInternalConstant.h"
 #include "GraphicsResourceManager.h"
 #include "ShapeBatch.h"
 

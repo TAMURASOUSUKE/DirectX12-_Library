@@ -86,7 +86,7 @@ struct RaycastResult
 	std::uint64_t userData{ 0 }; // 誰に当たったかを返す際に使うユーザーが定義する値(ID)
 };
 
-// Overlapが一回で返すBodyの上限(下の配列の大きさに使うのでユーザーに公開する 内部だけで使う定数はPhysicsConstant.hに置く)
+// Overlapが一回で返すBodyの上限(下の配列の大きさに使うのでユーザーに公開する 内部だけで使う定数はPhysicsInternalConstant.hに置く)
 constexpr int MAX_OVERLAP_RESULT_COUNT{ 32 };
 
 // Overlapの結果
@@ -119,7 +119,7 @@ struct CharacterMoveResult
 };
 
 // 接触の通知の種類
-enum class ContactEventType
+enum class ContactEventKind
 {
 	Begin, // 触れ始めた
 	Stay, // 触れている
@@ -129,7 +129,7 @@ enum class ContactEventType
 // 接触一つ分の構造体
 struct ContactEvent
 {
-	ContactEventType type{ ContactEventType::Begin }; // 通知の種類
+	ContactEventKind type{ ContactEventKind::Begin }; // 通知の種類
 	BodyHandle bodyA{}; // 組の片方(Endの時は削除済みのことがある)
 	BodyHandle bodyB{}; // 組のもう一方(Endの時は削除済みのことがある)
 	std::uint64_t userDataA{}; // bodyAのuserData

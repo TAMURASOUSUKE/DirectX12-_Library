@@ -3,7 +3,7 @@
 #include <xaudio2.h>
 #include <vector>
 #include "../Core/Handle/SoundHandle.h"
-#include "SoundType.h"
+#include "SoundInternalType.h"
 using Microsoft::WRL::ComPtr;
 
 // 音に関するシステムを提供する

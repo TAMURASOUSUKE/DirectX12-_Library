@@ -77,8 +77,8 @@ void ShadowSystem::Shutdown()
 {
 	// ShutdownはGPUの使用完了を待ったのちに行われる
 	DescriptorManager& descriptorManager{ DescriptorManager::Instance() };
-	descriptorManager.Free(HeapType::CBV_SRV_UAV, shadowSRV);
-	descriptorManager.Free(HeapType::DSV, shadowDSV);
+	descriptorManager.Free(HeapKind::CBV_SRV_UAV, shadowSRV);
+	descriptorManager.Free(HeapKind::DSV, shadowDSV);
 	shadowSRV = {};
 	shadowDSV = {};
 
@@ -292,16 +292,16 @@ bool ShadowSystem::CreateShadowMap(UINT _resolution)
 	
 	// Descriptorの確保
 	DescriptorManager& descriptorManager{ DescriptorManager::Instance() };
-	const DescriptorHandle newDSV{ descriptorManager.Allocate(HeapType::DSV) };
+	const DescriptorHandle newDSV{ descriptorManager.Allocate(HeapKind::DSV) };
 	if (!newDSV.IsValid())
 	{
 		DEBUG_LOG_ERROR("ShadowMa用DSVの確保に失敗しました\n");
 		return false;
 	}
-	const DescriptorHandle newSRV{ descriptorManager.Allocate(HeapType::CBV_SRV_UAV) };
+	const DescriptorHandle newSRV{ descriptorManager.Allocate(HeapKind::CBV_SRV_UAV) };
 	if (!newSRV.IsValid())
 	{
-		descriptorManager.Free(HeapType::DSV, newDSV); // DSVはまだメンバに代入していないのでShutdonwでは解放されないのでここで解放
+		descriptorManager.Free(HeapKind::DSV, newDSV); // DSVはまだメンバに代入していないのでShutdonwでは解放されないのでここで解放
 		DEBUG_LOG_ERROR("ShadowMap用SRVの作成に失敗しました\n");
 		return false;
 	}

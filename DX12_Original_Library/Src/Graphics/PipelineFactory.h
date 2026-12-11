@@ -1,7 +1,7 @@
 #pragma once
 #include <d3d12.h>
 #include <wrl/client.h>
-#include "GraphicsType.h"
+#include "GraphicsInternalType.h"
 using Microsoft::WRL::ComPtr;
 
 // ShaderのコンパイルとRootSignatureとPSOの生成を行う関数群

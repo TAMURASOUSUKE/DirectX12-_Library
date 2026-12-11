@@ -197,7 +197,7 @@ bool ComputeSystem::Setup(ID3D12Device* _device)
 	DescriptorManager& descriptorManager{ DescriptorManager::Instance() };
 
 	// 未入力のスロットへ設定するNullSRVの置き場所を確保
-	nullSRV = descriptorManager.Allocate(HeapType::CBV_SRV_UAV);
+	nullSRV = descriptorManager.Allocate(HeapKind::CBV_SRV_UAV);
 	if (!nullSRV.IsValid())
 	{
 		DEBUG_LOG_ERROR("Compute用Null SRVの確保に失敗しました\n");
@@ -218,7 +218,7 @@ bool ComputeSystem::Setup(ID3D12Device* _device)
 	_device->CreateShaderResourceView(nullptr, &srvDesc, nullSRV.cpu);
 
 	// 未入力のスロットへ設定するNullUAVの置き場所を確保
-	nullUAV = descriptorManager.Allocate(HeapType::CBV_SRV_UAV);
+	nullUAV = descriptorManager.Allocate(HeapKind::CBV_SRV_UAV);
 	if (!nullUAV.IsValid())
 	{
 		DEBUG_LOG_ERROR("Compute用Null UAVの確保に失敗しました\n");
@@ -248,13 +248,13 @@ void ComputeSystem::Shutdown()
 
 	if (nullSRV.IsValid())
 	{
-		descriptorManager.Free(HeapType::CBV_SRV_UAV, nullSRV);
+		descriptorManager.Free(HeapKind::CBV_SRV_UAV, nullSRV);
 		nullSRV = {};
 	}
 
 	if (nullUAV.IsValid())
 	{
-		descriptorManager.Free(HeapType::CBV_SRV_UAV, nullUAV);
+		descriptorManager.Free(HeapKind::CBV_SRV_UAV, nullUAV);
 		nullUAV = {};
 	}
 
@@ -316,11 +316,11 @@ bool ComputeSystem::RegisterDispatch(const ComputeDispatchDesc& _desc, const voi
 		{
 			switch (_binding.type)
 			{
-			case ComputeResourceType::None:
+			case ComputeResourceKind::None:
 				return !_binding.texture.IsValid() && !_binding.buffer.IsValid();
-			case ComputeResourceType::Buffer:
+			case ComputeResourceKind::Buffer:
 				return !_binding.texture.IsValid() && _binding.buffer.IsValid();
-			case ComputeResourceType::Texture:
+			case ComputeResourceKind::Texture:
 				return _binding.texture.IsValid() && !_binding.buffer.IsValid();
 			default:
 				DEBUG_LOG_ERROR("不正な種類が指定されています\n");
@@ -403,9 +403,9 @@ bool ComputeSystem::Flush(ID3D12GraphicsCommandList* _cmd)
 			const ComputeResourceBinding& binding{ command.desc.inputs[i] };
 			switch (binding.type)
 			{
-			case ComputeResourceType::None:
+			case ComputeResourceKind::None:
 				continue;
-			case ComputeResourceType::Buffer:
+			case ComputeResourceKind::Buffer:
 			{
 				if (!binding.buffer.IsValid())
 				{
@@ -430,7 +430,7 @@ bool ComputeSystem::Flush(ID3D12GraphicsCommandList* _cmd)
 				}
 				break;
 			}
-			case ComputeResourceType::Texture:
+			case ComputeResourceKind::Texture:
 			{
 				if (!binding.texture.IsValid())
 				{
@@ -463,9 +463,9 @@ bool ComputeSystem::Flush(ID3D12GraphicsCommandList* _cmd)
 			const ComputeResourceBinding& binding{ command.desc.outputs[i] };
 			switch (binding.type)
 			{
-			case ComputeResourceType::None:
+			case ComputeResourceKind::None:
 				continue;
-			case ComputeResourceType::Buffer:
+			case ComputeResourceKind::Buffer:
 			{
 				if (!binding.buffer.IsValid())
 				{
@@ -490,7 +490,7 @@ bool ComputeSystem::Flush(ID3D12GraphicsCommandList* _cmd)
 				}
 				break;
 			}
-			case ComputeResourceType::Texture:
+			case ComputeResourceKind::Texture:
 			{
 				if (!binding.texture.IsValid())
 				{
@@ -545,17 +545,17 @@ bool ComputeSystem::Flush(ID3D12GraphicsCommandList* _cmd)
 			D3D12_GPU_DESCRIPTOR_HANDLE descriptorHandle{};
 			switch (binding.type)
 			{
-			case ComputeResourceType::None:
+			case ComputeResourceKind::None:
 				descriptorHandle = nullSRV.gpu; // 未設定を明示する
 				break;
-			case ComputeResourceType::Buffer:
+			case ComputeResourceKind::Buffer:
 			{
 				GPUBufferData* data{ resourceManager.Lookup(binding.buffer) };
 				descriptorHandle = data->srvHandle.gpu;
 				if (!AddComputeBarrierResource(barrierBatch, data->resource.Get(), data->currentState, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE)) return false;
 				break;
 			}
-			case ComputeResourceType::Texture:
+			case ComputeResourceKind::Texture:
 			{
 				TextureData* data{ resourceManager.Lookup(binding.texture) };
 				descriptorHandle = data->srvHandle.gpu;
@@ -574,10 +574,10 @@ bool ComputeSystem::Flush(ID3D12GraphicsCommandList* _cmd)
 			D3D12_GPU_DESCRIPTOR_HANDLE descriptorHandle{};
 			switch (binding.type)
 			{
-			case ComputeResourceType::None:
+			case ComputeResourceKind::None:
 				descriptorHandle = nullUAV.gpu;
 				break;
-			case ComputeResourceType::Buffer:
+			case ComputeResourceKind::Buffer:
 			{
 				GPUBufferData* data{ resourceManager.Lookup(binding.buffer) };
 				descriptorHandle = data->uavHandle.gpu;
@@ -585,7 +585,7 @@ bool ComputeSystem::Flush(ID3D12GraphicsCommandList* _cmd)
 				if (!AddComputeBarrierResource(barrierBatch, data->resource.Get(), data->currentState, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, true)) return false;
 				break;
 			}
-			case ComputeResourceType::Texture:
+			case ComputeResourceKind::Texture:
 			{
 				TextureData* data{ resourceManager.Lookup(binding.texture) };
 				descriptorHandle = data->uavHandle.gpu;
@@ -613,7 +613,7 @@ bool ComputeSystem::Flush(ID3D12GraphicsCommandList* _cmd)
 			D3D12_RESOURCE_STATES* currentState{ nullptr };
 			switch (_binding.type)
 			{
-			case ComputeResourceType::Buffer:
+			case ComputeResourceKind::Buffer:
 			{
 				GPUBufferData* data{ resourceManager.Lookup(_binding.buffer) };
 				if (!data)
@@ -625,7 +625,7 @@ bool ComputeSystem::Flush(ID3D12GraphicsCommandList* _cmd)
 				currentState = &data->currentState;
 			}
 				break;
-			case ComputeResourceType::Texture:
+			case ComputeResourceKind::Texture:
 			{
 				TextureData* data{ resourceManager.Lookup(_binding.texture) };
 				if (!data)
@@ -637,7 +637,7 @@ bool ComputeSystem::Flush(ID3D12GraphicsCommandList* _cmd)
 				currentState = &data->currentState;
 			}
 				break;
-			case ComputeResourceType::None:
+			case ComputeResourceKind::None:
 				break;
 			default:
 				DEBUG_LOG_ERROR("不正なtypeが指定されています\n");

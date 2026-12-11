@@ -1,11 +1,11 @@
 #pragma once
 #include <vector>
-#include "GfxType.h"
 #include "GraphicsType.h"
+#include "GraphicsInternalType.h"
 #include "../Core/Handle/VFXHandle.h"
-#include "../Core/Handle/VFXParticleTypeHandle.h"
+#include "../Core/Handle/VFXParticleKindHandle.h"
 #include "../Math/Vector/Vector3.h"
-#include "../Core/Handle/VFXMeshTypeHandle.h"
+#include "../Core/Handle/VFXMeshKindHandle.h"
 #include "../Math/Quaternion/Quaternion.h"
 
 class VFXMeshSystem;
@@ -28,16 +28,16 @@ public:
 	void Shutdown();
 
 	// 粒子の種類を登録し同時再生数ぶんの枠(粒子Buffer カウンタ Materialの複製)を作る
-	VFXParticleTypeHandle RegisterParticle(const VFXParticleDesc& _desc);
+	VFXParticleKindHandle RegisterParticle(const VFXParticleDesc& _desc);
 
 	// メッシュの種類を登録し同時再生数ぶんの枠(Materialの複製 帯なら点の区間)を作る
-	VFXMeshTypeHandle RegisterMesh(const VFXMeshDesc& _desc);
+	VFXMeshKindHandle RegisterMesh(const VFXMeshDesc& _desc);
 
 	// 空き枠を1つ借りて再生開始する 空きが無ければ無効ハンドル
-	VFXHandle Play(VFXParticleTypeHandle _particleType, const Vector3& _position);
+	VFXHandle Play(VFXParticleKindHandle _particleKind, const Vector3& _position);
 
 	// 空き枠を1つ借りてメッシュの再生を開始する 空きが無ければ無効ハンドル
-	VFXHandle Play(VFXMeshTypeHandle _meshType, const Vector3& _position, const Quaternion& _rotation);
+	VFXHandle Play(VFXMeshKindHandle _meshKind, const Vector3& _position, const Quaternion& _rotation);
 
 	// 経過を進めてCompute要求と描画登録を行う 終了した更新で枠を返してfalse
 	bool Update(VFXHandle _handle, float _deltaTime);
@@ -83,8 +83,8 @@ private:
 	void WriteTimeParameter(MaterialHandle _material, float _elapsed, float _duration);
 
 private:
-	std::vector<VFXParticleTypeData> particleTypes{}; // 登録された粒子の種類の台帳
-	std::vector<VFXMeshTypeData> meshTypes{}; // 登録されたメッシュの台帳
+	std::vector<VFXParticleKindData> particleKinds{}; // 登録された粒子の種類の台帳
+	std::vector<VFXMeshKindData> meshKinds{}; // 登録されたメッシュの台帳
 	std::vector<VFXTrailPoint> trailPoints{}; // 全部の帯の点 枠ごとに固定の時間を使う
 	std::vector<VFXVertex> trailVertexScratch{}; // 帯の頂点を毎回確保しないための使い回し領域
 	std::vector<VFXPlaySlot> slots{}; // 再生枠の台帳 種類ごとにまとまって並ぶ

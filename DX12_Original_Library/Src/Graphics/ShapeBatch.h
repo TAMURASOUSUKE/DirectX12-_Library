@@ -2,7 +2,7 @@
 #include <d3d12.h>
 #include <vector>
 #include "../Math/TSMath.h"
-#include "GraphicsType.h"
+#include "GraphicsInternalType.h"
 
 struct ShapeDrawRun
 {

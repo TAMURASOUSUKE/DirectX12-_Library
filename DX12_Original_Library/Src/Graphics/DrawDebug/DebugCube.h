@@ -2,7 +2,7 @@
 #include <d3d12.h>
 #include "../Component/Transform.h"
 #include "../Math/TSMath.h"
-#include "../GraphicsType.h"
+#include "../GraphicsInternalType.h"
 
 #pragma comment(lib, "d3d12.lib")
 

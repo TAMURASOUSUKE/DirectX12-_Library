@@ -2,7 +2,7 @@
 #include <limits>
 #include <cstring>
 #include "../Debug/DebugLogs.h"
-#include "GraphicsConstant.h"
+#include "GraphicsInternalConstant.h"
 #include "GraphicsDevice.h"
 #include "GraphicsResourceManager.h"
 #include "RingConstantBuffer.h"

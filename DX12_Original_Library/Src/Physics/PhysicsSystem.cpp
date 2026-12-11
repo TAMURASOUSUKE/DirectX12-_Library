@@ -9,7 +9,7 @@
 #include "PhysicsValidation.h"
 #include "../Core/Handle/HandlePacking.h"
 #include "../Debug/DebugLogs.h"
-#include "PhysicsConstant.h"
+#include "PhysicsInternalConstant.h"
 #include "PhysicsSystem.h"
 
 using  namespace::PhysicsContactDispatch;
@@ -1613,7 +1613,7 @@ void PhysicsSystem::UpdateContactEvents()
 		// 前のStepにしかない組は離れた
 		if (isPreviousOnly)
 		{
-			PushContactEvent(ContactEventType::End, previousPairs[previousIndex]);
+			PushContactEvent(ContactEventKind::End, previousPairs[previousIndex]);
 			previousIndex++;
 			continue;
 		}
@@ -1621,7 +1621,7 @@ void PhysicsSystem::UpdateContactEvents()
 		// 今のStepにしかない組は触れ始めた
 		if (isCurrentOnly)
 		{
-			PushContactEvent(ContactEventType::Begin, currentPairs[currentIndex]);
+			PushContactEvent(ContactEventKind::Begin, currentPairs[currentIndex]);
 			currentIndex++;
 			continue;
 		}
@@ -1631,13 +1631,13 @@ void PhysicsSystem::UpdateContactEvents()
 		const ContactPair& current{ currentPairs[currentIndex] };
 		if (previous.generationA == current.generationA && previous.generationB == current.generationB)
 		{
-			if (isContactStayEventEnabled) PushContactEvent(ContactEventType::Stay, current);
+			if (isContactStayEventEnabled) PushContactEvent(ContactEventKind::Stay, current);
 		}
 		else
 		{
 			// 番号が同じでも世代が違えば別のBodyなので 離れたと触れ始めたの両方を出す
-			PushContactEvent(ContactEventType::End, previous);
-			PushContactEvent(ContactEventType::Begin, current);
+			PushContactEvent(ContactEventKind::End, previous);
+			PushContactEvent(ContactEventKind::Begin, current);
 		}
 		previousIndex++;
 		currentIndex++;
@@ -1646,7 +1646,7 @@ void PhysicsSystem::UpdateContactEvents()
 	if (static_cast<int>(contactEvents.size()) >= MAX_CONTACT_EVENT_COUNT) DEBUG_LOG_ERROR("接触の通知が上限に達しました ClearContactEventsを呼んでください\n");
 }
 
-void PhysicsSystem::PushContactEvent(ContactEventType _type, const ContactPair& _pair)
+void PhysicsSystem::PushContactEvent(ContactEventKind _type, const ContactPair& _pair)
 {
 	// 上限に達したら足さない
 	if (static_cast<int>(contactEvents.size()) >= MAX_CONTACT_EVENT_COUNT) return;

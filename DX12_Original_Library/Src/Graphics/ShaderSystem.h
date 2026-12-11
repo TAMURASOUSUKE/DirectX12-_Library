@@ -2,7 +2,7 @@
 #include <d3d12.h>
 #include <wrl/client.h>
 #include <vector>
-#include "GraphicsType.h"
+#include "GraphicsInternalType.h"
 using Microsoft::WRL::ComPtr;
 #pragma comment(lib, "d3d12.lib")
 
