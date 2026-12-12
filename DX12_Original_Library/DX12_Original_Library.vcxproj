@@ -292,7 +292,12 @@
     <ClInclude Include="Src\Facade\TSLib.h" />
     <ClInclude Include="Src\Facade\UI.h" />
     <ClInclude Include="Src\Facade\UIInternal.h" />
+    <ClInclude Include="Src\File\CSVParser.h" />
+    <ClInclude Include="Src\File\FileCrypto.h" />
+    <ClInclude Include="Src\File\FileO.h" />
+    <ClInclude Include="Src\File\FileSystem.h" />
     <ClInclude Include="Src\File\FileType.h" />
+    <ClInclude Include="Src\File\JSONParser.h" />
     <ClInclude Include="Src\FPS\FPSInternalConstant.h" />
     <ClInclude Include="Src\FPS\FPSLimiter.h" />
     <ClInclude Include="Src\FPS\FPSSystem.h" />
@@ -399,7 +404,12 @@
     <ClCompile Include="Src\Facade\TSTime.cpp" />
     <ClCompile Include="Src\Facade\TSLib.cpp" />
     <ClCompile Include="Src\Facade\UI.cpp" />
+    <ClCompile Include="Src\File\CSVParser.cpp" />
+    <ClCompile Include="Src\File\FileCrypto.cpp" />
+    <ClCompile Include="Src\File\FileO.cpp" />
+    <ClCompile Include="Src\File\FileSystem.cpp" />
     <ClCompile Include="Src\File\FileType.cpp" />
+    <ClCompile Include="Src\File\JSONParser.cpp" />
     <ClCompile Include="Src\FPS\FPSCounter.cpp" />
     <ClCompile Include="Src\FPS\FPSLimiter.cpp" />
     <ClCompile Include="Src\FPS\FPSSystem.cpp" />
