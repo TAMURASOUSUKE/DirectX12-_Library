@@ -501,9 +501,6 @@
     <ClInclude Include="Src\File\FileCrypto.h">
       <Filter>Src\File</Filter>
     </ClInclude>
-    <ClInclude Include="Src\File\FileO.h">
-      <Filter>Src\File</Filter>
-    </ClInclude>
     <ClInclude Include="Src\File\FileSystem.h">
       <Filter>Src\File</Filter>
     </ClInclude>
@@ -514,6 +511,9 @@
       <Filter>Src\File</Filter>
     </ClInclude>
     <ClInclude Include="Src\File\FileInternalConstant.h">
+      <Filter>Src\File</Filter>
+    </ClInclude>
+    <ClInclude Include="BCryptInternalType.h">
       <Filter>Src\File</Filter>
     </ClInclude>
   </ItemGroup>
@@ -759,9 +759,6 @@
       <Filter>Src\File</Filter>
     </ClCompile>
     <ClCompile Include="Src\File\FileCrypto.cpp">
-      <Filter>Src\File</Filter>
-    </ClCompile>
-    <ClCompile Include="Src\File\FileO.cpp">
       <Filter>Src\File</Filter>
     </ClCompile>
     <ClCompile Include="Src\File\FileSystem.cpp">

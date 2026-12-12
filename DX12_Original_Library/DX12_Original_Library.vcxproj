@@ -228,6 +228,7 @@
     </FxCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="BCryptInternalType.h" />
     <ClInclude Include="Src\Animation\AnimationSystem.h" />
     <ClInclude Include="Src\Collision\ClosestPointFunction.h" />
     <ClInclude Include="Src\Collision\Collider.h" />
@@ -296,7 +297,6 @@
     <ClInclude Include="Src\File\FileCrypto.h" />
     <ClInclude Include="Src\File\FileInternalConstant.h" />
     <ClInclude Include="Src\File\FileInternalType.h" />
-    <ClInclude Include="Src\File\FileO.h" />
     <ClInclude Include="Src\File\FileSystem.h" />
     <ClInclude Include="Src\File\FileType.h" />
     <ClInclude Include="Src\File\JSONParser.h" />
@@ -408,7 +408,6 @@
     <ClCompile Include="Src\Facade\UI.cpp" />
     <ClCompile Include="Src\File\CSVParser.cpp" />
     <ClCompile Include="Src\File\FileCrypto.cpp" />
-    <ClCompile Include="Src\File\FileO.cpp" />
     <ClCompile Include="Src\File\FileSystem.cpp" />
     <ClCompile Include="Src\File\FileType.cpp" />
     <ClCompile Include="Src\File\JSONParser.cpp" />
