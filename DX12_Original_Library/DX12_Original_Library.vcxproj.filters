@@ -510,6 +510,12 @@
     <ClInclude Include="Src\File\JSONParser.h">
       <Filter>Src\File</Filter>
     </ClInclude>
+    <ClInclude Include="Src\File\FileInternalType.h">
+      <Filter>Src\File</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\File\FileInternalConstant.h">
+      <Filter>Src\File</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Math\Vector\Vector2.cpp">

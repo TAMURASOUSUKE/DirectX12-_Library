@@ -294,6 +294,8 @@
     <ClInclude Include="Src\Facade\UIInternal.h" />
     <ClInclude Include="Src\File\CSVParser.h" />
     <ClInclude Include="Src\File\FileCrypto.h" />
+    <ClInclude Include="Src\File\FileInternalConstant.h" />
+    <ClInclude Include="Src\File\FileInternalType.h" />
     <ClInclude Include="Src\File\FileO.h" />
     <ClInclude Include="Src\File\FileSystem.h" />
     <ClInclude Include="Src\File\FileType.h" />
