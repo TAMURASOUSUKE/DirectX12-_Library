@@ -2,10 +2,11 @@
 #include <string_view>
 #include <string>
 #include <cstddef>
+#include <cstdint>
 #include "FileType.h"
 
 // JSONの1回の解析の間だけ位置と行番号を持つ
-class  JSONReader
+class JSONReader
 {
 public:
 	JSONReader(std::string_view _text, JSONDocument& _document, std::string& _error) : text{ _text }, document{ _document }, error{ _error } {}

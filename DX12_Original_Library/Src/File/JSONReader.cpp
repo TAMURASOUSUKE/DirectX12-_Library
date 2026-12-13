@@ -3,7 +3,6 @@
 #include <string>
 #include <cstdint>
 #include <charconv>
-#include <cstdint>
 #include "FileInternalConstant.h"
 #include "JSONReader.h"
 
@@ -205,7 +204,7 @@ bool JSONReader::ReadHex4(std::uint32_t& _outCode)
 	if (position + 4 > text.size()) return Fail("\\uの後ろが4けたありません");
 	std::uint32_t code{ 0 };
 
-	for (int i = 0; i < 4; i++)
+	for (int i{ 0 }; i < 4; i++)
 	{
 		const char c{ text[position + i] };
 		std::uint32_t digit{ 0 };

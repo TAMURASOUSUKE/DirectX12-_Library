@@ -5,7 +5,8 @@
 #include "JSONReader.h"
 #include "JSONParser.h"
 
-namespace {
+namespace
+{
 	// 文字列を"で囲みエスケープして足す
 	void WriteString(std::string& _out, const std::string& _value)
 	{
