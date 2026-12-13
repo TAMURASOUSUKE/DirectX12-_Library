@@ -495,6 +495,30 @@
     <ClInclude Include="Src\Collision\ClosestPointFunction.h">
       <Filter>Src\Collision</Filter>
     </ClInclude>
+    <ClInclude Include="Src\File\CSVParser.h">
+      <Filter>Src\File</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\File\FileCrypto.h">
+      <Filter>Src\File</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\File\FileSystem.h">
+      <Filter>Src\File</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\File\JSONParser.h">
+      <Filter>Src\File</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\File\FileInternalType.h">
+      <Filter>Src\File</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\File\FileInternalConstant.h">
+      <Filter>Src\File</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\File\BCryptInternalType.h">
+      <Filter>Src\File</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\File\JSONReader.h">
+      <Filter>Src\File</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Math\Vector\Vector2.cpp">
@@ -733,6 +757,21 @@
     </ClCompile>
     <ClCompile Include="Src\Collision\ClosestPointFunction.cpp">
       <Filter>Src\Collision</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\File\CSVParser.cpp">
+      <Filter>Src\File</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\File\FileCrypto.cpp">
+      <Filter>Src\File</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\File\FileSystem.cpp">
+      <Filter>Src\File</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\File\JSONParser.cpp">
+      <Filter>Src\File</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\File\JSONReader.cpp">
+      <Filter>Src\File</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
