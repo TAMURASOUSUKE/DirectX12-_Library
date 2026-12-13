@@ -244,7 +244,7 @@ bool FileSystem::LoadJSON(const char* _filePath, JSONDocument& _outDocument)
 		DEBUG_LOG_ERROR("{} FilePath : {}\n", error, _filePath);
 		return false;
 	}
-	_outDocument = document;
+	_outDocument = std::move(document);
 	return true;
 }
 
