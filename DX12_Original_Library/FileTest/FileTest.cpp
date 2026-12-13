@@ -22,14 +22,14 @@ namespace {
 		const char* emptyEncryptedPath{ "Res/EncryptedEmptyTest.bin" };
 
 		// テスト用の正しい鍵
-		File::CryptoKey correctKey{};
+		CryptoKey correctKey{};
 		for (std::size_t i = 0; i < correctKey.bytes.size(); ++i)
 		{
 			correctKey.bytes[i] = static_cast<std::uint8_t>(i + 1);
 		}
 
 		// 正しい鍵とは異なるテスト用の鍵
-		File::CryptoKey wrongKey{};
+		CryptoKey wrongKey{};
 		for (std::size_t i = 0; i < wrongKey.bytes.size(); ++i)
 		{
 			wrongKey.bytes[i] = static_cast<std::uint8_t>(0xFF - i);

@@ -2,18 +2,11 @@
 #include <string>
 #include <vector>
 #include <cstdint>
-#include <array>
 #include "../File/FileType.h"
 
 // 汎用的な外部ファイル操作機能を提供する(正常に読み込めた空のファイルを区別するために戻り値はbool)
 namespace File
 {
-	// AES-256で使用する256bit = 32byteのカギ
-	struct CryptoKey
-	{
-		std::array<std::uint8_t, 32> bytes{};
-	};
-
 	// UTF-8テキストファイルをすべて読み込む
 	bool ReadAllText(const char* _filePath, std::string& _outText);
 	// UTF-8テキストファイルを上書き保存する
