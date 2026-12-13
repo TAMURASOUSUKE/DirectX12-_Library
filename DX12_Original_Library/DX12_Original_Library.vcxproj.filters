@@ -513,7 +513,7 @@
     <ClInclude Include="Src\File\FileInternalConstant.h">
       <Filter>Src\File</Filter>
     </ClInclude>
-    <ClInclude Include="BCryptInternalType.h">
+    <ClInclude Include="Src\File\BCryptInternalType.h">
       <Filter>Src\File</Filter>
     </ClInclude>
   </ItemGroup>

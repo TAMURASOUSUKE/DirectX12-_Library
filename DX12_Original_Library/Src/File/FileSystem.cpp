@@ -5,18 +5,9 @@
 #include <utility>
 #include "../Core/TextEncoding.h"
 #include "../Debug/DebugLogs.h"
+#include "CSVParser.h"
+#include "FileCrypto.h"
 #include "FileSystem.h"
-
-bool FileSystem::Setup()
-{
-	isInitialized = true;
-	return true;
-}
-
-void FileSystem::Shutdown()
-{
-	isInitialized = false;
-}
 
 bool FileSystem::ReadAllText(const char* _filePath, std::string& _outText)
 {
@@ -222,3 +213,55 @@ bool FileSystem::WriteAllBytes(const char* _filePath, const std::vector<std::uin
 	return true;
 }
 
+bool FileSystem::LoadCSV(const char* _filePath, CSVTable& _outTable)
+{
+	// CSVファイルをUTF-8テキストとして読み込む
+	std::string text{};
+	if (!ReadAllText(_filePath, text)) return false; // ログは関数内で出している
+
+	// 部品に解析を任せる
+	std::string error{};
+	if (!CSVParser::Parse(text, _outTable, error))
+	{
+		DEBUG_LOG_ERROR("{} FilePath : {}\n", error, _filePath);
+		return false;
+	}
+	return true;
+}
+
+bool FileSystem::WriteEncryptedBytes(const char* _filePath, const std::vector<std::uint8_t>& _plainBytes, const CryptoKey& _key)
+{
+	// 暗号処理前にパス検査
+	if (!_filePath || _filePath[0] == '\0')
+	{
+		DEBUG_LOG_ERROR("WriteEncryptedBytesに空のファイルパスが渡されました\n");
+		return false;
+	}
+
+	// 暗号の計算は部品へ任せる
+	std::vector<std::uint8_t> encryptedFile{};
+	std::string error{};
+	if (!FileCrypto::Encrypt(_plainBytes, _key, encryptedFile, error))
+	{
+		DEBUG_LOG_ERROR("{} FilePath : {}\n", error, _filePath);
+		return false;
+	}
+	// 実際のファイル保存とアトミック置換は存関数へ任せる
+	return WriteAllBytes(_filePath, encryptedFile);
+}
+
+bool FileSystem::ReadEncryptedBytes(const char* _filePath, const CryptoKey& _key, std::vector<std::uint8_t>& _outPlainBytes)
+{
+	// 暗号ファイル全体をバイト列として読む
+	std::vector<std::uint8_t> encryptedFile{};
+	if (!ReadAllBytes(_filePath, encryptedFile)) return false;
+
+	// 検査と復号は部品へ任せる
+	std::string error{};
+	if (!FileCrypto::Decrypt(encryptedFile, _key, _outPlainBytes, error))
+	{
+		DEBUG_LOG_ERROR("{} FilePath : {}\n", error, _filePath);
+		return false;
+	}
+	return true;
+}

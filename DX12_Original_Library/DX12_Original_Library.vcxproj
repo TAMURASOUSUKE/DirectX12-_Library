@@ -228,7 +228,6 @@
     </FxCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="BCryptInternalType.h" />
     <ClInclude Include="Src\Animation\AnimationSystem.h" />
     <ClInclude Include="Src\Collision\ClosestPointFunction.h" />
     <ClInclude Include="Src\Collision\Collider.h" />
@@ -293,6 +292,7 @@
     <ClInclude Include="Src\Facade\TSLib.h" />
     <ClInclude Include="Src\Facade\UI.h" />
     <ClInclude Include="Src\Facade\UIInternal.h" />
+    <ClInclude Include="Src\File\BCryptInternalType.h" />
     <ClInclude Include="Src\File\CSVParser.h" />
     <ClInclude Include="Src\File\FileCrypto.h" />
     <ClInclude Include="Src\File\FileInternalConstant.h" />
