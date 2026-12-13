@@ -228,6 +228,7 @@
     </FxCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="Src\AI\AIType.h" />
     <ClInclude Include="Src\Animation\AnimationSystem.h" />
     <ClInclude Include="Src\Collision\ClosestPointFunction.h" />
     <ClInclude Include="Src\Collision\Collider.h" />
@@ -240,6 +241,9 @@
     <ClInclude Include="Src\Component\Shadow.h" />
     <ClInclude Include="Src\Component\Transform.h" />
     <ClInclude Include="Src\Core\Handle\AnimInstanceHandle.h" />
+    <ClInclude Include="Src\Core\Handle\BehaviorTreeAgentHandle.h" />
+    <ClInclude Include="Src\Core\Handle\BehaviorTreeHandle.h" />
+    <ClInclude Include="Src\Core\Handle\BlackboradHandle.h" />
     <ClInclude Include="Src\Core\Handle\BodyHandle.h" />
     <ClInclude Include="Src\Core\Handle\TriangleMeshHandle.h" />
     <ClInclude Include="Src\Core\Handle\HeightFieldHandle.h" />
