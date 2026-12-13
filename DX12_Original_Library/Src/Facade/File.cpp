@@ -1,7 +1,8 @@
 #include "../File/FileSystem.h"
 #include "File.h"
 
-namespace {
+namespace
+{
 	FileSystem fileSystem{};
 }
 
