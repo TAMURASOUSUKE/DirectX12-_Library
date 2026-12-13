@@ -18,3 +18,5 @@ constexpr std::size_t GCM_TAG_SIZE{ 16 };
 constexpr std::size_t ENCRYPTED_HEADER_SIZE{ 16 };
 // NonceとTagを含めた暗号文本体の開始位置
 constexpr std::size_t ENCRYPTED_PAYLOAD_OFFSET{ ENCRYPTED_HEADER_SIZE + GCM_NONCE_SIZE + GCM_TAG_SIZE };
+// JSONの入れ子の上限
+constexpr int MAX_DEPTH{ 64 };

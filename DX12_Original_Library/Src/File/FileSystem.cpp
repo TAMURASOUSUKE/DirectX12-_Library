@@ -246,7 +246,7 @@ bool FileSystem::WriteEncryptedBytes(const char* _filePath, const std::vector<st
 		DEBUG_LOG_ERROR("{} FilePath : {}\n", error, _filePath);
 		return false;
 	}
-	// 実際のファイル保存とアトミック置換は存関数へ任せる
+	// 実際のファイル保存とアトミック置換は既存関数へ任せる
 	return WriteAllBytes(_filePath, encryptedFile);
 }
 
