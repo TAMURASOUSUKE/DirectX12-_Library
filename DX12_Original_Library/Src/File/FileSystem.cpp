@@ -6,6 +6,7 @@
 #include "../Core/TextEncoding.h"
 #include "../Debug/DebugLogs.h"
 #include "CSVParser.h"
+#include "JSONParser.h"
 #include "FileCrypto.h"
 #include "FileSystem.h"
 
@@ -227,6 +228,37 @@ bool FileSystem::LoadCSV(const char* _filePath, CSVTable& _outTable)
 		return false;
 	}
 	return true;
+}
+
+bool FileSystem::LoadJSON(const char* _filePath, JSONDocument& _outDocument)
+{
+	// JSONファイルをUTF-8テキストとして読み込む
+	std::string text{};
+	if (!ReadAllText(_filePath, text)) return false; // ログは関数内で出している
+
+	// 部品に解析を任せる
+	std::string error{};
+	JSONDocument document{};
+	if (!JSONParser::Parse(text, document, error))
+	{
+		DEBUG_LOG_ERROR("{} FilePath : {}\n", error, _filePath);
+		return false;
+	}
+	_outDocument = document;
+	return true;
+}
+
+bool FileSystem::WriteJSON(const char* _filePath, const JSONDocument& _document)
+{
+	// 戻される用のテキスト
+	std::string text{};
+	std::string error{};
+	if (!JSONParser::Stringify(_document, text, error))
+	{
+		DEBUG_LOG_ERROR("{} FilePath : {}\n", error, _filePath);
+		return false;
+	}
+	return WriteAllText(_filePath, text);
 }
 
 bool FileSystem::WriteEncryptedBytes(const char* _filePath, const std::vector<std::uint8_t>& _plainBytes, const CryptoKey& _key)

@@ -516,6 +516,9 @@
     <ClInclude Include="Src\File\BCryptInternalType.h">
       <Filter>Src\File</Filter>
     </ClInclude>
+    <ClInclude Include="Src\File\JSONReader.h">
+      <Filter>Src\File</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Math\Vector\Vector2.cpp">
@@ -765,6 +768,9 @@
       <Filter>Src\File</Filter>
     </ClCompile>
     <ClCompile Include="Src\File\JSONParser.cpp">
+      <Filter>Src\File</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\File\JSONReader.cpp">
       <Filter>Src\File</Filter>
     </ClCompile>
   </ItemGroup>

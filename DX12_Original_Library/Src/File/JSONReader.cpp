@@ -2,6 +2,8 @@
 #include <system_error>
 #include <string>
 #include <cstdint>
+#include <charconv>
+#include <cstdint>
 #include "FileInternalConstant.h"
 #include "JSONReader.h"
 
@@ -28,7 +30,7 @@ namespace
 		// 絵文字など番号が 0x10000 以上の 4byte 文字
 		else
 		{
-			_out += static_cast<char>(0xF0 | (_code >> 18)); // 下位18ビットを捨てて3byte文字の先頭目印付のバイト列と合わせる
+			_out += static_cast<char>(0xF0 | (_code >> 18)); // 下位18ビットを捨てて4byte文字の先頭目印付のバイト列と合わせる
 			_out += static_cast<char>(0x80 | ((_code >> 12) & 0x3F)); // 12ビットを捨ててマスクをかけて下位6bitを切り出して先頭が10のバイト列と合わせる
 			_out += static_cast<char>(0x80 | ((_code >> 6) & 0x3F)); // 6ビットを捨ててマスクをかけて下位6bitを切り出して先頭が10のバイト列と合わせる
 			_out += static_cast<char>(0x80 | (_code & 0x3F));// マスクをかけて下位6bitを切り出して先頭が10のバイト列と合わせる
@@ -129,6 +131,8 @@ bool JSONReader::ReadObject(int _parent, std::string_view _key, int _depth)
 		if (position >= text.size() || text[position] != ':') return Fail("名前の後ろに:がありません");
 		position++;
 		SkipSpace();
+		if (!ReadValue(self, key, _depth + 1)) return false; // 名前の後ろの値を読む 親は今作ったObject 名前は今読んだkey 深さは1つ深い
+		SkipSpace(); // 値の後ろの空白を飛ばして,か}を見られるようにする
 		if (position >= text.size()) return Fail("}で閉じられていません");
 		if (text[position] == ',') { position++; continue; }
 		if (text[position] == '}') { position++; return true; }

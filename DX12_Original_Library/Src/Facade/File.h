@@ -17,6 +17,10 @@ namespace File
 	bool WriteAllBytes(const char* _filePath, const std::vector<std::uint8_t>& _bytes);
 	// CSVをヘッダーと行データに分解して読み込む
 	bool LoadCSV(const char* _filePath, CSVTable& _outTable);
+	// JSONを読み込み独自の型に分解して読み込む
+	bool LoadJSON(const char* _filePath, JSONDocument& _outDocument);
+	// JSONに書き込む
+	bool WriteJSON(const char* _filePath, const JSONDocument& _document);
 	// 平文を暗号化してファイルへ保存する
 	bool WriteEncryptedBytes(const char* _filePath, const std::vector<std::uint8_t>& _plainBytes, const CryptoKey& _key);
 	// 暗号化ファイルを読み込み認証後に復号する

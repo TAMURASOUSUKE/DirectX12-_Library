@@ -36,7 +36,7 @@ private:
 	// 数値の種類を読む
 	bool ReadNumber(int _parent, std::string_view _key);
 
-	// \uの後ろの16進の4桁を読む
+	// 非ASCIIなどの\uの後ろの16進の4桁で表される文字を読む
 	bool ReadHex4(std::uint32_t& _outCode);
 
 	// 文字列を読む
