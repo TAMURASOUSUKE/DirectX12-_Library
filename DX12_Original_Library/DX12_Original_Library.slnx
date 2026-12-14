@@ -6,6 +6,9 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
+  <Project Path="AITest/AITest.vcxproj" Id="f341996b-2251-4144-a69f-6addd8ba7028">
+    <BuildType Solution="Profile|*" Project="Release" />
+  </Project>
   <Project Path="CollisionTest/CollisionTest.vcxproj" Id="872ddec4-16e6-485f-91ad-de111e6e3457">
     <BuildType Solution="Profile|*" Project="Release" />
   </Project>
