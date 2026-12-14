@@ -1,3 +1,4 @@
+#pragma once
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -46,7 +47,7 @@ struct BehaviorCondition
 {
 	bool isEnabled{ false }; // 条件がついているか
 	BehaviorScopeKind scope{ BehaviorScopeKind::Own }; // どちらのBBを見るか
-	int ley{ -1 }; // Ownなら自分用のキーの番号 sharedなら木のsharedKeysの番号
+	int key{ -1 }; // Ownなら自分用のキーの番号 sharedなら木のsharedKeysの番号
 	BehaviorCompareKind compare{ BehaviorCompareKind::Equal }; // 比べ方
 	BlackboardValue value{}; // 比べる相手の値
 	BehaviorAbortKind abort{ BehaviorAbortKind::None }; // 条件が変わった時の中断の仕方

@@ -7,7 +7,8 @@
 
 // Blackboardの内部だけで使う型を定義(ユーザーに公開しない)
 
-using BlackboardValue = std::variant<bool, float, Vector3>; // BBにおける値
+// BBにおける値
+using BlackboardValue = std::variant<bool, float, Vector3>; 
 
 // キーの名前と初期値の並び
 struct BlackboardLayoutData

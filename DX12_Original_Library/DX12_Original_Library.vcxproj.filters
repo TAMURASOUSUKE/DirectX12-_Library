@@ -534,9 +534,6 @@
     <ClInclude Include="Src\Core\Handle\BehaviorAgentHandle.h">
       <Filter>Src\AI</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Core\Handle\BlackboardHandle.h">
-      <Filter>Src\AI</Filter>
-    </ClInclude>
     <ClInclude Include="Src\AI\BlackboardInternalType.h">
       <Filter>Src\AI</Filter>
     </ClInclude>
@@ -545,6 +542,18 @@
     </ClInclude>
     <ClInclude Include="Src\AI\BlackboardSystem.h">
       <Filter>Src\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\AI\BehaviorTreeInternalType.h">
+      <Filter>Src\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\AI\BehaviorTreeLoader.h">
+      <Filter>Src\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\AI\BehaviorTreeRunner.h">
+      <Filter>Src\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Core\Handle\BlackboardHandle.h">
+      <Filter>Src\Core\Handle</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -804,6 +813,12 @@
       <Filter>Src\AI</Filter>
     </ClCompile>
     <ClCompile Include="Src\AI\BlackboardSystem.cpp">
+      <Filter>Src\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\AI\BehaviorTreeLoader.cpp">
+      <Filter>Src\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\AI\BehaviorTreeRunner.cpp">
       <Filter>Src\AI</Filter>
     </ClCompile>
   </ItemGroup>
