@@ -233,6 +233,7 @@
     <ClInclude Include="Src\AI\BehaviorTreeInternalType.h" />
     <ClInclude Include="Src\AI\BehaviorTreeLoader.h" />
     <ClInclude Include="Src\AI\BehaviorTreeRunner.h" />
+    <ClInclude Include="Src\AI\BehaviorTreeSystem.h" />
     <ClInclude Include="Src\AI\BlackboardInternalType.h" />
     <ClInclude Include="Src\AI\BlackboardLoader.h" />
     <ClInclude Include="Src\AI\BlackboardSystem.h" />
@@ -397,6 +398,7 @@
   <ItemGroup>
     <ClCompile Include="Src\AI\BehaviorTreeLoader.cpp" />
     <ClCompile Include="Src\AI\BehaviorTreeRunner.cpp" />
+    <ClCompile Include="Src\AI\BehaviorTreeSystem.cpp" />
     <ClCompile Include="Src\AI\BlackboardLoader.cpp" />
     <ClCompile Include="Src\AI\BlackboardSystem.cpp" />
     <ClCompile Include="Src\Animation\AnimationSystem.cpp" />

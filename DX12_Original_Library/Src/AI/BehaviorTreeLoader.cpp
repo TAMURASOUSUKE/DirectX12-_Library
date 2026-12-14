@@ -261,7 +261,7 @@ bool BehaviorTreeLoader::Load(const JSONDocument& _document, const BlackboardLay
 
 	// 一時的にな木へ組み立てて全部成功した時だけ出力へ移す
 	BehaviorTreeData tree{};
-	if (BuildNode(_document, rootIndex, -1, 0, _layout, _actions, tree, _outError)) return false;
+	if (BuildNode(_document, rootIndex, -1, 0, _layout, _actions, tree, _outError) < 0) return false;
 	_outTree = tree;
 	return true;
 }
