@@ -20,6 +20,9 @@ void BehaviorTreeSystem::Setup(BlackboardSystem* _blackboardSystem)
 
 void BehaviorTreeSystem::Shutdown()
 {
+	treeSlots.clear();
+	agentSlots.clear();
+	actions.clear();
 	while (!treeFreeList.empty())
 	{
 		treeFreeList.pop();
@@ -28,9 +31,6 @@ void BehaviorTreeSystem::Shutdown()
 	{
 		agentFreeList.pop();
 	}
-	treeSlots.clear();
-	agentSlots.clear();
-	actions.clear();
 	blackboardSystem = nullptr;
 }
 

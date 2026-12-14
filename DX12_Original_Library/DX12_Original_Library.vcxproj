@@ -283,6 +283,8 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
     </ClInclude>
     <ClInclude Include="Src\External\cgltf.h" />
+    <ClInclude Include="Src\Facade\AI.h" />
+    <ClInclude Include="Src\Facade\AIInternal.h" />
     <ClInclude Include="Src\Facade\Collision.h" />
     <ClInclude Include="Src\Facade\Compute.h" />
     <ClInclude Include="Src\Facade\ComputeInternal.h" />
@@ -412,6 +414,7 @@
     <ClCompile Include="Src\Debug\FrameDebugOverlay.cpp" />
     <ClCompile Include="Src\Debug\FrameDebugSystem.cpp" />
     <ClCompile Include="Src\External\CgltfEnable.cpp" />
+    <ClCompile Include="Src\Facade\AI.cpp" />
     <ClCompile Include="Src\Facade\Collision.cpp" />
     <ClCompile Include="Src\Facade\Compute.cpp" />
     <ClCompile Include="Src\Facade\Debug.cpp" />
