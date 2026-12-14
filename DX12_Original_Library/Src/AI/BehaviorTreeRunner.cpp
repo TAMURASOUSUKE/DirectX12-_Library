@@ -110,6 +110,15 @@ namespace
 		}
 		return false;
 	}
+
+	// 行動の関数を呼ぶ
+	BehaviorStatus CallAction(const BehaviorNode& _node, const std::vector<BehaviorAction>& _actions, const BehaviorActionContext& _context, bool _isAborted)
+	{
+		// 渡された情報を写して中断の合図だけを書き換える
+		BehaviorActionContext context{ _context };
+		context.isAborted = _isAborted;
+		return _actions[_node.action].function(context);
+	}
 }
 
 void BehaviorTreeRunner::Update(const BehaviorTreeData& _tree, BehaviorAgentData& _agent, const BlackboardData& _blackboard, const BlackboardData* _sharedBlackboard,
