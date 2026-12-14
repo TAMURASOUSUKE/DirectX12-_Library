@@ -228,7 +228,11 @@
     </FxCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="Src\AI\AIInternalConstant.h" />
     <ClInclude Include="Src\AI\AIType.h" />
+    <ClInclude Include="Src\AI\BlackboardInternalType.h" />
+    <ClInclude Include="Src\AI\BlackboardLoader.h" />
+    <ClInclude Include="Src\AI\BlackboardSystem.h" />
     <ClInclude Include="Src\Animation\AnimationSystem.h" />
     <ClInclude Include="Src\Collision\ClosestPointFunction.h" />
     <ClInclude Include="Src\Collision\Collider.h" />
@@ -241,9 +245,9 @@
     <ClInclude Include="Src\Component\Shadow.h" />
     <ClInclude Include="Src\Component\Transform.h" />
     <ClInclude Include="Src\Core\Handle\AnimInstanceHandle.h" />
-    <ClInclude Include="Src\Core\Handle\BehaviorTreeAgentHandle.h" />
+    <ClInclude Include="Src\Core\Handle\BehaviorAgentHandle.h" />
     <ClInclude Include="Src\Core\Handle\BehaviorTreeHandle.h" />
-    <ClInclude Include="Src\Core\Handle\BlackboradHandle.h" />
+    <ClInclude Include="Src\Core\Handle\BlackboardHandle.h" />
     <ClInclude Include="Src\Core\Handle\BodyHandle.h" />
     <ClInclude Include="Src\Core\Handle\TriangleMeshHandle.h" />
     <ClInclude Include="Src\Core\Handle\HeightFieldHandle.h" />
@@ -388,6 +392,8 @@
     <ClInclude Include="Src\Window\Window.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Src\AI\BlackboardLoader.cpp" />
+    <ClCompile Include="Src\AI\BlackboardSystem.cpp" />
     <ClCompile Include="Src\Animation\AnimationSystem.cpp" />
     <ClCompile Include="Src\Collision\ClosestPointFunction.cpp" />
     <ClCompile Include="Src\Collision\CollisionSystem.cpp" />

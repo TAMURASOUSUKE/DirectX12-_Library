@@ -6,7 +6,7 @@ class AnimationSystem;
 class UIButtonSystem;
 class VFXPlaySystem;
 class PhysicsSystem;
-class BlackboradSystem;
+class BlackboardSystem;
 class BehaviorTreeSystem;
 
 // 必要なものだけが生成できるアクセス用の鍵を作る
@@ -21,6 +21,6 @@ private:
 	friend class UIButtonSystem;
 	friend class VFXPlaySystem;
 	friend class PhysicsSystem;
-	friend class BlackboradSystem;
+	friend class BlackboardSystem;
 	friend class BehaviorTreeSystem;
 };
