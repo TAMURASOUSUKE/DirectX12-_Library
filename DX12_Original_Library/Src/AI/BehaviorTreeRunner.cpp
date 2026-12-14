@@ -124,5 +124,96 @@ namespace
 void BehaviorTreeRunner::Update(const BehaviorTreeData& _tree, BehaviorAgentData& _agent, const BlackboardData& _blackboard, const BlackboardData* _sharedBlackboard,
 	const std::vector<BehaviorAction>& _actions, const BehaviorActionContext& _context)
 {
+	if (_tree.nodes.empty()) return;
+	
+	int node{ 0 }; // 今扱っているノード(実行中の行動が無ければRootから)
+	bool isEntering{ true }; // trueならnodeヘこれから入る falseならnodeが終わってstatusを親へ伝える
+	BehaviorStatus status{ BehaviorStatus::Failure }; // 終わったノードの結果
 
+	const int runningNode{ _agent.runningNode };
+	// 実行中の行動があってどちらかのBBが書き換えられた時だけ見張りの条件を調べる
+	const bool isOwnChanged{ _blackboard.changeCount != _agent.seenCount };
+	const bool isSharedChanged{ _sharedBlackboard && _sharedBlackboard->changeCount != _agent.sharedSeenCount };
+
+	bool isAborted{ false };
+	if (runningNode >= 0 && (isOwnChanged || isSharedChanged)) isAborted = FindAbort(_tree, _agent, _blackboard, _sharedBlackboard, node, isEntering);
+
+	// ここまでの書き換えを見た事にする この後に呼ぶ行動が書いた分は次の更新で調べるので行動を呼ぶ前に覚える
+	_agent.seenCount = _blackboard.changeCount;
+	if (_sharedBlackboard) _agent.sharedSeenCount = _sharedBlackboard->changeCount;
+
+	if (runningNode >= 0)
+	{
+		_agent.runningNode = -1;
+		if (isAborted)
+		{
+			// 中断された行動へ後片付けの合図を送る
+			CallAction(_tree.nodes[runningNode], _actions, _context, true);
+		}
+		else
+		{
+			// 中断が無ければ木を上から調べ直さず実行中の行動だけを呼ぶ
+			status = CallAction(_tree.nodes[runningNode], _actions, _context, false);
+			if (status == BehaviorStatus::Running)
+			{
+				_agent.runningNode = runningNode;
+				return;
+			}
+			// 行動が終わったのでその結果を親へ伝える所から続ける
+			node = runningNode;
+			isEntering = false;
+		}
+	}
+
+	// 再帰を使わずにノードの番号と入り方の2つだけで木をたどる
+	while (true)
+	{
+		const BehaviorNode& current{ _tree.nodes[node] };
+		if (isEntering)
+		{
+			// 条件がついていて成り立たないなら中へ入らず失敗として伝える
+			if (current.condition.isEnabled && !EvaluateCondition(current.condition, _agent, _blackboard, _sharedBlackboard))
+			{
+				status = BehaviorStatus::Failure;
+				isEntering = false;
+				continue;
+			}
+			if (current.kind == BehaviorNodeKind::Action)
+			{
+				status = CallAction(current, _actions, _context, false);
+				// まだ続くなら位置を覚えて今回の更新を終える
+				if (status == BehaviorStatus::Running)
+				{
+					_agent.runningNode = node;
+					return;
+				}
+				isEntering = false;
+				continue;
+			}
+			// 子の無いSelectorは試す物が無いので失敗 子の無いSequenceは失敗した子が無いので成功
+			if (current.firstChild < 0)
+			{
+				status = current.kind == BehaviorNodeKind::Selector ? BehaviorStatus::Failure : BehaviorStatus::Success;
+				isEntering = false;
+				continue;
+			}
+			node = current.firstChild; // 最初の子へ入る
+			continue;
+		}
+
+		// ここからはnodeが終わった後の処理 根が終わったら今回の更新は終わり
+		if (current.parent < 0) return;
+
+		// Selectorは子が成功したら終わり Sequenceは子が失敗したら終わり
+		const bool isSelector{ _tree.nodes[current.parent].kind == BehaviorNodeKind::Selector };
+		const bool isParentFinished{ isSelector ? status == BehaviorStatus::Success : status == BehaviorStatus::Failure };
+		// 親が終わるか次の兄弟がいないなら親へ上がる
+		if (isParentFinished || current.nextSibling < 0)
+		{
+			node = current.parent;
+			continue;
+		}
+		node = current.nextSibling; // 次の兄弟へ入る
+		isEntering = true;
+	}
 }
