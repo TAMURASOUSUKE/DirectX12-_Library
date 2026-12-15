@@ -62,7 +62,7 @@ namespace
 	bool FindAbort(const BehaviorTreeData& _tree, const BehaviorAgentData& _agent, const BlackboardData& _blackboard, const BlackboardData* _sharedBlackboard, 
 		int& _outNode, bool& _outIsEntering)
 	{
-		// 実行中の行動かた親をたどってRootまでの道を作る 下から上の順に入る
+		// 実行中の行動から親をたどってRootまでの道を作る 下から上の順に入る
 		std::array<int, MAX_BEHAVIOR_DEPTH> path{};
 		int pathCount{ 0 };
 		// 今実行中のノードから親までたどる条件
