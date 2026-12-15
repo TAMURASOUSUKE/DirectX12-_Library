@@ -1363,12 +1363,15 @@ TestResult RunPhysicsTests()
 		constexpr float ROLLING_SPEED_TOLERANCE{ 0.4f }; // 転がりの速さの許す誤差
 		constexpr float ROLLED_MAX{ 0.9f }; // 上向きの軸が一度でもこれより傾けば回ったとみなす
 
+		// 箱が全部起きている最後のStepの接触の行(眠ったBodyの行は無くなるので 眠る前に写しておく)
+		std::vector<BodyToBodyResult> awakeContacts{};
+
 		// 2つのBodyの間の接触の行を数え 接触点の平均の位置を返す
-		const auto collectContacts = [](BodyHandle _bodyA, BodyHandle _bodyB, Vector3& _outAverage)
+		const auto collectContacts = [&awakeContacts](BodyHandle _bodyA, BodyHandle _bodyB, Vector3& _outAverage)
 			{
 				int count{ 0 };
 				Vector3 sum{ Vector3::Zero };
-				for (const BodyToBodyResult& contact : Physics::GetContacts())
+				for (const BodyToBodyResult& contact : awakeContacts)
 				{
 					const bool isPair{ (contact.bodyA == _bodyA && contact.bodyB == _bodyB) || (contact.bodyA == _bodyB && contact.bodyB == _bodyA) };
 					if (!isPair) continue;
@@ -1379,9 +1382,9 @@ TestResult RunPhysicsTests()
 				return count;
 			};
 		// 接触の行で _first がA側(番号が小さい側)に入っているか
-		const auto isContactBodyA = [](BodyHandle _first, BodyHandle _second)
+		const auto isContactBodyA = [&awakeContacts](BodyHandle _first, BodyHandle _second)
 			{
-				for (const BodyToBodyResult& contact : Physics::GetContacts())
+				for (const BodyToBodyResult& contact : awakeContacts)
 				{
 					if (contact.bodyA == _first && contact.bodyB == _second) return true;
 				}
@@ -1448,6 +1451,11 @@ TestResult RunPhysicsTests()
 		{
 			Physics::Step(Time::FixedDeltaTime());
 			rollingUprightMin = (std::min)(rollingUprightMin, getUpright(rollingSphere));
+
+			// 4つの箱のどれかが眠ったら写すのを止める
+			if (Physics::IsSleeping(boxSecond) || Physics::IsSleeping(boxFirst) || Physics::IsSleeping(edgeBox) || Physics::IsSleeping(meshBox)) continue;
+			const std::span<const BodyToBodyResult> contacts{ Physics::GetContacts() };
+			awakeContacts.assign(contacts.begin(), contacts.end());
 		}
 
 		// 条件1
@@ -1477,7 +1485,7 @@ TestResult RunPhysicsTests()
 		Vector3 averageEdge{ Vector3::Zero };
 		const int rowCountEdge{ collectContacts(floorFirst, edgeBox, averageEdge) };
 		float edgePointMaxX{ -std::numeric_limits<float>::infinity() }; // 接触点のうち いちばん +X にある点
-		for (const BodyToBodyResult& contact : Physics::GetContacts())
+		for (const BodyToBodyResult& contact : awakeContacts)
 		{
 			if (contact.bodyA != edgeBox && contact.bodyB != edgeBox) continue;
 			edgePointMaxX = (std::max)(edgePointMaxX, contact.shapeToShapeResult.points[0].worldPosition.x);
@@ -1965,7 +1973,7 @@ void DrawHitFieldTriangle(const Vector3& _worldPosition, Vector4 _color)
 }
 
 // 絞り込みを通したSweepだけを見る画面にするか(falseにすると元の画面のテストへ戻る)
-constexpr bool IS_QUERY_VIEW_ONLY{ true };
+constexpr bool IS_QUERY_VIEW_ONLY{ false };
 
 // 絞り込みを通したSweepだけを見る画面 動かないBodyを並べて動かす形が木へ聞く箱と重なるBodyだけ色を変える(組み立てはAIが書いた)
 // 動かす形はMoveCharacterで動かすので並べた球と床にぶつかる 白い形から伸びる線はGで選んだ向きへのSweep
