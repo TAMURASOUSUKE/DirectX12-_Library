@@ -1730,6 +1730,23 @@ std::vector<TestBody> MakeTestBodies()
 	pushSphereDesc.friction = 0.6f;
 	bodies.push_back({ "Pushable Sphere", pushSphereDesc, { 0.3f, 1.0f, 0.4f, 1.0f } });
 
+	// 段を登る確かめに使う階段(1段0.2 奥行き0.6)と 高い箱(0.6)
+	constexpr int STAIR_COUNT{ 4 }; // 段の数
+	constexpr float STAIR_HEIGHT{ 0.2f }; // 1段の高さ
+	constexpr float STAIR_DEPTH{ 0.6f }; // 1段の奥行き
+	for (int i = 0; i < STAIR_COUNT; i++)
+	{
+		const float halfHeight{ STAIR_HEIGHT * static_cast<float>(i + 1) * 0.5f };
+		BodyDesc stairDesc{};
+		stairDesc.shapeData = Box{ Vector3::Zero, { 1.5f, halfHeight, STAIR_DEPTH * 0.5f } };
+		stairDesc.position = { -2.0f, halfHeight, 18.0f + STAIR_DEPTH * static_cast<float>(i) };
+		bodies.push_back({ "Static Stair", stairDesc, { 0.7f, 0.7f, 0.9f, 1.0f } });
+	}
+	BodyDesc highStepDesc{};
+	highStepDesc.shapeData = Box{ Vector3::Zero, { 1.5f, 0.3f, 1.0f } };
+	highStepDesc.position = { 2.0f, 0.3f, 18.5f };
+	bodies.push_back({ "Static High Step", highStepDesc, { 0.9f, 0.4f, 0.4f, 1.0f } });
+
 	return bodies;
 }
 
@@ -2268,6 +2285,9 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	characterPushDesc.motionType = MotionType::Kinematic;
 	const BodyHandle characterPushBody{ Physics::CreateBody(characterPushDesc) };
 	characterSetting.ignoreBody = characterPushBody; // 自分の押すBodyを壁として調べない
+	constexpr std::array<float, 3> CHARACTER_STEP_HEIGHTS{ 0.3f, 0.6f, 0.0f }; // Cキーで切り替える登れる段の高さ(0は段を登る処理をしない)
+	int characterStepHeightIndex{ 0 }; // 今使っている段の高さの番号
+	characterSetting.stepHeight = CHARACTER_STEP_HEIGHTS[characterStepHeightIndex];
 	bool isStayLogEnabled{ false }; // 触れ続けている通知を出してログへ書くか(毎Step出るので普段は切る)
 
 	// 注視点の周りを回るカメラ(注視点はキーで動かせる)
@@ -2342,6 +2362,13 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 			const Vector3 moveRight{ yawRotation.RotateVector(Vector3::Right) };
 			const float deltaTime{ (std::min)(Time::DeltaTime(), CHARACTER_MAX_DELTA_TIME) };
 
+			// 登れる段の高さを切り替える
+			if (Input::IsKeyPushed(KeyCode::Button::C))
+			{
+				characterStepHeightIndex = (characterStepHeightIndex + 1) % static_cast<int>(CHARACTER_STEP_HEIGHTS.size());
+				characterSetting.stepHeight = CHARACTER_STEP_HEIGHTS[characterStepHeightIndex];
+				DEBUG_LOG("登れる段の高さ : {}\n", characterSetting.stepHeight);
+			}
 			const bool isSettingKeyPushed{ Input::IsKeyPushed(KeyCode::Button::F) || Input::IsKeyPushed(KeyCode::Button::V) || Input::IsKeyPushed(KeyCode::Button::B) };
 			if (Input::IsKeyPushed(KeyCode::Button::F))
 			{

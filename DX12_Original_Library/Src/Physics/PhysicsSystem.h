@@ -161,6 +161,12 @@ private:
 	// かたまりの代表の番号を返す(たどった道は短くつなぎ直す)
 	int FindIslandRoot(int _index);
 
+	// カプセルを動かし 面に当たったら沿って進めて動けた量を返す
+	Vector3 SlideCharacter(const Capsule& _capsule, Vector3 _move, const CharacterMoveSetting& _setting, bool& _isCeilingHit, bool& _isWallHit, Vector3& _supportNormal);
+
+	// カプセルを上 横 下の順に動かして段を登る 登れない時はfalseを返し引数を書き換えない
+	bool StepCharacter(const Capsule& _capsule, Vector3 _move, const CharacterMoveSetting& _setting, Vector3& _moved, Vector3& _groundNormal, bool& _isCeilingHit);
+
 private:
 	std::vector<BodySlot> slots{}; // bodyの台帳
 	std::stack<int> freeList{}; // 再利用できる番号

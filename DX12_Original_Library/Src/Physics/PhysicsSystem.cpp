@@ -1397,7 +1397,8 @@ bool PhysicsSystem::MoveCharacter(const Capsule& _capsule, Vector3 _move, const 
 		DEBUG_LOG_ERROR("MoveCharacterに渡す形状が不正です\n");
 		return false;
 	}
-	if (_setting.skinWidth < 0.0f || _setting.groundProbeDistance <= 0.0f || _setting.upDirection.LengthSquared() <= Math::EPSILON * Math::EPSILON)
+	// if (_setting.skinWidth < 0.0f || _setting.groundProbeDistance <= 0.0f || _setting.upDirection.LengthSquared() <= Math::EPSILON * Math::EPSILON)
+	if (_setting.skinWidth < 0.0f || _setting.stepHeight < 0.0f ||  _setting.groundProbeDistance <= 0.0f || _setting.upDirection.LengthSquared() <= Math::EPSILON * Math::EPSILON)
 	{
 		DEBUG_LOG_ERROR("MoveCharacterに渡す設定が不正です\n");
 		return false;
@@ -1406,69 +1407,13 @@ bool PhysicsSystem::MoveCharacter(const Capsule& _capsule, Vector3 _move, const 
 	const Vector3 up{ Vector3::Normalized(_setting.upDirection) };
 	const float groundNormalUp{ std::cos(_setting.slopeLimit) }; // 地面とみなす法線が上へ向く量の下限
 	const float walkableNormalUp{ _setting.isSlopeLimitEnabled ? groundNormalUp : Math::EPSILON }; 	// 歩ける地面とみなす下限(坂の制限を使わない時は 少しでも上を向いた面を地面とみなす)
-	Vector3 moved{ Vector3::Zero }; // ここまで動いた量
-	Vector3 remaining{ _move }; // まだ動いていない量
-	Vector3 previousNormal{ Vector3::Zero }; // 一つ前に沿わせた面の法線
-	bool hasPreviousNormal{ false }; // 一つ前に沿わせた面があるか
+	
+	bool isWallHit{ false }; // 歩けない面に当たったか
+	Vector3 supportNormal{ Vector3::Zero }; // 動く間に支えた面の法線
+	Vector3 moved{ SlideCharacter(_capsule, _move, _setting, _result.isCeilingHit, isWallHit, supportNormal) }; // 動いた量
 
-	for (int i = 0; i < CHARACTER_SLIDE_COUNT; i++)
-	{
-		const float remainingLength{ remaining.Length() };
-		if (remainingLength <= Math::EPSILON) break; // 残りの量がほぼ0になったら抜ける
-		const Vector3 direction{ remaining / remainingLength };
-
-		// 隙間の分だけ太らせた形で調べる ここで触れた位置で止めると本体は隙間を保ったまま止まる
-		const Capsule inflated{ _capsule.startPos + moved, _capsule.endPos + moved, _capsule.radius + _setting.skinWidth };
-		RaycastResult hit{};
-		if (!Sweep(inflated, direction, remainingLength, hit, _setting.collisionMask, _setting.ignoreBody))
-		{
-			// 何にも当たらなければすすめる
-			moved += remaining;
-			break;
-		}
-
-		// 当たった距離まで進む
-		moved += direction * hit.distance;
-		Vector3 rest{ direction * (remainingLength - hit.distance) }; // 当たった後に残った動き
-		const float normalUp{ Vector3::Dot(hit.normal, up) }; // 法線が上へ向いている量
-
-		// 下を向いた面に当たったことを覚える
-		if (normalUp <= -groundNormalUp) _result.isCeilingHit = true;
-
-		// 歩ける地面は下向きの分を支える(坂などに立っている時のずり落ち防止)
-		if (normalUp >= walkableNormalUp)
-		{
-			const float restUp{ Vector3::Dot(rest, up) }; // 残りが上に向いている量
-			if (restUp < 0.0f) rest -= up * restUp;
-		}
-
-		// 残りから面へ向かう成分を引いて面に沿う成分だけ残す
-		Vector3 slideNormal{ hit.normal }; // 沿わせる面の法線
-		remaining = rest - slideNormal * Vector3::Dot(rest, slideNormal);
-
-		// 急な坂を登る向きになったら法線を水平に倒して壁として扱う
-		if (_setting.isSlopeLimitEnabled && normalUp > 0.0f && normalUp < groundNormalUp && Vector3::Dot(remaining, up) > 0.0f)
-		{
-			const Vector3 flatNormal{ hit.normal - up * normalUp }; // 上へ向いている分を引くと水平の成分だけ残る
-			const float flatLength{ flatNormal.Length() };
-			if (flatLength > Math::EPSILON)
-			{
-				slideNormal = flatNormal / flatLength;
-				remaining = rest - slideNormal * Vector3::Dot(rest, slideNormal);
-			}
-		}
-
-		// 残りが一つ前の面へ入る向きなら2つめの面の境界の線に沿う部分だけ残す
-		if (hasPreviousNormal && Vector3::Dot(remaining, previousNormal) < 0.0f)
-		{
-			const Vector3 crease{ Vector3::Cross(previousNormal, slideNormal) }; // 二つの境界の境目の向き
-			const float creaseLengthSquared{ crease.LengthSquared() };
-			if (creaseLengthSquared <= Math::EPSILON * Math::EPSILON) break; // 二つの面が同じか真逆で面を作れない
-			remaining = crease * (Vector3::Dot(remaining, crease) / creaseLengthSquared);
-		}
-		previousNormal = slideNormal;
-		hasPreviousNormal = true;
-	}
+	// 歩けない地面に当たった時に段を登る形を試す 登れない時は結果をそのまま使う
+	if (isWallHit) StepCharacter(_capsule, _move, _setting, moved, supportNormal, _result.isCeilingHit);
 
 	// 下へ行こうとしている時はこのフレームの横の移動で足元が下がる分まで調べる距離を伸ばす
 	float probeDistance{ _setting.groundProbeDistance };
@@ -1491,6 +1436,12 @@ bool PhysicsSystem::MoveCharacter(const Capsule& _capsule, Vector3 _move, const 
 		_result.groundNormal = ground.normal;
 		// 下へ動こうとしている時は地面との間を隙間の分まで詰める
 		if (Vector3::Dot(_move, up) < 0.0f && ground.distance > _setting.skinWidth) moved -= up * (ground.distance - _setting.skinWidth);
+	}
+	else if(_setting.stepHeight > 0.0f && Vector3::Dot(_move, up) <= 0.0f && supportNormal.LengthSquared() > 0.0f)
+	{
+		// 段の角に乗りかけている間は足元の法線が斜めなので 支えた面の法線で接地にする
+		_result.isGrounded = true;
+		_result.groundNormal = supportNormal;
 	}
 	_result.movement = moved;
 	return true;
@@ -2004,3 +1955,134 @@ int PhysicsSystem::FindIslandRoot(int _index)
 	}
 	return index;
 }
+
+Vector3 PhysicsSystem::SlideCharacter(const Capsule& _capsule, Vector3 _move, const CharacterMoveSetting& _setting, bool& _isCeilingHit, bool& _isWallHit, Vector3& _supportNormal)
+{
+	const Vector3 up{ Vector3::Normalized(_setting.upDirection) };
+	const float groundNormalUp{ std::cos(_setting.slopeLimit) }; // 地面とみなす法線が上へ向く量
+	const float walkableNormalUp{ _setting.isSlopeLimitEnabled ? groundNormalUp : Math::EPSILON }; // 歩ける地面とみなす下限
+
+	Vector3 moved{ Vector3::Zero }; // ここまで動いた量
+	Vector3 remaining{ _move }; // まだ動いていない量
+	Vector3 previousNormal{ Vector3::Zero }; // 一つ前に沿わせた面の法線
+	bool hasPreviousNormal{ false }; // 一つ前に沿わせた面があるか
+
+	for (int i = 0; i < CHARACTER_SLIDE_COUNT; i++)
+	{
+		const float remainingLength{ remaining.Length() };
+		if (remainingLength <= Math::EPSILON) break; // 残りの量がほぼ0になったら抜ける
+		const Vector3 direction{ remaining / remainingLength };
+
+		// 隙間の分だけ太らせた形で調べる ここで触れた位置で止めると本体は隙間を保ったまま止まる
+		const Capsule inflated{ _capsule.startPos + moved, _capsule.endPos + moved, _capsule.radius + _setting.skinWidth };
+		RaycastResult hit{};
+		if (!Sweep(inflated, direction, remainingLength, hit, _setting.collisionMask, _setting.ignoreBody))
+		{
+			// 何にも当たらなければすすめる
+			moved += remaining;
+			break;
+		}
+
+		// 当たった距離まで進む
+		moved += direction * hit.distance;
+		Vector3 rest{ direction * (remainingLength - hit.distance) }; // 当たった後に残った動き
+		const float normalUp{ Vector3::Dot(hit.normal, up) }; // 法線が上へ向いている量
+
+		// 下を向いた面に当たったことを覚える
+		if (normalUp <= -groundNormalUp) _isCeilingHit = true;
+
+		// 下を向いた面に当たったことを覚える
+		if (normalUp <= -groundNormalUp) _isCeilingHit = true;
+		// 歩けない面に横から止められたことを覚える
+		else if (normalUp < walkableNormalUp) _isWallHit = true;
+
+		// 歩ける地面は下向きの分を支える(坂などに立っている時のずり落ち防止)
+		if (normalUp >= walkableNormalUp)
+		{
+			_supportNormal = hit.normal; // 支えた面の法線を覚える
+			const float restUp{ Vector3::Dot(rest, up) }; // 残りが上に向いている量
+			if (restUp < 0.0f) rest -= up * restUp;
+		}
+
+		// 残りから面へ向かう成分を引いて面に沿う成分だけ残す
+		Vector3 slideNormal{ hit.normal }; // 沿わせる面の法線
+		remaining = rest - slideNormal * Vector3::Dot(rest, slideNormal);
+
+		// 急な坂を登る向きになったら法線を水平に倒して壁として扱う
+		if (_setting.isSlopeLimitEnabled && normalUp > 0.0f && normalUp < groundNormalUp && Vector3::Dot(remaining, up) > 0.0f)
+		{
+			const Vector3 flatNormal{ hit.normal - up * normalUp }; // 上へ向いている分を引くと水平の成分だけ残る
+			const float flatLength{ flatNormal.Length() };
+			if (flatLength > Math::EPSILON)
+			{
+				slideNormal = flatNormal / flatLength;
+				remaining = rest - slideNormal * Vector3::Dot(rest, slideNormal);
+			}
+		}
+
+		// 残りが一つ前の面へ入る向きなら2つめの面の境界の線に沿う部分だけ残す
+		if (hasPreviousNormal && Vector3::Dot(remaining, previousNormal) < 0.0f)
+		{
+			const Vector3 crease{ Vector3::Cross(previousNormal, slideNormal) }; // 二つの境界の境目の向き
+			const float creaseLengthSquared{ crease.LengthSquared() };
+			if (creaseLengthSquared <= Math::EPSILON * Math::EPSILON) break; // 二つの面が同じか真逆で面を作れない
+			remaining = crease * (Vector3::Dot(remaining, crease) / creaseLengthSquared);
+		}
+		previousNormal = slideNormal;
+		hasPreviousNormal = true;
+	}
+	return moved;
+}
+
+bool PhysicsSystem::StepCharacter(const Capsule& _capsule, Vector3 _move, const CharacterMoveSetting& _setting, Vector3& _moved, Vector3& _groundNormal, bool& _isCeilingHit)
+{
+	const Vector3 up{ Vector3::Normalized(_setting.upDirection) };
+	const float moveUp{ Vector3::Dot(_move, up) }; // 動きたい量が上へ向いている量
+	const Vector3 lateral{ _move - up * moveUp }; // 横の動き
+	const float lateralLength{ lateral.Length() };
+
+	// 上へ動く時(ジャンプ)と横へ動かない時は段を登らない
+	if (_setting.stepHeight <= 0.0f || moveUp > 0.0f || lateralLength <= Math::EPSILON) return false;
+
+	const float walkableNormalUp{ _setting.isSlopeLimitEnabled ? std::cos(_setting.slopeLimit) : Math::EPSILON }; // 歩ける地面とみなす法線が上へ向く量の下限
+	const float radius{ _capsule.radius + _setting.skinWidth }; // 隙間の分だけ太らせた半径
+
+	// 上への移動 登れる高さまで持ち上げる 天井があれば手前で止まる
+	RaycastResult hit{};
+	float liftedHeight{ _setting.stepHeight }; // 実際に持ち上げた高さ
+	if (Sweep(Capsule{ _capsule.startPos, _capsule.endPos, radius }, up, _setting.stepHeight, hit, _setting.collisionMask, _setting.ignoreBody)) liftedHeight = hit.distance;
+	Vector3 moved{ up * liftedHeight }; // ここまで動いた量
+
+	// 持ち上げた位置から横方向に動かす
+	bool isCeilingHit{ false }; // 横へ進む間に天井に当たったか
+	bool isWallHit{ false }; // 横へ進む間に歩けない面に当たったか
+	Vector3 supportNormal{ Vector3::Zero }; // 横へ進む間に支えた面の法線
+	moved += SlideCharacter(Capsule{ _capsule.startPos + moved, _capsule.endPos + moved, _capsule.radius }, lateral, _setting, isCeilingHit, isWallHit, supportNormal);
+
+	// 持ち上げた分ともともと下へ動きたかった分を合わせて下す
+	const float downDistance{ liftedHeight - moveUp };
+	if (downDistance <= Math::EPSILON) return false;
+	const Capsule sideCapsule{ _capsule.startPos + moved, _capsule.endPos + moved, radius }; // 横へ進んだところの形
+	if (!Sweep(sideCapsule, -up, downDistance, hit, _setting.collisionMask, _setting.ignoreBody)) return false;
+	moved -= up * hit.distance;
+
+	// おろした先が歩ける面でなければ段の角に乗りかけているのか急な坂なのかを半径の分だけ先で調べる
+	Vector3 groundNormal{ hit.normal }; // 乗る面の法線
+	if (Vector3::Dot(hit.normal, up) < walkableNormalUp)
+	{
+		if (Vector3::Dot(moved, up) <= Math::EPSILON) return false; // 登っていなければ段ではない
+		const Vector3 forward{ lateral / lateralLength };
+		float forwardDistance{ radius }; // 先へ進める距離
+		if (Sweep(sideCapsule, forward, radius, hit, _setting.collisionMask, _setting.ignoreBody)) forwardDistance = hit.distance;
+		const Vector3 forwardMove{ forward * forwardDistance };
+		const Capsule forwardCapsule{ sideCapsule.startPos + forwardMove, sideCapsule.endPos + forwardMove, radius };
+		if (!Sweep(forwardCapsule, -up, downDistance, hit, _setting.collisionMask, _setting.ignoreBody)) return false;
+		if (Vector3::Dot(hit.normal, up) < walkableNormalUp) return false;
+		groundNormal = hit.normal;
+	}
+	_moved = moved;
+	_groundNormal = groundNormal;
+	_isCeilingHit = isCeilingHit;
+	return true;
+}
+
