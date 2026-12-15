@@ -2066,6 +2066,10 @@ bool PhysicsSystem::StepCharacter(const Capsule& _capsule, Vector3 _move, const 
 	if (!Sweep(sideCapsule, -up, downDistance, hit, _setting.collisionMask, _setting.ignoreBody)) return false;
 	moved -= up * hit.distance;
 
+	// 最初に触れた所が足元から登れる高さを超えていたら登らない 下の丸みの分だけ高い段差に乗るのを防ぐ
+	const float footHeight{ (std::min)(Vector3::Dot(_capsule.startPos, up), Vector3::Dot(_capsule.endPos, up)) - radius }; // 足元の高さ
+	if (Vector3::Dot(hit.worldPosition, up) - footHeight > _setting.stepHeight + _setting.skinWidth) return false;
+
 	// おろした先が歩ける面でなければ段の角に乗りかけているのか急な坂なのかを半径の分だけ先で調べる
 	Vector3 groundNormal{ hit.normal }; // 乗る面の法線
 	if (Vector3::Dot(hit.normal, up) < walkableNormalUp)
