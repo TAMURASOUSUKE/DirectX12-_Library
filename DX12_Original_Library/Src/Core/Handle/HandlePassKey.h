@@ -6,6 +6,9 @@ class AnimationSystem;
 class UIButtonSystem;
 class VFXPlaySystem;
 class PhysicsSystem;
+class BlackboardSystem;
+class BehaviorTreeSystem;
+
 // 必要なものだけが生成できるアクセス用の鍵を作る
 class PassKey
 {
@@ -18,4 +21,6 @@ private:
 	friend class UIButtonSystem;
 	friend class VFXPlaySystem;
 	friend class PhysicsSystem;
+	friend class BlackboardSystem;
+	friend class BehaviorTreeSystem;
 };

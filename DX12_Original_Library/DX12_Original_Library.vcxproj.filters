@@ -70,6 +70,9 @@
     <Filter Include="Src\Input">
       <UniqueIdentifier>{fca35b9b-1a6e-4f77-9191-f2684bb4710f}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Src\AI">
+      <UniqueIdentifier>{025af2d5-1755-4ff2-be55-47904e08ddf9}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Src\Math\MathConstant.h">
@@ -519,6 +522,48 @@
     <ClInclude Include="Src\File\JSONReader.h">
       <Filter>Src\File</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Core\Handle\BehaviorTreeHandle.h">
+      <Filter>Src\Core\Handle</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\AI\AIType.h">
+      <Filter>Src\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\AI\AIInternalConstant.h">
+      <Filter>Src\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Core\Handle\BehaviorAgentHandle.h">
+      <Filter>Src\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\AI\BlackboardInternalType.h">
+      <Filter>Src\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\AI\BlackboardLoader.h">
+      <Filter>Src\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\AI\BlackboardSystem.h">
+      <Filter>Src\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\AI\BehaviorTreeInternalType.h">
+      <Filter>Src\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\AI\BehaviorTreeLoader.h">
+      <Filter>Src\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\AI\BehaviorTreeRunner.h">
+      <Filter>Src\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Core\Handle\BlackboardHandle.h">
+      <Filter>Src\Core\Handle</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\AI\BehaviorTreeSystem.h">
+      <Filter>Src\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Facade\AI.h">
+      <Filter>Src\Facade</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Facade\AIInternal.h">
+      <Filter>Src\Facade</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Math\Vector\Vector2.cpp">
@@ -772,6 +817,24 @@
     </ClCompile>
     <ClCompile Include="Src\File\JSONReader.cpp">
       <Filter>Src\File</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\AI\BlackboardLoader.cpp">
+      <Filter>Src\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\AI\BlackboardSystem.cpp">
+      <Filter>Src\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\AI\BehaviorTreeLoader.cpp">
+      <Filter>Src\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\AI\BehaviorTreeRunner.cpp">
+      <Filter>Src\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\AI\BehaviorTreeSystem.cpp">
+      <Filter>Src\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Facade\AI.cpp">
+      <Filter>Src\Facade</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
