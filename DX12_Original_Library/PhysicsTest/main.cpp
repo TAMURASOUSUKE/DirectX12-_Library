@@ -1363,12 +1363,15 @@ TestResult RunPhysicsTests()
 		constexpr float ROLLING_SPEED_TOLERANCE{ 0.4f }; // 転がりの速さの許す誤差
 		constexpr float ROLLED_MAX{ 0.9f }; // 上向きの軸が一度でもこれより傾けば回ったとみなす
 
+		// 箱が全部起きている最後のStepの接触の行(眠ったBodyの行は無くなるので 眠る前に写しておく)
+		std::vector<BodyToBodyResult> awakeContacts{};
+
 		// 2つのBodyの間の接触の行を数え 接触点の平均の位置を返す
-		const auto collectContacts = [](BodyHandle _bodyA, BodyHandle _bodyB, Vector3& _outAverage)
+		const auto collectContacts = [&awakeContacts](BodyHandle _bodyA, BodyHandle _bodyB, Vector3& _outAverage)
 			{
 				int count{ 0 };
 				Vector3 sum{ Vector3::Zero };
-				for (const BodyToBodyResult& contact : Physics::GetContacts())
+				for (const BodyToBodyResult& contact : awakeContacts)
 				{
 					const bool isPair{ (contact.bodyA == _bodyA && contact.bodyB == _bodyB) || (contact.bodyA == _bodyB && contact.bodyB == _bodyA) };
 					if (!isPair) continue;
@@ -1379,9 +1382,9 @@ TestResult RunPhysicsTests()
 				return count;
 			};
 		// 接触の行で _first がA側(番号が小さい側)に入っているか
-		const auto isContactBodyA = [](BodyHandle _first, BodyHandle _second)
+		const auto isContactBodyA = [&awakeContacts](BodyHandle _first, BodyHandle _second)
 			{
-				for (const BodyToBodyResult& contact : Physics::GetContacts())
+				for (const BodyToBodyResult& contact : awakeContacts)
 				{
 					if (contact.bodyA == _first && contact.bodyB == _second) return true;
 				}
@@ -1448,6 +1451,11 @@ TestResult RunPhysicsTests()
 		{
 			Physics::Step(Time::FixedDeltaTime());
 			rollingUprightMin = (std::min)(rollingUprightMin, getUpright(rollingSphere));
+
+			// 4つの箱のどれかが眠ったら写すのを止める
+			if (Physics::IsSleeping(boxSecond) || Physics::IsSleeping(boxFirst) || Physics::IsSleeping(edgeBox) || Physics::IsSleeping(meshBox)) continue;
+			const std::span<const BodyToBodyResult> contacts{ Physics::GetContacts() };
+			awakeContacts.assign(contacts.begin(), contacts.end());
 		}
 
 		// 条件1
@@ -1477,7 +1485,7 @@ TestResult RunPhysicsTests()
 		Vector3 averageEdge{ Vector3::Zero };
 		const int rowCountEdge{ collectContacts(floorFirst, edgeBox, averageEdge) };
 		float edgePointMaxX{ -std::numeric_limits<float>::infinity() }; // 接触点のうち いちばん +X にある点
-		for (const BodyToBodyResult& contact : Physics::GetContacts())
+		for (const BodyToBodyResult& contact : awakeContacts)
 		{
 			if (contact.bodyA != edgeBox && contact.bodyB != edgeBox) continue;
 			edgePointMaxX = (std::max)(edgePointMaxX, contact.shapeToShapeResult.points[0].worldPosition.x);
@@ -1730,6 +1738,23 @@ std::vector<TestBody> MakeTestBodies()
 	pushSphereDesc.friction = 0.6f;
 	bodies.push_back({ "Pushable Sphere", pushSphereDesc, { 0.3f, 1.0f, 0.4f, 1.0f } });
 
+	// 段を登る確かめに使う階段(1段0.2 奥行き0.6)と 高い箱(0.6)
+	constexpr int STAIR_COUNT{ 4 }; // 段の数
+	constexpr float STAIR_HEIGHT{ 0.2f }; // 1段の高さ
+	constexpr float STAIR_DEPTH{ 0.6f }; // 1段の奥行き
+	for (int i = 0; i < STAIR_COUNT; i++)
+	{
+		const float halfHeight{ STAIR_HEIGHT * static_cast<float>(i + 1) * 0.5f };
+		BodyDesc stairDesc{};
+		stairDesc.shapeData = Box{ Vector3::Zero, { 1.5f, halfHeight, STAIR_DEPTH * 0.5f } };
+		stairDesc.position = { -2.0f, halfHeight, 18.0f + STAIR_DEPTH * static_cast<float>(i) };
+		bodies.push_back({ "Static Stair", stairDesc, { 0.7f, 0.7f, 0.9f, 1.0f } });
+	}
+	BodyDesc highStepDesc{};
+	highStepDesc.shapeData = Box{ Vector3::Zero, { 1.5f, 0.3f, 1.0f } };
+	highStepDesc.position = { 2.0f, 0.3f, 18.5f };
+	bodies.push_back({ "Static High Step", highStepDesc, { 0.9f, 0.4f, 0.4f, 1.0f } });
+
 	return bodies;
 }
 
@@ -1948,7 +1973,7 @@ void DrawHitFieldTriangle(const Vector3& _worldPosition, Vector4 _color)
 }
 
 // 絞り込みを通したSweepだけを見る画面にするか(falseにすると元の画面のテストへ戻る)
-constexpr bool IS_QUERY_VIEW_ONLY{ true };
+constexpr bool IS_QUERY_VIEW_ONLY{ false };
 
 // 絞り込みを通したSweepだけを見る画面 動かないBodyを並べて動かす形が木へ聞く箱と重なるBodyだけ色を変える(組み立てはAIが書いた)
 // 動かす形はMoveCharacterで動かすので並べた球と床にぶつかる 白い形から伸びる線はGで選んだ向きへのSweep
@@ -2268,6 +2293,9 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	characterPushDesc.motionType = MotionType::Kinematic;
 	const BodyHandle characterPushBody{ Physics::CreateBody(characterPushDesc) };
 	characterSetting.ignoreBody = characterPushBody; // 自分の押すBodyを壁として調べない
+	constexpr std::array<float, 3> CHARACTER_STEP_HEIGHTS{ 0.3f, 0.6f, 0.0f }; // Cキーで切り替える登れる段の高さ(0は段を登る処理をしない)
+	int characterStepHeightIndex{ 0 }; // 今使っている段の高さの番号
+	characterSetting.stepHeight = CHARACTER_STEP_HEIGHTS[characterStepHeightIndex];
 	bool isStayLogEnabled{ false }; // 触れ続けている通知を出してログへ書くか(毎Step出るので普段は切る)
 
 	// 注視点の周りを回るカメラ(注視点はキーで動かせる)
@@ -2342,6 +2370,13 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 			const Vector3 moveRight{ yawRotation.RotateVector(Vector3::Right) };
 			const float deltaTime{ (std::min)(Time::DeltaTime(), CHARACTER_MAX_DELTA_TIME) };
 
+			// 登れる段の高さを切り替える
+			if (Input::IsKeyPushed(KeyCode::Button::C))
+			{
+				characterStepHeightIndex = (characterStepHeightIndex + 1) % static_cast<int>(CHARACTER_STEP_HEIGHTS.size());
+				characterSetting.stepHeight = CHARACTER_STEP_HEIGHTS[characterStepHeightIndex];
+				DEBUG_LOG("登れる段の高さ : {}\n", characterSetting.stepHeight);
+			}
 			const bool isSettingKeyPushed{ Input::IsKeyPushed(KeyCode::Button::F) || Input::IsKeyPushed(KeyCode::Button::V) || Input::IsKeyPushed(KeyCode::Button::B) };
 			if (Input::IsKeyPushed(KeyCode::Button::F))
 			{
