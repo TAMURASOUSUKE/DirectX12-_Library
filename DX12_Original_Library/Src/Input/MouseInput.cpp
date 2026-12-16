@@ -55,7 +55,13 @@ void MouseInput::Update()
 	}
 
 	currentWheel = static_cast<int>(accumWheel); // 加算された値を保存
-	accumWheel = 0; // 次のフレームようにリセット
+	accumWheel = 0; // 次のフレーム用にリセット
+
+	if (isCaptured)
+	{
+		cursorDelta = Vector2Int::Zero;
+		currentWheel = 0.0f;
+	}
 }
 
 bool MouseInput::IsPress(int _click)

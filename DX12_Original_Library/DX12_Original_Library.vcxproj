@@ -270,6 +270,8 @@
     <ClInclude Include="Src\Core\Handle\VFXParticleKindHandle.h" />
     <ClInclude Include="Src\Core\Handle\VFXHandle.h" />
     <ClInclude Include="Src\Core\TextEncoding.h" />
+    <ClInclude Include="Src\DebugUI\DebugUIInternalConstant.h" />
+    <ClInclude Include="Src\DebugUI\DebugUISystem.h" />
     <ClInclude Include="Src\Debug\CPUFrameTimingSystem.h" />
     <ClInclude Include="Src\Debug\CPUTimingScope.h" />
     <ClInclude Include="Src\Debug\DebugLogs.h" />
@@ -404,6 +406,7 @@
     <ClInclude Include="Src\UI\UIInternalConstant.h" />
     <ClInclude Include="Src\UI\UINavigationRepeater.h" />
     <ClInclude Include="Src\Window\Window.h" />
+    <ClInclude Include="Src\Window\WindowType.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\AI\BehaviorTreeLoader.cpp" />
@@ -416,6 +419,7 @@
     <ClCompile Include="Src\Collision\CollisionSystem.cpp" />
     <ClCompile Include="Src\Component\Transform.cpp" />
     <ClCompile Include="Src\Core\TextEncoding.cpp" />
+    <ClCompile Include="Src\DebugUI\DebugUISystem.cpp" />
     <ClCompile Include="Src\Debug\CPUFrameTimingSystem.cpp" />
     <ClCompile Include="Src\Debug\CPUTimingScope.cpp" />
     <ClCompile Include="Src\Debug\DebugLogs.cpp" />

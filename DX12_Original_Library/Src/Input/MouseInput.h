@@ -44,10 +44,15 @@ public:
 
 	// wheelが回された分だけ加算して積む。
 	void AddWheelDelta(short _delta);
+
+	// ほかの画面が使っている間は押されていない扱いにする
+	void SetCaptured(bool _isCaptured) { isCaptured = _isCaptured; }
+
 private:
 	HWND hwnd{}; // カーソル用ウィンドウハンドル
 	BYTE currentClicks[256]{};
 	BYTE prevClicks[256]{};
+	bool isCaptured{ false }; // ほかの画面がマウスを使っている
 	POINT currentClientCursorPos{}; // 現在のマウスカーソル位置
 	POINT prevClientCursorPos{}; // 前フレームのマウスカーソル位置
 	Vector2Int cursorDelta{ Vector2Int::Zero }; // カーソル移動量

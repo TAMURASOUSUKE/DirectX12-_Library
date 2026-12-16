@@ -79,6 +79,9 @@
     <Filter Include="Src\External\imgui">
       <UniqueIdentifier>{0b0ede68-7292-4a67-a8ea-ef46a87ca9c6}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Src\DebugUI">
+      <UniqueIdentifier>{bf18915b-5b60-461e-9023-f36e1b357620}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Src\Math\MathConstant.h">
@@ -594,6 +597,15 @@
     <ClInclude Include="Src\External\imgui\imstb_truetype.h">
       <Filter>Src\External\imgui</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Window\WindowType.h">
+      <Filter>Src\Window</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\DebugUI\DebugUIInternalConstant.h">
+      <Filter>Src\DebugUI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\DebugUI\DebugUISystem.h">
+      <Filter>Src\DebugUI</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Math\Vector\Vector2.cpp">
@@ -886,6 +898,9 @@
     </ClCompile>
     <ClCompile Include="Src\External\imgui\imgui_widgets.cpp">
       <Filter>Src\External\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\DebugUI\DebugUISystem.cpp">
+      <Filter>Src\DebugUI</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

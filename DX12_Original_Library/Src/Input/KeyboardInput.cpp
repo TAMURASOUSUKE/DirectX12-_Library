@@ -26,7 +26,7 @@ void KeyboardInput::Update()
 {
 	memcpy(prevKeys, currentKeys, 256);
 	BOOL result{ GetKeyboardState(currentKeys) };
-	if (!result) memset(currentKeys, 0, 256); // 0リセットで入力を残さない
+	if (!result || isCaptured) memset(currentKeys, 0, 256); // 0リセットで入力を残さない
 }
 
 // 今のフレームで押しているなら

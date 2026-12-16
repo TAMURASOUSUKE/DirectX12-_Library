@@ -44,7 +44,7 @@ public:
 	void SetDiscriptor(ID3D12GraphicsCommandList* _cmdList); 
 
 	//ヒープ本体を取得
-	ID3D12DescriptorHeap* GetHeap(HeapKind _kind) const { return data[static_cast<int>(_type)].heap.Get(); }
+	ID3D12DescriptorHeap* GetHeap(HeapKind _type) const { return data[static_cast<int>(_type)].heap.Get(); }
 
 	// 解放する
 	void Free(HeapKind _type, const DescriptorHandle& _handle);
