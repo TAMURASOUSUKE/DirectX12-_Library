@@ -201,6 +201,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	while (TSLib::ProcessMessage() && !Input::IsKeyPushed(KeyCode::Button::ESC))
 	{
 		TSLib::BeginFrame(); // フレーム開始処理
+		DebugUI::ShowDemoWindow();
 		// カーソル状態設定
 		if (Input::IsKeyPushed(KeyCode::Button::TAB))
 		{

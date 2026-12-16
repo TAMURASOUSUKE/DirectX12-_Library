@@ -50,4 +50,39 @@ void DebugUI::ShowDemoWindow()
 	debugUISystem.ShowDemoWindow();
 }
 
+#else
+
+// Releaseでは使われない
+bool DebugUIInternal::Initialize(HWND)
+{
+	return true;
+}
+
+void DebugUIInternal::Finish()
+{}
+
+void DebugUIInternal::BeginFrame(bool)
+{}
+
+void DebugUIInternal::Render()
+{}
+
+bool DebugUIInternal::HandleMessage(HWND, UINT, WPARAM, LPARAM)
+{
+	return false;
+}
+
+bool DebugUIInternal::IsMouseCaptured()
+{
+	return false;
+}
+
+bool DebugUIInternal::IsKeyboardCaptured()
+{
+	return false;
+}
+
+void DebugUI::ShowDemoWindow()
+{}
+
 #endif
