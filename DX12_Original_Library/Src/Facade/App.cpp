@@ -64,6 +64,11 @@ bool AppInternal::Initialize(const wchar_t* _title, int _width, int _height, App
 	 window.SetOnCursorWarp(std::move(_func));
  }
 
+ void AppInternal::SetOnMessage(std::function<bool(HWND, UINT, WPARAM, LPARAM)> _func)
+ {
+	 window.SetOnMessage(std::move(_func));
+ }
+
  HWND AppInternal::GetHWND()
  {
 	 return window.GetHWND();
