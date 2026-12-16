@@ -42,6 +42,8 @@ public:
 	void SetOnResize(std::function<void(int, int)> _func) { onResize = std::move(_func); }
 	// ライブラリがカーソルを強制移動したことを通知する
 	void SetOnCursorWarp(std::function<void()> _func) { onCursorWarp = std::move(_func); }
+	// 届いたメッセージを先に渡す相手を登録する trueが返ったらウィンドウ側では処理しない
+	void SetOnMessage(std::function<bool(HWND, UINT, WPARAM, LPARAM)> _func) { onMessage = std::move(_func); }
 
 	// ウィンドウハンドルの取得
 	HWND GetHWND() const { return hwnd; }
@@ -66,6 +68,7 @@ private:
 	 std::function<void(short)> onWheel{}; // 回転量計算用
 	 std::function<void(int, int)> onResize{}; // ウィンドウサイズ変更用
 	 std::function<void()> onCursorWarp; // ライブラリがカーソルを強制移動させた通知
+	 std::function<bool(HWND, UINT, WPARAM, LPARAM)> onMessage{}; // 届いたメッセージを先に渡す相手
 
 	 HWND hwnd{ nullptr }; // ウィンドウハンドル
 	 WINDOWPLACEMENT windowedPlacement{};  // フルスクリーン解除にもとの位置、サイズへ戻すための情報

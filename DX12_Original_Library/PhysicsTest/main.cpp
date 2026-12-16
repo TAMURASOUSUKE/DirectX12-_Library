@@ -2208,7 +2208,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 {
 	if (!TSLib::Initialize(L"PhysicsTest", 1280, 720)) return -1;
 	Time::SetTargetFPS(60);
-	App::SetCursorMode(App::CursorMode::Normal);
+	App::SetCursorMode(CursorMode::Normal);
 
 	// 起動時の数値テスト
 	const TestResult tests{ RunPhysicsTests() };

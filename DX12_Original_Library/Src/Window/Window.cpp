@@ -472,6 +472,9 @@ LRESULT CALLBACK Window::WindowProc(HWND _hwnd, UINT _msg, WPARAM _wp, LPARAM _l
 	// インスタンスが取得できている場合のみメンバ処理
 	if (windowThisPtr)
 	{
+		// 先に開発用の画面へ渡す
+		if (windowThisPtr->onMessage && windowThisPtr->onMessage(_hwnd, _msg, _wp, _lp)) return 1;
+
 		// wheelメッセージの処理
 		if (_msg == WM_MOUSEWHEEL)
 		{

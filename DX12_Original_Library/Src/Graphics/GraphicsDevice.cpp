@@ -328,6 +328,16 @@ ID3D12Device* GraphicsDevice::GetDevice() const
 	return device.Get();
 }
 
+ID3D12CommandQueue* GraphicsDevice::GetCommandQueue() const
+{
+	return cmdQueue.Get();
+}
+
+ID3D12Resource* GraphicsDevice::GetCurrentBackBuffer() const
+{
+	return backBuffers[currentFrameIndex].Get();
+}
+
 ID3D12GraphicsCommandList* GraphicsDevice::GetCommandList() const
 {
 	return cmdList.Get();

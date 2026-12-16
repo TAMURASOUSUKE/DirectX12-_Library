@@ -23,7 +23,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	if (!TSLib::Initialize(L"InputTest", 1280, 720)) return -1;
 	// マウスカーソルの状態を設定
 	bool isLocked{ false };
-	if (!App::SetCursorMode(App::CursorMode::Normal)) DEBUG_LOG_ERROR("マウスカーソルの状態設定に失敗しました\n");
+	if (!App::SetCursorMode(CursorMode::Normal)) DEBUG_LOG_ERROR("マウスカーソルの状態設定に失敗しました\n");
 
 	enum class ActionMap { Jump, Dash, UISelect, Count }; // 抽象化テスト用アクション
 	Input::SetupActions(ActionMap::Count); // 初期化
@@ -201,11 +201,12 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	while (TSLib::ProcessMessage() && !Input::IsKeyPushed(KeyCode::Button::ESC))
 	{
 		TSLib::BeginFrame(); // フレーム開始処理
+		DebugUI::ShowDemoWindow();
 		// カーソル状態設定
 		if (Input::IsKeyPushed(KeyCode::Button::TAB))
 		{
 			isLocked = !isLocked;
-			const App::CursorMode mode{ isLocked ? App::CursorMode::Locked : App::CursorMode::Normal };
+			const CursorMode mode{ isLocked ? CursorMode::Locked : CursorMode::Normal };
 			if (!App::SetCursorMode(mode)) DEBUG_LOG_ERROR("マウスカーソルの状態変更に失敗しました\n");
 		}
 

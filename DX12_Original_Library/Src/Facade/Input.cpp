@@ -167,6 +167,12 @@ bool InputInternal::ResetMouseCursorTracking()
 	return mouse.ResetCursorTracking();
 }
 
+void InputInternal::SetCaptured(bool _isMouseCaptured, bool _isKeyboardCaptured)
+{
+	mouse.SetCaptured(_isMouseCaptured);
+	keyboard.SetCaptured(_isKeyboardCaptured);
+}
+
 // パッド限定
 
 bool Input::IsPadPress(PadCode::Button _key)

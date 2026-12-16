@@ -270,6 +270,8 @@
     <ClInclude Include="Src\Core\Handle\VFXParticleKindHandle.h" />
     <ClInclude Include="Src\Core\Handle\VFXHandle.h" />
     <ClInclude Include="Src\Core\TextEncoding.h" />
+    <ClInclude Include="Src\DebugUI\DebugUIInternalConstant.h" />
+    <ClInclude Include="Src\DebugUI\DebugUISystem.h" />
     <ClInclude Include="Src\Debug\CPUFrameTimingSystem.h" />
     <ClInclude Include="Src\Debug\CPUTimingScope.h" />
     <ClInclude Include="Src\Debug\DebugLogs.h" />
@@ -283,6 +285,14 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
     </ClInclude>
     <ClInclude Include="Src\External\cgltf.h" />
+    <ClInclude Include="Src\External\imgui\imconfig.h" />
+    <ClInclude Include="Src\External\imgui\imgui.h" />
+    <ClInclude Include="Src\External\imgui\imgui_impl_dx12.h" />
+    <ClInclude Include="Src\External\imgui\imgui_impl_win32.h" />
+    <ClInclude Include="Src\External\imgui\imgui_internal.h" />
+    <ClInclude Include="Src\External\imgui\imstb_rectpack.h" />
+    <ClInclude Include="Src\External\imgui\imstb_textedit.h" />
+    <ClInclude Include="Src\External\imgui\imstb_truetype.h" />
     <ClInclude Include="Src\Facade\AI.h" />
     <ClInclude Include="Src\Facade\AIInternal.h" />
     <ClInclude Include="Src\Facade\Collision.h" />
@@ -290,6 +300,8 @@
     <ClInclude Include="Src\Facade\ComputeInternal.h" />
     <ClInclude Include="Src\Facade\Debug.h" />
     <ClInclude Include="Src\Facade\DebugInternal.h" />
+    <ClInclude Include="Src\Facade\DebugUI.h" />
+    <ClInclude Include="Src\Facade\DebugUIInternal.h" />
     <ClInclude Include="Src\Facade\File.h" />
     <ClInclude Include="Src\Facade\Gfx.h" />
     <ClInclude Include="Src\Facade\GfxInternal.h" />
@@ -396,6 +408,7 @@
     <ClInclude Include="Src\UI\UIInternalConstant.h" />
     <ClInclude Include="Src\UI\UINavigationRepeater.h" />
     <ClInclude Include="Src\Window\Window.h" />
+    <ClInclude Include="Src\Window\WindowType.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\AI\BehaviorTreeLoader.cpp" />
@@ -408,16 +421,25 @@
     <ClCompile Include="Src\Collision\CollisionSystem.cpp" />
     <ClCompile Include="Src\Component\Transform.cpp" />
     <ClCompile Include="Src\Core\TextEncoding.cpp" />
+    <ClCompile Include="Src\DebugUI\DebugUISystem.cpp" />
     <ClCompile Include="Src\Debug\CPUFrameTimingSystem.cpp" />
     <ClCompile Include="Src\Debug\CPUTimingScope.cpp" />
     <ClCompile Include="Src\Debug\DebugLogs.cpp" />
     <ClCompile Include="Src\Debug\FrameDebugOverlay.cpp" />
     <ClCompile Include="Src\Debug\FrameDebugSystem.cpp" />
     <ClCompile Include="Src\External\CgltfEnable.cpp" />
+    <ClCompile Include="Src\External\imgui\imgui.cpp" />
+    <ClCompile Include="Src\External\imgui\imgui_demo.cpp" />
+    <ClCompile Include="Src\External\imgui\imgui_draw.cpp" />
+    <ClCompile Include="Src\External\imgui\imgui_impl_dx12.cpp" />
+    <ClCompile Include="Src\External\imgui\imgui_impl_win32.cpp" />
+    <ClCompile Include="Src\External\imgui\imgui_tables.cpp" />
+    <ClCompile Include="Src\External\imgui\imgui_widgets.cpp" />
     <ClCompile Include="Src\Facade\AI.cpp" />
     <ClCompile Include="Src\Facade\Collision.cpp" />
     <ClCompile Include="Src\Facade\Compute.cpp" />
     <ClCompile Include="Src\Facade\Debug.cpp" />
+    <ClCompile Include="Src\Facade\DebugUI.cpp" />
     <ClCompile Include="Src\Facade\File.cpp" />
     <ClCompile Include="Src\Facade\Gfx.cpp" />
     <ClCompile Include="Src\Facade\Input.cpp" />

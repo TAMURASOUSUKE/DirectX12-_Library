@@ -15,7 +15,11 @@ public:
 	// このフレーム操作が発生したか
 	bool IsInputActiveThisFrame();
 
+	// ほかの画面が使っている間は押されていない扱いにする
+	void SetCaptured(bool _isCaptured) { isCaptured = _isCaptured; }
+
 private:
 	BYTE currentKeys[256]{};
 	BYTE prevKeys[256]{};
+	bool isCaptured{ false }; // ほかの画面がキーボードを使っている
 };

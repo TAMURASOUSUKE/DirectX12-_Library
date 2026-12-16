@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <cstdint>
 #include <vector>
+#include <functional>
 
 struct ComputeDispatchRequest;
 struct GraphicsFrameMetrics;
@@ -22,6 +23,9 @@ namespace GfxInternal
 
 	// 次フレームの開始前に適用する画面サイズを予約する
 	void RequestResize(int _width, int _height);
+
+	// 画面の一番上へ描く処理を登録する 毎フレームの描画の最後に呼ばれる
+	void SetOnOverlayDraw(std::function<void()> _func);
 
 	// リソースのUploadを記録する
 	void RecordUpload();

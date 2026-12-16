@@ -38,7 +38,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 
 	// マウスカーソルの状態を設定
 	bool isLocked{ true }; // Initialize直後にLockedにした状態と合わせる
-	if (!App::SetCursorMode(App::CursorMode::Normal)) DEBUG_LOG_ERROR("マウスカーソルの状態設定に失敗しました\n");
+	if (!App::SetCursorMode(CursorMode::Normal)) DEBUG_LOG_ERROR("マウスカーソルの状態設定に失敗しました\n");
 
 	TexHandle heightMap{ Gfx::LoadTexture("Res/TestVolume.png") }; // ハイトマップ取得
 	TexHandle keyboardGuide{ Gfx::LoadTexture("Res/InputGuide_3D_KeyboardMouse.png") }; // キーボード・マウス操作ガイド
@@ -229,7 +229,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 			{
 				isLocked = !isLocked;
 
-				const App::CursorMode mode{ isLocked ? App::CursorMode::Locked : App::CursorMode::Normal };
+				const CursorMode mode{ isLocked ? CursorMode::Locked : CursorMode::Normal };
 
 				if (!App::SetCursorMode(mode)) DEBUG_LOG_ERROR("マウスカーソルの状態変更に失敗しました\n");
 			}
@@ -324,8 +324,8 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 
 			// ウィンドウモード変更チェック
 			if (Input::IsKeyPushed(KeyCode::Button::RETURN) || Input::IsPadPushed(PadCode::Button::START)) isFullscreen = !isFullscreen;
-			if (isFullscreen) App::SetWindowMode(App::WindowMode::BorderlessFullscreen);
-			else  App::SetWindowMode(App::WindowMode::Windowed);
+			if (isFullscreen) App::SetWindowMode(WindowMode::BorderlessFullscreen);
+			else  App::SetWindowMode(WindowMode::Windowed);
 
 			Gfx::SetCamera(camera); // 3D描画前に呼ぶ
 			Gfx::SetSceneLight(sceneLight);

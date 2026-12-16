@@ -12,4 +12,6 @@ namespace InputInternal
 	void AddMouseWheelDelta(short _delta);
 	// ライブラリによるカーソル移動後に追跡基準を合わせる
 	bool ResetMouseCursorTracking();
+	// 開発用の画面が使っている入力をゲームへ渡さないようにする
+	void SetCaptured(bool _isMouseCaptured, bool _isKeyboardCaptured);
 }

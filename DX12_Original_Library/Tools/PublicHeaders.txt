@@ -40,11 +40,13 @@ Facade/File.h
 Facade/UI.h
 Facade/Compute.h
 Facade/Physics.h
+Facade/DebugUI.h
 
 Graphics/GraphicsType.h
 Physics/PhysicsType.h
 Collision/CollisionType.h
 File/FileType.h
+Window/WindowType.h
 
 Input/InputType.h
 

@@ -27,7 +27,7 @@ void MouseInput::Update()
 
 	memcpy(prevClicks, currentClicks, 256);
 	BOOL result{ GetKeyboardState(currentClicks) };
-	if (!result) memset(currentClicks, 0, 256); // 0リセットで入力を残さない
+	if (!result || isCaptured) memset(currentClicks, 0, 256); // 0リセットで入力を残さない
 
 	// マウスカーソル位置取得(失敗した場合は前回の位置で固定され更新がスキップされる)
 	POINT clientPos{}; // コピーにスクリーン座標を入れる 
@@ -55,7 +55,13 @@ void MouseInput::Update()
 	}
 
 	currentWheel = static_cast<int>(accumWheel); // 加算された値を保存
-	accumWheel = 0; // 次のフレームようにリセット
+	accumWheel = 0; // 次のフレーム用にリセット
+
+	if (isCaptured)
+	{
+		cursorDelta = Vector2Int::Zero;
+		currentWheel = 0;
+	}
 }
 
 bool MouseInput::IsPress(int _click)

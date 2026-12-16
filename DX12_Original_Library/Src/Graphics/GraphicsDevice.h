@@ -38,6 +38,10 @@ public:
 
 	// デバイスのGetter
 	ID3D12Device* GetDevice() const;
+	// コマンドキューのGetter
+	ID3D12CommandQueue* GetCommandQueue() const;
+	// 現在のバックバッファのGetter
+	ID3D12Resource* GetCurrentBackBuffer() const;
 	// コマンドリストのGetter
 	ID3D12GraphicsCommandList* GetCommandList() const;
 	// 現在のRTVハンドルを取得するGetter
