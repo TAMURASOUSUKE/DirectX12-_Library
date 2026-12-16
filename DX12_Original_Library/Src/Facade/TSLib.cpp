@@ -16,6 +16,7 @@
 #include "DebugInternal.h"
 #include "PhysicsInternal.h"
 #include "AIInternal.h"
+#include "DebugUIInternal.h"
 #include "TSLib.h"
 
 namespace {
@@ -251,10 +252,10 @@ namespace
 // 初期化
 bool TSLib::Initialize(const wchar_t* _title, int _width, int _height)
 {
-	return Initialize(_title, _width, _height, App::WindowMode::Windowed);
+	return Initialize(_title, _width, _height, WindowMode::Windowed);
 }
 
-bool TSLib::Initialize(const wchar_t* _title, int _virtualWidth, int _virtualHeight, App::WindowMode _mode)
+bool TSLib::Initialize(const wchar_t* _title, int _virtualWidth, int _virtualHeight, WindowMode _mode)
 {
 	HRESULT comResult{};
 	comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED); // COMを初期化
@@ -282,6 +283,9 @@ bool TSLib::Initialize(const wchar_t* _title, int _virtualWidth, int _virtualHei
 	if (!result) return result;
 
 	RegisterDefaultDebugMetrics(); // ライブラリ標準機能のデバッグ設定
+	result = DebugUIInternal::Initialize(AppInternal::GetHWND()); // 開発用画面の初期化
+	DEBUG_ASSERT(result && "開発用の画面の初期化に失敗しました\n");
+	if (!result) return result;
 
 	result = InputInternal::Initialize(AppInternal::GetHWND());
 	DEBUG_ASSERT(result && "入力処理の初期化に失敗しました\n");
@@ -296,6 +300,8 @@ bool TSLib::Initialize(const wchar_t* _title, int _virtualWidth, int _virtualHei
 	// コールバックの配線接続 : ラムダで渡す
 	AppInternal::SetOnWheel([](short _delta) { InputInternal::AddMouseWheelDelta(_delta); });
 	AppInternal::SetOnResize([](int _width, int _height) { GfxInternal::RequestResize(_width, _height); });
+	AppInternal::SetOnMessage([](HWND _hwnd, UINT _msg, WPARAM _wp, LPARAM _lp) { return DebugUIInternal::HandleMessage(_hwnd, _msg, _wp, _lp); });
+	GfxInternal::SetOnOverlayDraw([]() { DebugUIInternal::Render(); });
 	AppInternal::SetOnCursorWarp([]() { InputInternal::ResetMouseCursorTracking(); });
 	return result;
 }
@@ -307,6 +313,7 @@ bool TSLib::ProcessMessage()
 	while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
 	{
 		if (msg.message == WM_QUIT) return false;
+		TranslateMessage(&msg); // キーの押下を文字のメッセージへ変える
 		DispatchMessage(&msg);
 	}
 	return true;
@@ -325,6 +332,9 @@ void TSLib::BeginFrame()
 		SubmitPassDrawCount(); // 各パスのドローコール書き込み
 	}
 	TimeInternal::BeginFrame(); // 時間関連のフレーム最初の処理
+	// 開発用の画面が入力を使っているかを先に決めてから入力を更新する
+	DebugUIInternal::BeginFrame(App::GetCursorMode() == CursorMode::Locked);
+	InputInternal::SetCaptured(DebugUIInternal::IsMouseCaptured(), DebugUIInternal::IsKeyboardCaptured());
 	{
 		const auto timing{ Debug::BeginCPUTiming(inputUpdateCpuMetricID) };
 		InputInternal::BeginFrame(Time::UnscaledDeltaTime()); // 入力の最初の処理
@@ -386,6 +396,7 @@ void TSLib::Finish()
 	const bool isWait{ GfxInternal::WaitForGPU() }; // ここで待機することでComputeも読み込み中の定数バッファを触ることがなくなる
 	if (isWait)
 	{
+		DebugUIInternal::Finish(); // 開発用の画面の終了処理
 		ComputeInternal::Finish(); // Computeの終了処理
 		GfxInternal::Finish(); // グラフィックの終了処理
 	}

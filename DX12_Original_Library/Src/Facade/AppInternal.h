@@ -8,7 +8,7 @@
 namespace AppInternal
 {
 	// Windowを生成する
-	bool Initialize(const wchar_t* _title, int _width, int _height, App::WindowMode _mode);
+	bool Initialize(const wchar_t* _title, int _width, int _height, WindowMode _mode);
 	// Windowを破棄する
 	void Finish();
 

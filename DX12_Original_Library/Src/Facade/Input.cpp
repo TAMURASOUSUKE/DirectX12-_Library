@@ -167,7 +167,7 @@ bool InputInternal::ResetMouseCursorTracking()
 	return mouse.ResetCursorTracking();
 }
 
-bool InputInternal::SetCaptured(bool _isMouseCaptured, bool _isKeyboardCaptured)
+void InputInternal::SetCaptured(bool _isMouseCaptured, bool _isKeyboardCaptured)
 {
 	mouse.SetCaptured(_isMouseCaptured);
 	keyboard.SetCaptured(_isKeyboardCaptured);

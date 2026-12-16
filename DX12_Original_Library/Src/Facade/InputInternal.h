@@ -13,5 +13,5 @@ namespace InputInternal
 	// ライブラリによるカーソル移動後に追跡基準を合わせる
 	bool ResetMouseCursorTracking();
 	// 開発用の画面が使っている入力をゲームへ渡さないようにする
-	bool SetCaptured(bool _isMouseCaptured, bool _isKeyboardCaptured);
+	void SetCaptured(bool _isMouseCaptured, bool _isKeyboardCaptured);
 }

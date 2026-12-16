@@ -300,6 +300,8 @@
     <ClInclude Include="Src\Facade\ComputeInternal.h" />
     <ClInclude Include="Src\Facade\Debug.h" />
     <ClInclude Include="Src\Facade\DebugInternal.h" />
+    <ClInclude Include="Src\Facade\DebugUI.h" />
+    <ClInclude Include="Src\Facade\DebugUIInternal.h" />
     <ClInclude Include="Src\Facade\File.h" />
     <ClInclude Include="Src\Facade\Gfx.h" />
     <ClInclude Include="Src\Facade\GfxInternal.h" />
@@ -437,6 +439,7 @@
     <ClCompile Include="Src\Facade\Collision.cpp" />
     <ClCompile Include="Src\Facade\Compute.cpp" />
     <ClCompile Include="Src\Facade\Debug.cpp" />
+    <ClCompile Include="Src\Facade\DebugUI.cpp" />
     <ClCompile Include="Src\Facade\File.cpp" />
     <ClCompile Include="Src\Facade\Gfx.cpp" />
     <ClCompile Include="Src\Facade\Input.cpp" />

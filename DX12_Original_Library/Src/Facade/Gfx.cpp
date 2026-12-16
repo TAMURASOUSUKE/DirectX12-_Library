@@ -57,6 +57,7 @@ namespace {
 	VFXMeshSystem vfxMeshSystem{}; // VFXのシステム
 	VFXPlaySystem vfxPlaySystem{}; // VFXの再生管理
 	BitmapFont defaultFont; // デフォルト用の文字列
+	std::function<void()> onOverlayDraw{}; // 画面の一番上へ描く処理
 	bool isSceneRenderTargetActive{ false }; 	// このフレームでシーンRTを描画先として使用できたか
 	MaterialHandle currentPostEffectMaterial{}; // 現在画面全体へ適用しているポストエフェクトmaterial(無効ハンドルなら内蔵の素通しPSOを使う)
 	DirectionalShadowSettings shadowSettings{}; // 最初は固定範囲でShadow Mappingを検証する
@@ -819,6 +820,8 @@ void GfxInternal::EndFrame()
 		}
 	}
 
+	// 開発用の画面はポストエフェクトがかからないように最後に描く
+	if (onOverlayDraw) onOverlayDraw();
 	GraphicsMetrics::EndFrame(); // 統計の確定
 
 	if (!gpuTimingSystem.EndFrame(cmd)) DEBUG_LOG_ERROR("GPUフレーム計測の終了に失敗しました\n");
@@ -876,6 +879,11 @@ void GfxInternal::Finish()
 void GfxInternal::RequestResize(int _width, int _height)
 {
 	graphicsSystem.RequestResize(_width, _height);
+}
+
+void GfxInternal::SetOnOverlayDraw(std::function<void()> _func)
+{
+	onOverlayDraw = std::move(_func);
 }
 
 void GfxInternal::RecordUpload()
