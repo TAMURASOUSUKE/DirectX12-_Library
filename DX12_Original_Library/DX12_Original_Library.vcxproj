@@ -272,6 +272,7 @@
     <ClInclude Include="Src\Core\TextEncoding.h" />
     <ClInclude Include="Src\DebugUI\DebugUIInternalConstant.h" />
     <ClInclude Include="Src\DebugUI\DebugUISystem.h" />
+    <ClInclude Include="Src\DebugUI\GameView.h" />
     <ClInclude Include="Src\Debug\CPUFrameTimingSystem.h" />
     <ClInclude Include="Src\Debug\CPUTimingScope.h" />
     <ClInclude Include="Src\Debug\DebugLogs.h" />
@@ -422,6 +423,7 @@
     <ClCompile Include="Src\Component\Transform.cpp" />
     <ClCompile Include="Src\Core\TextEncoding.cpp" />
     <ClCompile Include="Src\DebugUI\DebugUISystem.cpp" />
+    <ClCompile Include="Src\DebugUI\GameView.cpp" />
     <ClCompile Include="Src\Debug\CPUFrameTimingSystem.cpp" />
     <ClCompile Include="Src\Debug\CPUTimingScope.cpp" />
     <ClCompile Include="Src\Debug\DebugLogs.cpp" />

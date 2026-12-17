@@ -612,6 +612,9 @@
     <ClInclude Include="Src\Facade\DebugUIInternal.h">
       <Filter>Src\Facade</Filter>
     </ClInclude>
+    <ClInclude Include="Src\DebugUI\GameView.h">
+      <Filter>Src\DebugUI</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Math\Vector\Vector2.cpp">
@@ -910,6 +913,9 @@
     </ClCompile>
     <ClCompile Include="Src\Facade\DebugUI.cpp">
       <Filter>Src\Facade</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\DebugUI\GameView.cpp">
+      <Filter>Src\DebugUI</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

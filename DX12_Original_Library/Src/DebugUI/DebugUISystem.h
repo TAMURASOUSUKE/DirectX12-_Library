@@ -1,9 +1,8 @@
 #pragma once
-#include <d3d12.h>
 #include <windows.h>
 #include "../Graphics/GraphicsInternalType.h"
 
-// ImGUIを直接触るクラス
+// ImGUIの初期から描画までの流れを管理するクラス
 class DebugUISystem
 {
 public:
