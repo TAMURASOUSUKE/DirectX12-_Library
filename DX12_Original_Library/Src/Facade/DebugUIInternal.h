@@ -9,7 +9,7 @@ namespace DebugUIInternal
 	// 終了処理 GPUの待機の後に呼ぶ
 	void Finish();
 	// フレームの最初の処理 入力の更新より前に呼ぶ
-	void BeginFrame(bool _isCursorLocked);
+	void BeginFrame(bool _isCursorLocked, const Vector2Int& _clientSize);
 	// 溜めた窓を描く
 	void Render();
 	// ウィンドウのメッセージを渡す 処理し終えたらtrue
@@ -18,4 +18,10 @@ namespace DebugUIInternal
 	bool IsMouseCaptured();
 	// 開発用の画面がキーボードを使っているか
 	bool IsKeyboardCaptured();
+	// ゲームの最後の描き先 空ならバックバッファへ描く
+	D3D12_CPU_DESCRIPTOR_HANDLE GetGameViewRTV();
+	// ゲームの絵を貼った左上の位置
+	Vector2Int GetGameViewPosition();
+	// ゲームの絵を貼った大きさ 使わない時は0
+	Vector2Int GetGameViewSize();
 }
