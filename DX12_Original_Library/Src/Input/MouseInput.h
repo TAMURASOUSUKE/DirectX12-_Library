@@ -48,8 +48,15 @@ public:
 	// ほかの画面が使っている間は押されていない扱いにする
 	void SetCaptured(bool _isCaptured) { isCaptured = _isCaptured; }
 
+	// ゲームの描画領域を覚える大きさが0なら画面全体
+	void SetView(const Vector2Int& _position, const Vector2Int& _size, const Vector2Int& _clientSize);
+
 private:
 	HWND hwnd{}; // カーソル用ウィンドウハンドル
+	Vector2Int viewPosition{ Vector2Int::Zero }; // ゲームの絵を貼った左上の位置
+	Vector2Int viewSize{ Vector2Int::Zero }; // ゲームの絵を貼った大きさ 0なら画面全体
+	Vector2Int clientSize{ Vector2Int::Zero }; // ゲームが思っている画面の大きさ
+
 	BYTE currentClicks[256]{};
 	BYTE prevClicks[256]{};
 	bool isCaptured{ false }; // ほかの画面がマウスを使っている

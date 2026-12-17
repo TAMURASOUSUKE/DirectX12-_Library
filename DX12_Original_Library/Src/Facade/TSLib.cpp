@@ -332,9 +332,14 @@ void TSLib::BeginFrame()
 		SubmitPassDrawCount(); // 各パスのドローコール書き込み
 	}
 	TimeInternal::BeginFrame(); // 時間関連のフレーム最初の処理
+
 	// 開発用の画面が入力を使っているかを先に決めてから入力を更新する
-	DebugUIInternal::BeginFrame(App::GetCursorMode() == CursorMode::Locked);
+	const Vector2Int clientSize{ App::GetClientSize() };
+	DebugUIInternal::BeginFrame(App::GetCursorMode() == CursorMode::Locked, clientSize);
 	InputInternal::SetCaptured(DebugUIInternal::IsMouseCaptured(), DebugUIInternal::IsKeyboardCaptured());
+	InputInternal::SetMouseView(DebugUIInternal::GetGameViewPosition(), DebugUIInternal::GetGameViewSize(), clientSize);
+	GfxInternal::SetFinalOutput(DebugUIInternal::GetGameViewRTV()); // ゲームの最後の絵をGameのwindowへ渡す
+
 	{
 		const auto timing{ Debug::BeginCPUTiming(inputUpdateCpuMetricID) };
 		InputInternal::BeginFrame(Time::UnscaledDeltaTime()); // 入力の最初の処理

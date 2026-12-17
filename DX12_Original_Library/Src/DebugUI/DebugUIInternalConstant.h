@@ -1,4 +1,13 @@
 #pragma once
+#include <dxgiformat.h>
 // DebugUIの内部だけで使う定数を定義する
+
 constexpr const char* DEBUG_UI_FONT_PATH{ "C:/Windows/Fonts/UDDigiKyokashoN-R.ttc" }; // 日本語を出すためのフォント
 constexpr float DEBUG_UI_FONT_SIZE{ 18.0f }; // 文字の大きさ(ピクセル)
+constexpr const char* DEBUG_UI_DOCK_SPACE_NAME{ "TSLibDockSpace" }; // windowを並べる台の名前
+constexpr float DEBUG_UI_CLEAR_COLOR[4]{ 0.0f, 0.0f, 0.0f, 1.0f }; // windowを並べる台の色
+constexpr const char* GAME_VIEW_WINDOW_NAME{ "Game" }; // ゲームの絵を貼るWindowの名前
+constexpr DXGI_FORMAT GAME_VIEW_RESOURCE_FORMAT{ DXGI_FORMAT_R8G8B8A8_TYPELESS }; // 書く時と読む時で形式を変えるための入れ物の形式
+constexpr DXGI_FORMAT GAME_VIEW_RTV_FORMAT{ DXGI_FORMAT_R8G8B8A8_UNORM_SRGB }; // ゲームが描く時の形式 バックバッファのRTVと同じ
+constexpr DXGI_FORMAT GAME_VIEW_SRV_FORMAT{ DXGI_FORMAT_R8G8B8A8_UNORM }; // ImGuiが読む時の形式 色変換をしない
+constexpr float GAME_VIEW_CLEAR_COLOR[4]{ 0.0f, 0.0f, 0.0f, 1.0f }; // テクスチャを消す時の色

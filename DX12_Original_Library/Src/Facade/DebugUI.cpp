@@ -20,9 +20,9 @@ void DebugUIInternal::Finish()
 	debugUISystem.Shutdown();
 }
 
-void DebugUIInternal::BeginFrame(bool _isCursorLocked)
+void DebugUIInternal::BeginFrame(bool _isCursorLocked, const Vector2Int& _clientSize)
 {
-	debugUISystem.BeginFrame(_isCursorLocked);
+	debugUISystem.BeginFrame(_isCursorLocked, _clientSize);
 }
 
 void DebugUIInternal::Render()
@@ -45,6 +45,21 @@ bool DebugUIInternal::IsKeyboardCaptured()
 	return debugUISystem.IsKeyboardCaptured();
 }
 
+D3D12_CPU_DESCRIPTOR_HANDLE DebugUIInternal::GetGameViewRTV()
+{
+	return debugUISystem.GetGameViewRTV();
+}
+
+Vector2Int DebugUIInternal::GetGameViewPosition()
+{
+	return debugUISystem.GetGameViewPosition();
+}
+
+Vector2Int DebugUIInternal::GetGameViewSize()
+{
+	return debugUISystem.GetGameViewSize();
+}
+
 void DebugUI::ShowDemoWindow()
 {
 	debugUISystem.ShowDemoWindow();
@@ -61,7 +76,7 @@ bool DebugUIInternal::Initialize(HWND)
 void DebugUIInternal::Finish()
 {}
 
-void DebugUIInternal::BeginFrame(bool)
+void DebugUIInternal::BeginFrame(bool, const Vector2Int&)
 {}
 
 void DebugUIInternal::Render()
@@ -80,6 +95,21 @@ bool DebugUIInternal::IsMouseCaptured()
 bool DebugUIInternal::IsKeyboardCaptured()
 {
 	return false;
+}
+
+D3D12_CPU_DESCRIPTOR_HANDLE DebugUIInternal::GetGameViewRTV()
+{
+	return {};
+}
+
+Vector2Int DebugUIInternal::GetGameViewPosition()
+{
+	return Vector2Int::Zero;
+}
+
+Vector2Int DebugUIInternal::GetGameViewSize()
+{
+	return Vector2Int::Zero;
 }
 
 void DebugUI::ShowDemoWindow()

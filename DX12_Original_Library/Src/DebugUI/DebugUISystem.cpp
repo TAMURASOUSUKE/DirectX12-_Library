@@ -1,6 +1,7 @@
 #include <filesystem>
 #include <vector>
 #include "../External/imgui/imgui.h"
+#include "../External/imgui/imgui_internal.h"
 #include "../External/imgui/imgui_impl_dx12.h"
 #include "../External/imgui/imgui_impl_win32.h"
 #include "../Debug/DebugLogs.h"
@@ -66,6 +67,7 @@ bool DebugUISystem::Setup(HWND _hwnd)
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
 	ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable; // Window同士をくっつけられるようにする
+	ImGui::GetIO().ConfigWindowsMoveFromTitleBarOnly = true; // ゲームの絵を押した時にWindowが動かないようにする
 	ImGui::StyleColorsDark();
 	LoadFont();
 
@@ -97,6 +99,16 @@ bool DebugUISystem::Setup(HWND _hwnd)
 		return false;
 	}
 
+	if (!gameView.Setup())
+	{
+		ImGui_ImplDX12_Shutdown();
+		ImGui_ImplWin32_Shutdown();
+		ImGui::DestroyContext();
+		DescriptorManager::Instance().Free(HeapKind::RTV, backBufferRTV);
+		backBufferRTV = {};
+		return false;
+	}
+
 	isInitialized = true;
 	return true;
 }
@@ -106,6 +118,7 @@ void DebugUISystem::Shutdown()
 	if (!isInitialized) return;
 
 	// 作った順と逆に閉じる
+	gameView.Shutdown();
 	ImGui_ImplDX12_Shutdown();
 	ImGui_ImplWin32_Shutdown();
 	ImGui::DestroyContext();
@@ -116,22 +129,33 @@ void DebugUISystem::Shutdown()
 	isInitialized = false;
 }
 
-void DebugUISystem::BeginFrame(bool _isCursorLocked)
+void DebugUISystem::BeginFrame(bool _isCursorLocked, Vector2Int _clientSize)
 {
 	if (!isInitialized) return;
 
 	// 前のフレームが描かれずに終わっていたら閉じてから始める
 	if (isFrameStarted) ImGui::EndFrame();
 
-	// カーソル固定中は画面の中央にWindowがマウスを取らないようにする
+	// カーソル固定中と開発画面を隠している間はWindowがマウスを取らないようにする
 	ImGuiIO& io{ ImGui::GetIO() };
-	if (_isCursorLocked) io.ConfigFlags |= ImGuiConfigFlags_NoMouse;
+	if (_isCursorLocked || !isVisible) io.ConfigFlags |= ImGuiConfigFlags_NoMouse;
 	else io.ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
 
 	ImGui_ImplDX12_NewFrame();
 	ImGui_ImplWin32_NewFrame();
 	ImGui::NewFrame();
 	isFrameStarted = true;
+
+	// F11で全画面へ
+	if(ImGui::IsKeyPressed(ImGuiKey::ImGuiKey_F11)) ToggleVisible();
+
+	if (!isVisible || !gameView.Resize(_clientSize))
+	{
+		gameView.ResetArea(); // ゲームはバックバッファへ直接描く
+		return;
+	}
+	ShowDockSpace();
+	gameView.ShowWindow();
 }
 
 void DebugUISystem::Render()
@@ -139,6 +163,8 @@ void DebugUISystem::Render()
 	if (!isInitialized || !isFrameStarted) return;
 	ImGui::Render(); // 溜めた窓を頂点へ変える
 	isFrameStarted = false;
+
+	if (!isVisible) return; // 全画面のゲームの上には何も描かない
 
 	GraphicsDevice& graphicsDevice{ GraphicsDevice::Instance() };
 	ID3D12GraphicsCommandList* cmd{ graphicsDevice.GetCommandList() };
@@ -152,7 +178,13 @@ void DebugUISystem::Render()
 
 	cmd->OMSetRenderTargets(1, &backBufferRTV.cpu, FALSE, nullptr);
 	DescriptorManager::Instance().SetDiscriptor(cmd);
+	
+	// ゲームの絵をテクスチャへ描いたのでバックバッファには前の絵が残っている
+	if (gameView.IsReady()) cmd->ClearRenderTargetView(backBufferRTV.cpu, DEBUG_UI_CLEAR_COLOR, 0, nullptr);
+
+	gameView.TransitionToShaderResource(cmd);
 	ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), cmd);
+	gameView.TransitionToRenderTarget(cmd);
 }
 
 bool DebugUISystem::HandleMessage(HWND _hwnd, UINT _msg, WPARAM _wp, LPARAM _lp)
@@ -163,12 +195,18 @@ bool DebugUISystem::HandleMessage(HWND _hwnd, UINT _msg, WPARAM _wp, LPARAM _lp)
 
 bool DebugUISystem::IsMouseCaptured() const
 {
-	return isInitialized && ImGui::GetIO().WantCaptureMouse;
+	return isInitialized && ImGui::GetIO().WantCaptureMouse && !gameView.IsHovered(); // ゲームの絵の上ではゲームへ渡す
 }
 
 bool DebugUISystem::IsKeyboardCaptured() const
 {
-	return isInitialized && ImGui::GetIO().WantCaptureKeyboard;
+	return isInitialized && ImGui::GetIO().WantCaptureKeyboard && !gameView.IsHovered(); // ゲームの絵の上ではゲームへ渡す
+}
+
+D3D12_CPU_DESCRIPTOR_HANDLE DebugUISystem::GetGameViewRTV() const
+{
+	if (!isVisible || !gameView.IsReady()) return {};
+	return gameView.GetRTV();
 }
 
 void DebugUISystem::ShowDemoWindow()
@@ -186,4 +224,19 @@ void DebugUISystem::LoadFont()
 
 	DEBUG_LOG_WARNING("日本語フォントを読み込めないためImGuiの最初の文字を使います\n");
 	io.Fonts->AddFontDefault();
+}
+
+void DebugUISystem::ShowDockSpace()
+{
+	const ImGuiID dockSpaceID{ ImGui::GetID(DEBUG_UI_DOCK_SPACE_NAME) };
+	const bool isFirst{ ImGui::DockBuilderGetNode(dockSpaceID) == nullptr }; // 並びの記録が無いか
+	ImGui::DockSpaceOverViewport(dockSpaceID);
+
+	if (isFirst) ImGui::DockBuilderDockWindow(GAME_VIEW_WINDOW_NAME, dockSpaceID);
+}
+
+void DebugUISystem::ToggleVisible()
+{
+	isVisible = !isVisible;
+	if (!isVisible) ImGui::SetWindowFocus(nullptr); // 隠したWindowの文字の欄へ入力が続かないようにする
 }

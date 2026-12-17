@@ -1,5 +1,4 @@
 #pragma once
-#pragma once
 
 // デバッグ用の開発画面をユーザーに提供する
 namespace DebugUI 
