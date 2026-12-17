@@ -57,6 +57,7 @@ namespace {
 	VFXMeshSystem vfxMeshSystem{}; // VFXのシステム
 	VFXPlaySystem vfxPlaySystem{}; // VFXの再生管理
 	BitmapFont defaultFont; // デフォルト用の文字列
+	D3D12_CPU_DESCRIPTOR_HANDLE finalOutputRTV{}; // ゲームの最後の描き先
 	std::function<void()> onOverlayDraw{}; // 画面の一番上へ描く処理
 	bool isSceneRenderTargetActive{ false }; 	// このフレームでシーンRTを描画先として使用できたか
 	MaterialHandle currentPostEffectMaterial{}; // 現在画面全体へ適用しているポストエフェクトmaterial(無効ハンドルなら内蔵の素通しPSOを使う)
@@ -149,6 +150,12 @@ namespace {
 
 	namespace 
 	{
+		// ゲームの最後の描き先を返す
+		D3D12_CPU_DESCRIPTOR_HANDLE GetFinalOutputRTV()
+		{
+			return finalOutputRTV.ptr != 0 ? finalOutputRTV : GraphicsDevice::Instance().GetCurrentRTV();
+		}
+
 		// 指定PassのGPU時間計測を開始する
 		bool BeginGPUTimingPass(GraphicsPass _pass)
 		{
@@ -563,8 +570,8 @@ void GfxInternal::BeginFrame()
 	}
 	else
 	{
-		DEBUG_LOG_ERROR("シーンRTを取得できないのでバックバッファへ直接描画します\n");
-		currentRTV = GraphicsDevice::Instance().GetCurrentRTV();
+		DEBUG_LOG_ERROR("シーンRTを取得できないので最後の描き先へ直接描画します\n");
+		currentRTV = GetFinalOutputRTV();
 	}
 
 	// 深度バッファとステンシルバッファをクリアする
@@ -727,8 +734,8 @@ void GfxInternal::EndFrame()
 			D3D12_RESOURCE_BARRIER toShaderResource{ CD3DX12_RESOURCE_BARRIER::Transition(sceneRT->resource.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE) };
 			cmd->ResourceBarrier(1, &toShaderResource);
 
-			// 描画先をシーンRTからバックバッファへ変更する
-			currentRTV = GraphicsDevice::Instance().GetCurrentRTV();
+			// 描画先をシーンRTから最後の描き先へ変更する
+			currentRTV = GetFinalOutputRTV();
 			// このパスでは深度を使わないのでDSVにはnullを渡す
 			cmd->OMSetRenderTargets(1, &currentRTV, false, nullptr);
 			// シーンRTをフルスクリーン三角形として描画する
@@ -884,6 +891,11 @@ void GfxInternal::RequestResize(int _width, int _height)
 void GfxInternal::SetOnOverlayDraw(std::function<void()> _func)
 {
 	onOverlayDraw = std::move(_func);
+}
+
+void GfxInternal::SetFinalOutput(D3D12_CPU_DESCRIPTOR_HANDLE _rtv)
+{
+	finalOutputRTV = _rtv;
 }
 
 void GfxInternal::RecordUpload()

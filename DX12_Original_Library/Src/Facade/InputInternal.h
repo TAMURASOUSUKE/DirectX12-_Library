@@ -1,5 +1,7 @@
 #pragma once
 #include <windows.h>
+#include "../Math/Vector/Vector2Int.h"
+
 // ユーザーが触れない入力関数を宣言する
 namespace InputInternal
 {
@@ -14,4 +16,6 @@ namespace InputInternal
 	bool ResetMouseCursorTracking();
 	// 開発用の画面が使っている入力をゲームへ渡さないようにする
 	void SetCaptured(bool _isMouseCaptured, bool _isKeyboardCaptured);
+	// ゲームが描画されている座標を渡す 大きさが0なら画面全体の扱い
+	void SetMouseView(const Vector2Int& _position, const Vector2Int& _size, const Vector2Int& _clientSize);
 }

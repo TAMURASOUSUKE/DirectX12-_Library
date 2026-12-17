@@ -125,7 +125,12 @@ int MouseInput::GetWheelNotchValue()
 
 Vector2Int MouseInput::GetCursorPoint()
 {
-	return Vector2Int{currentClientCursorPos.x, currentClientCursorPos.y};
+	if (viewSize.x <= 0 || viewSize.y <= 0) return Vector2Int{ currentClientCursorPos.x, currentClientCursorPos.y }; // サイズがつぶれているときは画面全体のように扱う
+
+	// 描画領域の中の割合を求めて画面全体の座標へ戻す
+	const float rateX{ static_cast<float>(currentClientCursorPos.x - viewPosition.x) / static_cast<float>(viewSize.x) };
+	const float rateY{ static_cast<float>(currentClientCursorPos.y - viewPosition.y) / static_cast<float>(viewSize.y) };
+	return Vector2Int{ static_cast<int>(std::floor(rateX * static_cast<float>(clientSize.x))), static_cast<int>(std::floor(rateY * static_cast<float>(clientSize.y))) };
 }
 
 Vector2Int MouseInput::GetCursorDelta()
@@ -159,4 +164,11 @@ bool MouseInput::ResetCursorTracking()
 void MouseInput::AddWheelDelta(short _delta)
 {
 	accumWheel += _delta; // 積算器にためる
+}
+
+void MouseInput::SetView(const Vector2Int& _position, const Vector2Int& _size, const Vector2Int& _clientSize)
+{
+	viewPosition = _position;
+	viewSize = _size;
+	clientSize = _clientSize;
 }

@@ -173,6 +173,11 @@ void InputInternal::SetCaptured(bool _isMouseCaptured, bool _isKeyboardCaptured)
 	keyboard.SetCaptured(_isKeyboardCaptured);
 }
 
+void InputInternal::SetMouseView(const Vector2Int& _position, const Vector2Int& _size, const Vector2Int& _clientSize)
+{
+	mouse.SetView(_position, _size, _clientSize);
+}
+
 // パッド限定
 
 bool Input::IsPadPress(PadCode::Button _key)

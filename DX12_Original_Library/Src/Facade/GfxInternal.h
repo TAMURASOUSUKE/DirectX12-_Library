@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <cstdint>
 #include <vector>
+#include <d3d12.h>
 #include <functional>
 
 struct ComputeDispatchRequest;
@@ -26,6 +27,9 @@ namespace GfxInternal
 
 	// 画面の一番上へ描く処理を登録する 毎フレームの描画の最後に呼ばれる
 	void SetOnOverlayDraw(std::function<void()> _func);
+
+	// ゲーム最後の描き先を変える 空を渡すとバックバッファに描く
+	void SetFinalOutput(D3D12_CPU_DESCRIPTOR_HANDLE _rtv);
 
 	// リソースのUploadを記録する
 	void RecordUpload();
