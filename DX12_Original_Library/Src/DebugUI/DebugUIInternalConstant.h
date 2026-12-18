@@ -11,3 +11,5 @@ constexpr DXGI_FORMAT GAME_VIEW_RESOURCE_FORMAT{ DXGI_FORMAT_R8G8B8A8_TYPELESS }
 constexpr DXGI_FORMAT GAME_VIEW_RTV_FORMAT{ DXGI_FORMAT_R8G8B8A8_UNORM_SRGB }; // ゲームが描く時の形式 バックバッファのRTVと同じ
 constexpr DXGI_FORMAT GAME_VIEW_SRV_FORMAT{ DXGI_FORMAT_R8G8B8A8_UNORM }; // ImGuiが読む時の形式 色変換をしない
 constexpr float GAME_VIEW_CLEAR_COLOR[4]{ 0.0f, 0.0f, 0.0f, 1.0f }; // テクスチャを消す時の色
+constexpr int DEBUG_UI_CHAR_BUFFER_SIZE{ 2 }; // 1文字と終わりの印を入れる置き場の大きさ
+

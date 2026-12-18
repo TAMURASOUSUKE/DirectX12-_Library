@@ -240,3 +240,68 @@ void DebugUISystem::ToggleVisible()
 	isVisible = !isVisible;
 	if (!isVisible) ImGui::SetWindowFocus(nullptr); // 隠したWindowの文字の欄へ入力が続かないようにする
 }
+
+bool DebugUISystem::Edit(const std::string& _name, long& _value)
+{
+
+}
+
+bool DebugUISystem::Edit(const std::string& _name, double& _value)
+{
+
+}
+
+bool DebugUISystem::Edit(const std::string& _name, char& _value)
+{
+
+}
+
+bool DebugUISystem::Edit(const std::string& _name, Vector2& _value)
+{
+
+}
+
+bool DebugUISystem::Edit(const std::string& _name, Vector3& _value)
+{
+
+}
+
+bool DebugUISystem::Edit(const std::string& _name, Vector4& _value)
+{
+
+}
+
+bool DebugUISystem::Edit(const std::string& _name, int& _value, int _min, int _max)
+{
+
+}
+
+bool DebugUISystem::Edit(const std::string& _name, float& _value, float _min, float _max)
+{
+
+}
+
+bool DebugUISystem::EditColor(const std::string& _name, Vector4& _color)
+{
+
+}
+
+bool DebugUISystem::Select(const std::string& _name, int& _index, const std::vector<std::string>& _items)
+{
+
+}
+
+void DebugUISystem::Tree(const std::string& _name, const std::function<void()>& _content)
+{
+
+}
+
+void DebugUISystem::SameLine()
+{
+
+}
+
+void DebugUISystem::Separator()
+{
+
+}
