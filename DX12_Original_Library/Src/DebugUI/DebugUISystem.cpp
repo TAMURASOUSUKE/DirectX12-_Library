@@ -337,7 +337,35 @@ bool DebugUISystem::Edit(const std::string& _name, Vector4& _value)
 
 bool DebugUISystem::Edit(const std::string& _name, Transform& _transform)
 {
+	if (!CanShowItem(_name) || !ImGui::TreeNode(_name.c_str())) return false;
 
+	// メンバを直接書かずSetを通す 行列のキャッシュを作り直させるため
+	bool isChanged{ false };
+	Vector3 position{ _transform.GetPosition() };
+	if (Edit("位置", position))
+	{
+		_transform.SetPosition(position);
+		isChanged = true;
+	}
+
+	// 回転は読みやすい度で出して 変わった時だけ四元数へ戻す
+	const Vector3 radians{ _transform.GetRotation().ToEuler() };
+	Vector3 degrees{ radians.x * Math::RAD_TO_DEG, radians.y * Math::RAD_TO_DEG, radians.z * Math::RAD_TO_DEG };
+	if (Edit("回転", degrees))
+	{
+		_transform.SetRotation(Quaternion::FromEuler(degrees.x * Math::DEG_TO_RAD, degrees.y * Math::DEG_TO_RAD, degrees.z * Math::DEG_TO_RAD));
+		isChanged = true;
+	}
+
+	Vector3 scale{ _transform.GetScale() };
+	if (Edit("拡縮", scale))
+	{
+		_transform.SetScale(scale);
+		isChanged = true;
+	}
+
+	ImGui::TreePop();
+	return isChanged;
 }
 
 bool DebugUISystem::Edit(const std::string& _name, int& _value, int _min, int _max)
