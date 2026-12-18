@@ -152,7 +152,7 @@ bool DebugUI::EditColor(const std::string& _name, Vector4& _color)
 
 bool DebugUI::Select(const std::string& _name, int& _index, const std::vector<std::string>& _items)
 {
-	debugUISystem.Select(_name, _index, _items);
+	return debugUISystem.Select(_name, _index, _items);
 }
 
 void DebugUI::Tree(const std::string& _name, const std::function<void()>& _content)

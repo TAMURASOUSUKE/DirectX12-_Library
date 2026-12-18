@@ -2,6 +2,7 @@
 #include <functional>
 #include <vector>
 #include <string>
+#include "../Component/Transform.h"
 #include "../Math/TSMath.h"
 
 // デバッグ用の開発画面をユーザーに提供する
@@ -25,17 +26,17 @@ namespace DebugUI
 	bool Edit(const std::string& _name, bool& _value);
 	// 値を変える欄を出す 変わったフレームだけtrue 同じWindowの中では名前を変える
 	bool Edit(const std::string& _name, std::string& _value);
-	// long型のパラメータの値設定
+	// 値を変える欄を出す 変わったフレームだけtrue 同じWindowの中では名前を変える
 	bool Edit(const std::string& _name, long& _value);
-	// double型のパラメータの値設定
+	// 値を変える欄を出す 変わったフレームだけtrue 同じWindowの中では名前を変える
 	bool Edit(const std::string& _name, double& _value);
-	// char型のパラメータの値設定
+	// 値を変える欄を出す 変わったフレームだけtrue 同じWindowの中では名前を変える
 	bool Edit(const std::string& _name, char& _value);
-	// Vector2型のパラメータの値設定
+	// 値を変える欄を出す 変わったフレームだけtrue 同じWindowの中では名前を変える
 	bool Edit(const std::string& _name, Vector2& _value);
-	// Vector3型のパラメータの値設定
+	// 値を変える欄を出す 変わったフレームだけtrue 同じWindowの中では名前を変える
 	bool Edit(const std::string& _name, Vector3& _value);
-	// Vector4型のパラメータの値設定
+	// 値を変える欄を出す 変わったフレームだけtrue 同じWindowの中では名前を変える
 	bool Edit(const std::string& _name, Vector4& _value);
 	// Transformの位置と回転と拡縮を変える欄を出す 回転は度で出す
 	bool Edit(const std::string& _name, Transform& _transform);
