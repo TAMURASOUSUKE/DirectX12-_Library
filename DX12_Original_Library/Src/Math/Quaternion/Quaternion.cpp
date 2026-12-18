@@ -236,7 +236,6 @@ Vector3 Quaternion::ToEuler() const
 	return Vector3{ pitch, yaw, roll };
 }
 
-
 // operator
 Quaternion Quaternion::operator *(const Quaternion& _other) const
 {

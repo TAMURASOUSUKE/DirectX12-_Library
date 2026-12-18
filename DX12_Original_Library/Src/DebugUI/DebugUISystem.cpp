@@ -1,5 +1,7 @@
 #include <filesystem>
 #include <vector>
+#include <functional>
+#include <string>
 #include "../External/imgui/imgui.h"
 #include "../External/imgui/imgui_internal.h"
 #include "../External/imgui/imgui_impl_dx12.h"
@@ -45,6 +47,18 @@ namespace
 			return;
 		}
 		DEBUG_LOG_WARNING("貸していないSRVがImGuiから返されました\n");
+	}
+
+	// 入力した文字が今の容量を超える時にImGuiから呼ばれる
+	int ResizeText(ImGuiInputTextCallbackData* _data)
+	{
+		if (_data->EventFlag != ImGuiInputTextFlags_CallbackResize) return 0;
+
+		// 文字列を広げると置き場所が変わるので新しい場所をImGuiへ教える
+		std::string* text{ static_cast<std::string*>(_data->UserData) };
+		text->resize(static_cast<std::size_t>(_data->BufTextLen));
+		_data->Buf = text->data();
+		return 0;
 	}
 }
 
@@ -147,7 +161,7 @@ void DebugUISystem::BeginFrame(bool _isCursorLocked, Vector2Int _clientSize)
 	isFrameStarted = true;
 
 	// F11で全画面へ
-	if(ImGui::IsKeyPressed(ImGuiKey::ImGuiKey_F11)) ToggleVisible();
+	if(ImGui::IsKeyPressed(ImGuiKey::ImGuiKey_F11, false)) ToggleVisible();
 
 	if (!isVisible || !gameView.Resize(_clientSize))
 	{
@@ -195,12 +209,12 @@ bool DebugUISystem::HandleMessage(HWND _hwnd, UINT _msg, WPARAM _wp, LPARAM _lp)
 
 bool DebugUISystem::IsMouseCaptured() const
 {
-	return isInitialized && ImGui::GetIO().WantCaptureMouse && !gameView.IsHovered(); // ゲームの絵の上ではゲームへ渡す
+	return isInitialized && isVisible && ImGui::GetIO().WantCaptureMouse && !gameView.IsHovered(); // ゲームの絵の上ではゲームへ渡す
 }
 
 bool DebugUISystem::IsKeyboardCaptured() const
 {
-	return isInitialized && ImGui::GetIO().WantCaptureKeyboard && !gameView.IsHovered(); // ゲームの絵の上ではゲームへ渡す
+	return isInitialized && isVisible && ImGui::GetIO().WantCaptureKeyboard && !gameView.IsHovered(); // ゲームの絵の上ではゲームへ渡す
 }
 
 D3D12_CPU_DESCRIPTOR_HANDLE DebugUISystem::GetGameViewRTV() const
@@ -214,6 +228,187 @@ void DebugUISystem::ShowDemoWindow()
 	if (!isFrameStarted) return;
 	ImGui::ShowDemoWindow();
 }
+
+void DebugUISystem::Window(const std::string& _name, const std::function<void()>& _content)
+{
+	if (!CanShowItem(_name) || !_content) return;
+
+	// たたまれている時はfalseになるので中身を呼ばない
+	if (ImGui::Begin(_name.c_str())) _content();
+	ImGui::End(); // Begineの結果かかわらず閉じる
+}
+
+void DebugUISystem::Text(const std::string& _text)
+{
+	if (!isFrameStarted || !isVisible) return;
+	ImGui::TextUnformatted(_text.c_str()); // 文字の中の%を書式として読ませない
+}
+
+bool DebugUISystem::Button(const std::string& _name)
+{
+	return CanShowItem(_name) && ImGui::Button(_name.c_str());
+}
+
+bool DebugUISystem::Edit(const std::string& _name, int& _value)
+{
+	return CanShowItem(_name) && ImGui::DragInt(_name.c_str(), &_value);
+}
+
+bool DebugUISystem::Edit(const std::string& _name, float& _value)
+{
+	return CanShowItem(_name) && ImGui::DragFloat(_name.c_str(), &_value, DEBUG_UI_EDIT_FLOAT_SPEED);
+}
+
+bool DebugUISystem::Edit(const std::string& _name, bool& _value)
+{
+	return CanShowItem(_name) && ImGui::Checkbox(_name.c_str(), &_value);
+}
+
+bool DebugUISystem::Edit(const std::string& _name, std::string& _value)
+{
+	if (!CanShowItem(_name)) return false;
+
+	// 容量に終わりの印の1文字を足した大きさを渡す足りなくなったらReSizetextが広げる
+	return ImGui::InputText(_name.c_str(), _value.data(), _value.capacity() + 1, ImGuiInputTextFlags_CallbackResize, ResizeText, &_value);
+}
+
+bool DebugUISystem::Edit(const std::string& _name, long& _value)
+{
+	return CanShowItem(_name) && ImGui::DragScalar(_name.c_str(), ImGuiDataType_S32, &_value);
+}
+
+bool DebugUISystem::Edit(const std::string& _name, double& _value)
+{
+	return CanShowItem(_name) && ImGui::DragScalar(_name.c_str(), ImGuiDataType_Double, &_value, DEBUG_UI_EDIT_FLOAT_SPEED);
+}
+
+bool DebugUISystem::Edit(const std::string& _name, char& _value)
+{
+	if (!CanShowItem(_name)) return false;
+
+	// 1文字と終わりの印の置き場へ移してから渡す
+	char text[DEBUG_UI_CHAR_BUFFER_SIZE]{ _value, '\0' };
+	if (!ImGui::InputText(_name.c_str(), text, DEBUG_UI_CHAR_BUFFER_SIZE)) return false;
+
+	// 消されて空になった時は元の値を残す
+	if (text[0] == '\0') return false;
+	_value = text[0];
+	return true;
+}
+
+bool DebugUISystem::Edit(const std::string& _name, Vector2& _value)
+{
+	if (!CanShowItem(_name)) return false;
+
+	// ImGUIはfloatの並びを受け取るのでfloat配列にしてから渡す
+	float values[2]{ _value.x, _value.y };
+	if (!ImGui::DragFloat2(_name.c_str(), values, DEBUG_UI_EDIT_FLOAT_SPEED)) return false;
+	_value.x = values[0];
+	_value.y = values[1];
+	return true;
+}
+
+bool DebugUISystem::Edit(const std::string& _name, Vector3& _value)
+{
+	if (!CanShowItem(_name)) return false;
+
+	// ImGUIはfloatの並びを受け取るのでfloat配列にしてから渡す
+	float values[3]{ _value.x, _value.y, _value.z };
+	if (!ImGui::DragFloat3(_name.c_str(), values, DEBUG_UI_EDIT_FLOAT_SPEED)) return false;
+	_value.x = values[0];
+	_value.y = values[1];
+	_value.z = values[2];
+	return true;
+}
+
+bool DebugUISystem::Edit(const std::string& _name, Vector4& _value)
+{
+	if (!CanShowItem(_name)) return false;
+
+	// ImGUIはfloatの並びを受け取るのでfloat配列にしてから渡す
+	float values[4]{ _value.x, _value.y, _value.z, _value.w };
+	if (!ImGui::DragFloat4(_name.c_str(), values, DEBUG_UI_EDIT_FLOAT_SPEED)) return false;
+	_value.x = values[0];
+	_value.y = values[1];
+	_value.z = values[2];
+	_value.w = values[3];
+	return true;
+}
+
+bool DebugUISystem::Edit(const std::string& _name, Transform& _transform)
+{
+
+}
+
+bool DebugUISystem::Edit(const std::string& _name, int& _value, int _min, int _max)
+{
+	return CanShowItem(_name) && ImGui::DragInt(_name.c_str(), &_value, 1.0f, _min, _max, "%d", ImGuiSliderFlags_AlwaysClamp);
+}
+
+bool DebugUISystem::Edit(const std::string& _name, float& _value, float _min, float _max)
+{
+	return CanShowItem(_name) && ImGui::DragFloat(_name.c_str(), &_value, DEBUG_UI_EDIT_FLOAT_SPEED, _min, _max, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+}
+
+bool DebugUISystem::EditColor(const std::string& _name, Vector4& _color)
+{
+	if (!CanShowItem(_name)) return false;
+
+	float values[4]{ _color.x, _color.y, _color.z, _color.w };
+	if (!ImGui::ColorEdit4(_name.c_str(), values)) return false;
+	_color.x = values[0];
+	_color.y = values[1];
+	_color.z = values[2];
+	_color.w = values[3];
+	return true;
+}
+
+bool DebugUISystem::Select(const std::string& _name, int& _index, const std::vector<std::string>& _items)
+{
+	if (!CanShowItem(_name) || _items.empty()) return false;
+
+	// 範囲の外の番号では今の選択を空で出す
+	const bool isValid{ _index >= 0 && _index < static_cast<int>(_items.size()) };
+	if (!ImGui::BeginCombo(_name.c_str(), isValid ? _items[_index].c_str() : "")) return false;
+
+	bool isChanged{ false };
+	for (int i = 0; i < static_cast<int>(_items.size()); i++)
+	{
+		// 同じ文字の選択肢があっても見分けられるように番号を印にする
+		ImGui::PushID(i);
+		if (ImGui::Selectable(_items[i].c_str(), i == _index) && i != _index)
+		{
+			_index = i;
+			isChanged = true;
+		}
+		ImGui::PopID();
+	}
+	ImGui::EndCombo(); // BeginComboがtrueの時だけ閉じる
+	return isChanged;
+}
+
+void DebugUISystem::Tree(const std::string& _name, const std::function<void()>& _content)
+{
+	if (!CanShowItem(_name) || !_content) return;
+
+	// 開いている時だけtrueになる 閉じるのもtrueの時だけ
+	if (!ImGui::TreeNode(_name.c_str())) return;
+	_content();
+	ImGui::TreePop();
+}
+
+void DebugUISystem::SameLine()
+{
+	if (!isFrameStarted || !isVisible) return;
+	ImGui::SameLine();
+}
+
+void DebugUISystem::Separator()
+{
+	if (!isFrameStarted || !isVisible) return;
+	ImGui::Separator();
+}
+
 
 void DebugUISystem::LoadFont()
 {
@@ -241,67 +436,8 @@ void DebugUISystem::ToggleVisible()
 	if (!isVisible) ImGui::SetWindowFocus(nullptr); // 隠したWindowの文字の欄へ入力が続かないようにする
 }
 
-bool DebugUISystem::Edit(const std::string& _name, long& _value)
+bool DebugUISystem::CanShowItem(const std::string& _name) const
 {
-
-}
-
-bool DebugUISystem::Edit(const std::string& _name, double& _value)
-{
-
-}
-
-bool DebugUISystem::Edit(const std::string& _name, char& _value)
-{
-
-}
-
-bool DebugUISystem::Edit(const std::string& _name, Vector2& _value)
-{
-
-}
-
-bool DebugUISystem::Edit(const std::string& _name, Vector3& _value)
-{
-
-}
-
-bool DebugUISystem::Edit(const std::string& _name, Vector4& _value)
-{
-
-}
-
-bool DebugUISystem::Edit(const std::string& _name, int& _value, int _min, int _max)
-{
-
-}
-
-bool DebugUISystem::Edit(const std::string& _name, float& _value, float _min, float _max)
-{
-
-}
-
-bool DebugUISystem::EditColor(const std::string& _name, Vector4& _color)
-{
-
-}
-
-bool DebugUISystem::Select(const std::string& _name, int& _index, const std::vector<std::string>& _items)
-{
-
-}
-
-void DebugUISystem::Tree(const std::string& _name, const std::function<void()>& _content)
-{
-
-}
-
-void DebugUISystem::SameLine()
-{
-
-}
-
-void DebugUISystem::Separator()
-{
-
+	// 名前はImGUIが部品を見分けるしるしにも使うので空では出さない
+	return isFrameStarted && isVisible && !_name.empty();
 }

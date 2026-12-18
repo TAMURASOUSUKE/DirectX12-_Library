@@ -65,6 +65,111 @@ void DebugUI::ShowDemoWindow()
 	debugUISystem.ShowDemoWindow();
 }
 
+void DebugUI::Window(const std::string& _name, const std::function<void()>& _content)
+{
+	debugUISystem.Window(_name, _content);
+}
+
+void DebugUI::Text(const std::string& _text)
+{
+	debugUISystem.Text(_text);
+}
+
+bool DebugUI::Button(const std::string& _name)
+{
+	return debugUISystem.Button(_name);
+}
+
+bool DebugUI::Edit(const std::string& _name, int& _value)
+{
+	return debugUISystem.Edit(_name, _value);
+}
+
+bool DebugUI::Edit(const std::string& _name, float& _value)
+{
+	return debugUISystem.Edit(_name, _value);
+}
+
+bool DebugUI::Edit(const std::string& _name, bool& _value)
+{
+	return debugUISystem.Edit(_name, _value);
+}
+
+bool DebugUI::Edit(const std::string& _name, std::string& _value)
+{
+	return debugUISystem.Edit(_name, _value);
+}
+
+bool DebugUI::Edit(const std::string& _name, long& _value)
+{
+	return debugUISystem.Edit(_name, _value);
+}
+
+bool DebugUI::Edit(const std::string& _name, double& _value)
+{
+	return debugUISystem.Edit(_name, _value);
+}
+
+bool DebugUI::Edit(const std::string& _name, char& _value)
+{
+	return debugUISystem.Edit(_name, _value);
+}
+
+bool DebugUI::Edit(const std::string& _name, Vector2& _value)
+{
+	return debugUISystem.Edit(_name, _value);
+}
+
+bool DebugUI::Edit(const std::string& _name, Vector3& _value)
+{
+	return debugUISystem.Edit(_name, _value);
+}
+
+bool DebugUI::Edit(const std::string& _name, Vector4& _value)
+{
+	return debugUISystem.Edit(_name, _value);
+}
+
+bool DebugUI::Edit(const std::string& _name, Transform& _transform)
+{
+	return debugUISystem.Edit(_name, _transform);
+}
+
+bool DebugUI::Edit(const std::string& _name, int& _value, int _min, int _max)
+{
+	return debugUISystem.Edit(_name, _value, _min, _max);
+}
+
+bool DebugUI::Edit(const std::string& _name, float& _value, float _min, float _max)
+{
+	return debugUISystem.Edit(_name, _value, _min, _max);
+}
+
+bool DebugUI::EditColor(const std::string& _name, Vector4& _color)
+{
+	return debugUISystem.EditColor(_name, _color);
+}
+
+bool DebugUI::Select(const std::string& _name, int& _index, const std::vector<std::string>& _items)
+{
+	debugUISystem.Select(_name, _index, _items);
+}
+
+void DebugUI::Tree(const std::string& _name, const std::function<void()>& _content)
+{
+	debugUISystem.Tree(_name, _content);
+}
+
+void DebugUI::SameLine()
+{
+	debugUISystem.SameLine();
+}
+
+void DebugUI::Separator()
+{
+	debugUISystem.Separator();
+}
+
 #else
 
 // Releaseでは使われない
@@ -113,6 +218,101 @@ Vector2Int DebugUIInternal::GetGameViewSize()
 }
 
 void DebugUI::ShowDemoWindow()
+{}
+
+void DebugUI::Window(const std::string&, const std::function<void()>&)
+{}
+
+void DebugUI::Text(const std::string&)
+{}
+
+bool DebugUI::Button(const std::string&)
+{
+	return false;
+}
+
+bool DebugUI::Edit(const std::string&, int&)
+{
+	return false;
+}
+
+bool DebugUI::Edit(const std::string&, float&)
+{
+	return false;
+}
+
+bool DebugUI::Edit(const std::string&, bool&)
+{
+	return false;
+}
+
+bool DebugUI::Edit(const std::string&, std::string&)
+{
+	return false;
+}
+
+bool DebugUI::Edit(const std::string& _name, long& _value)
+{
+	return false;
+}
+
+bool DebugUI::Edit(const std::string& _name, double& _value)
+{
+	return false;
+}
+
+bool DebugUI::Edit(const std::string& _name, char& _value)
+{
+	return false;
+}
+
+bool DebugUI::Edit(const std::string& _name, Vector2& _value)
+{
+	return false;
+}
+
+bool DebugUI::Edit(const std::string& _name, Vector3& _value)
+{
+	return false;
+}
+
+bool DebugUI::Edit(const std::string& _name, Vector4& _value)
+{
+	return false;
+}
+
+bool DebugUI::Edit(const std::string& _name, Transform& _transform)
+{
+	return false;
+}
+
+bool DebugUI::Edit(const std::string& _name, int& _value, int _min, int _max)
+{
+	return false;
+}
+
+bool DebugUI::Edit(const std::string& _name, float& _value, float _min, float _max)
+{
+	return false;
+}
+
+bool DebugUI::EditColor(const std::string& _name, Vector4& _color)
+{
+	return false;
+}
+
+bool DebugUI::Select(const std::string& _name, int& _index, const std::vector<std::string>& _items)
+{
+	return false;
+}
+
+void DebugUI::Tree(const std::string& _name, const std::function<void()>& _content)
+{}
+
+void DebugUI::SameLine()
+{}
+
+void DebugUI::Separator()
 {}
 
 #endif
