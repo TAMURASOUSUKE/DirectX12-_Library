@@ -160,7 +160,7 @@ void DebugUISystem::BeginFrame(bool _isCursorLocked, Vector2Int _clientSize)
 	ImGui::NewFrame();
 	isFrameStarted = true;
 
-	// F11で全画面へ
+	// F11で開発用の画面の表示を切り替える
 	if(ImGui::IsKeyPressed(ImGuiKey::ImGuiKey_F11, false)) ToggleVisible();
 
 	if (!isVisible || !gameView.Resize(_clientSize))
@@ -235,7 +235,7 @@ void DebugUISystem::Window(const std::string& _name, const std::function<void()>
 
 	// たたまれている時はfalseになるので中身を呼ばない
 	if (ImGui::Begin(_name.c_str())) _content();
-	ImGui::End(); // Begineの結果かかわらず閉じる
+	ImGui::End(); // Beginの結果に関係なく必ず閉じる
 }
 
 void DebugUISystem::Text(const std::string& _text)
@@ -268,7 +268,7 @@ bool DebugUISystem::Edit(const std::string& _name, std::string& _value)
 {
 	if (!CanShowItem(_name)) return false;
 
-	// 容量に終わりの印の1文字を足した大きさを渡す足りなくなったらReSizetextが広げる
+	// 容量に終わりの印の1文字を足した大きさを渡す 足りなくなったらResizeTextが広げる
 	return ImGui::InputText(_name.c_str(), _value.data(), _value.capacity() + 1, ImGuiInputTextFlags_CallbackResize, ResizeText, &_value);
 }
 
@@ -286,7 +286,7 @@ bool DebugUISystem::Edit(const std::string& _name, char& _value)
 {
 	if (!CanShowItem(_name)) return false;
 
-	// 1文字と終わりの印の置き場へ移してから渡す
+	// 1文字と終わりの印の置き場へ写してから渡す
 	char text[DEBUG_UI_CHAR_BUFFER_SIZE]{ _value, '\0' };
 	if (!ImGui::InputText(_name.c_str(), text, DEBUG_UI_CHAR_BUFFER_SIZE)) return false;
 

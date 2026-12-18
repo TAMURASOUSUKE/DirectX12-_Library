@@ -58,7 +58,7 @@ public:
 	// 自身を正規化する
 	void Normalize();
 
-	// オイラー角に変k何 FormEulerと同じYXZ順　単位はラジアン
+	// オイラー角に変換 FromEulerと同じYXZ順 単位はラジアン
 	Vector3 ToEuler() const;
 
 	// 四元数合成
