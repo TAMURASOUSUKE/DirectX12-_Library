@@ -218,6 +218,24 @@ void Quaternion::Normalize()
 	}
 }
 
+Vector3 Quaternion::ToEuler() const
+{
+	// 回転行列のy行z列がpitchのsinに-を付けた値になる
+	const float sinPitch{ std::clamp(2.0f * (w * x - y * z), -1.0f, 1.0f) };
+	const float pitch{ std::asin(sinPitch) };
+
+	// 真上か真下を向くとyawとrollが同じ軸になるのでrollを0にしてyawへまとめる
+	if (std::abs(sinPitch) >= 1.0f - Math::EPSILON)
+	{
+		const float lockedYaw{ std::atan2(2.0f * (w * y - x * z), 1.0f - 2.0f * (y * y + z * z)) };
+		return Vector3{ pitch, lockedYaw, 0.0f };
+	}
+
+	const float yaw{ std::atan2(2.0f * (w * y + x * z), 1.0f - 2.0f * (x * x + y * y)) };
+	const float roll{ std::atan2(2.0f * (w * z + x * y), 1.0f - 2.0f * (x * x + z * z)) };
+	return Vector3{ pitch, yaw, roll };
+}
+
 
 // operator
 Quaternion Quaternion::operator *(const Quaternion& _other) const
