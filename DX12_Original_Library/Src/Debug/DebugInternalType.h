@@ -17,6 +17,13 @@ struct DebugTextCommand
 	Vector4 color{ 1.0f, 1.0f, 1.0f, 1.0f };
 };
 
+// Consoleの1行
+struct DebugLogGroup
+{
+	std::size_t latest{ 0 }; // 一番新しいログの置き場所
+	std::size_t count{ 0 }; // まとめたログの数
+};
+
 // 1フレーム分のDebug描画命令
 struct DebugOverlayFrame
 {
@@ -30,5 +37,6 @@ struct DebugLogEntry
 	std::string message{}; // 本文 末尾の改行は落とす
 	std::string place{}; // 出した場所 ファイルの名前:行
 	std::string category{}; // 分類 ファイルが入っているフォルダの名前
+	std::size_t hash{ 0 }; // 種類と場所と本文から作った値 同じログなら同じになる
 	std::uint64_t number{ 0 }; // 通し番号 1から始まり消去しても戻らない
 };

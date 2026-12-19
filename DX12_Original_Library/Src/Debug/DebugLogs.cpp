@@ -44,6 +44,6 @@ void Debug::Detail::Output(DebugLogLevel _level, const char* _file, int _line, c
 void Debug::Detail::AssertImpl(bool _cond, const char* _expr, const char* _file, int _line)
 {
 	if (_cond) return; // 成功していたら何もしない
-	Write(std::format("[Assert] failed: {} ({} : {})\n", _expr, _file, _line));
 	Output(DebugLogLevel::Error, _file, _line, std::format("[Assert] failed: {}", _expr));
+	__debugbreak(); // ここで終了する(デバッガで止める)
 }

@@ -275,7 +275,9 @@
     <ClInclude Include="Src\DebugUI\GameView.h" />
     <ClInclude Include="Src\Debug\CPUFrameTimingSystem.h" />
     <ClInclude Include="Src\Debug\CPUTimingScope.h" />
+    <ClInclude Include="Src\Debug\DebugInternalConstant.h" />
     <ClInclude Include="Src\Debug\DebugLogs.h" />
+    <ClInclude Include="Src\Debug\DebugLogSystem.h" />
     <ClInclude Include="Src\Debug\FrameDebugOverlay.h" />
     <ClInclude Include="Src\Debug\DebugInternalType.h" />
     <ClInclude Include="Src\Debug\FrameDebugSystem.h" />
@@ -433,6 +435,7 @@
     <ClCompile Include="Src\Debug\CPUFrameTimingSystem.cpp" />
     <ClCompile Include="Src\Debug\CPUTimingScope.cpp" />
     <ClCompile Include="Src\Debug\DebugLogs.cpp" />
+    <ClCompile Include="Src\Debug\DebugLogSystem.cpp" />
     <ClCompile Include="Src\Debug\FrameDebugOverlay.cpp" />
     <ClCompile Include="Src\Debug\FrameDebugSystem.cpp" />
     <ClCompile Include="Src\External\CgltfEnable.cpp" />
