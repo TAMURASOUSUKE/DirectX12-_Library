@@ -1,4 +1,5 @@
 #include "../DebugUI/DebugUISystem.h"
+#include "../Param/ParamSystem.h"
 #include "DebugUIInternal.h"
 #include "DebugUI.h"
 
@@ -23,6 +24,11 @@ void DebugUIInternal::Finish()
 void DebugUIInternal::BeginFrame(bool _isCursorLocked, const Vector2Int& _clientSize)
 {
 	debugUISystem.BeginFrame(_isCursorLocked, _clientSize);
+}
+
+void DebugUIInternal::DrawParam(ParamSystem& _paramSystem)
+{
+	_paramSystem.Draw(debugUISystem);
 }
 
 void DebugUIInternal::Render()
@@ -182,6 +188,9 @@ void DebugUIInternal::Finish()
 {}
 
 void DebugUIInternal::BeginFrame(bool, const Vector2Int&)
+{}
+
+void DebugUIInternal::DrawParam(ParamSystem&)
 {}
 
 void DebugUIInternal::Render()

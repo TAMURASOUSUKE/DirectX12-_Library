@@ -41,6 +41,8 @@ Facade/UI.h
 Facade/Compute.h
 Facade/Physics.h
 Facade/DebugUI.h
+Facade/Param.h
+Param/ParamType.h
 
 Graphics/GraphicsType.h
 Physics/PhysicsType.h

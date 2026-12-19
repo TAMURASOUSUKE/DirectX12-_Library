@@ -308,6 +308,8 @@
     <ClInclude Include="Src\Facade\GfxInternal.h" />
     <ClInclude Include="Src\Facade\Input.h" />
     <ClInclude Include="Src\Facade\InputInternal.h" />
+    <ClInclude Include="Src\Facade\Param.h" />
+    <ClInclude Include="Src\Facade\ParamInternal.h" />
     <ClInclude Include="Src\Facade\Physics.h" />
     <ClInclude Include="Src\Facade\PhysicsInternal.h" />
     <ClInclude Include="Src\Facade\Sound.h" />
@@ -389,6 +391,10 @@
     <ClInclude Include="Src\Math\Vector\Vector3IntFormat.h" />
     <ClInclude Include="Src\Math\Vector\Vector4.h" />
     <ClInclude Include="Src\Math\Vector\Vector4Format.h" />
+    <ClInclude Include="Src\Param\ParamInternalConstant.h" />
+    <ClInclude Include="Src\Param\ParamInternalType.h" />
+    <ClInclude Include="Src\Param\ParamSystem.h" />
+    <ClInclude Include="Src\Param\ParamType.h" />
     <ClInclude Include="Src\Physics\PhysicsInternalConstant.h" />
     <ClInclude Include="Src\Physics\PhysicsContactDispatch.h" />
     <ClInclude Include="Src\Physics\PhysicsInternalType.h" />
@@ -445,6 +451,7 @@
     <ClCompile Include="Src\Facade\File.cpp" />
     <ClCompile Include="Src\Facade\Gfx.cpp" />
     <ClCompile Include="Src\Facade\Input.cpp" />
+    <ClCompile Include="Src\Facade\Param.cpp" />
     <ClCompile Include="Src\Facade\Physics.cpp" />
     <ClCompile Include="Src\Facade\Sound.cpp" />
     <ClCompile Include="Src\Facade\App.cpp" />
@@ -499,6 +506,7 @@
     <ClCompile Include="Src\Math\Vector\Vector3.cpp" />
     <ClCompile Include="Src\Math\Vector\Vector3Int.cpp" />
     <ClCompile Include="Src\Math\Vector\Vector4.cpp" />
+    <ClCompile Include="Src\Param\ParamSystem.cpp" />
     <ClCompile Include="Src\Physics\PhysicsContactDispatch.cpp" />
     <ClCompile Include="Src\Physics\PhysicsShapeTransform.cpp" />
     <ClCompile Include="Src\Physics\PhysicsSolver.cpp" />

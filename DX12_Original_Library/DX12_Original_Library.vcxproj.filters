@@ -82,6 +82,9 @@
     <Filter Include="Src\DebugUI">
       <UniqueIdentifier>{bf18915b-5b60-461e-9023-f36e1b357620}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Src\Param">
+      <UniqueIdentifier>{7ac28853-7ac4-4a44-93ae-b54b0cbd444f}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Src\Math\MathConstant.h">
@@ -615,6 +618,24 @@
     <ClInclude Include="Src\DebugUI\GameView.h">
       <Filter>Src\DebugUI</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Param\ParamInternalConstant.h">
+      <Filter>Src\Param</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Param\ParamInternalType.h">
+      <Filter>Src\Param</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Param\ParamSystem.h">
+      <Filter>Src\Param</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Param\ParamType.h">
+      <Filter>Src\Param</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Facade\Param.h">
+      <Filter>Src\Facade</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Facade\ParamInternal.h">
+      <Filter>Src\Facade</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Math\Vector\Vector2.cpp">
@@ -916,6 +937,12 @@
     </ClCompile>
     <ClCompile Include="Src\DebugUI\GameView.cpp">
       <Filter>Src\DebugUI</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Param\ParamSystem.cpp">
+      <Filter>Src\Param</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Facade\Param.cpp">
+      <Filter>Src\Facade</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

@@ -17,6 +17,7 @@
 #include "PhysicsInternal.h"
 #include "AIInternal.h"
 #include "DebugUIInternal.h"
+#include "ParamInternal.h"
 #include "TSLib.h"
 
 namespace {
@@ -336,6 +337,8 @@ void TSLib::BeginFrame()
 	// 開発用の画面が入力を使っているかを先に決めてから入力を更新する
 	const Vector2Int clientSize{ App::GetClientSize() };
 	DebugUIInternal::BeginFrame(App::GetCursorMode() == CursorMode::Locked, clientSize);
+	ParamInternal::BeginFrame(Time::UnscaledDeltaTime()); // 書き換えられた値のファイルを読み直す
+	DebugUIInternal::DrawParam(ParamInternal::GetSystem()); // 値の調整用のWindowを出す
 	InputInternal::SetCaptured(DebugUIInternal::IsMouseCaptured(), DebugUIInternal::IsKeyboardCaptured());
 	InputInternal::SetMouseView(DebugUIInternal::GetGameViewPosition(), DebugUIInternal::GetGameViewSize(), clientSize);
 	GfxInternal::SetFinalOutput(DebugUIInternal::GetGameViewRTV()); // ゲームの最後の絵をGameのwindowへ渡す
