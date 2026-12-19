@@ -1,4 +1,6 @@
+#include <vector>
 #include "../Debug/DebugLogs.h"
+#include "../Debug/DebugLogSystem.h"
 #include "GraphicsDevice.h"
 
 #pragma comment(lib, "d3d12.lib")
@@ -204,6 +206,8 @@ bool GraphicsDevice::WaitForGPU()
 // フレームの最初に行う処理
 void GraphicsDevice::BeginFrame()
 {
+	StoreDebugMessages(); // 前のフレームまでに出た描画のメッセージを残す
+
 	// 一つ前のフレームのアロケーターをリセットする際に実行中か確認する必要があるためフェンスを用意
 	// GPUがこのフレームの処理を終えているのか確認
 	if (fence->GetCompletedValue() < fenceValues[currentFrameIndex]) // フェンス値が返ってくるので
@@ -479,6 +483,33 @@ UINT64 GraphicsDevice::GetLastSubmittedFenceValue() const
 {
 	// CPU側が最後にSignalへ使用したフェンス値
 	return fenceValueCounter;
+}
+
+void GraphicsDevice::StoreDebugMessages()
+{
+#ifdef _DEBUG
+		// デバッグレイヤーが無い環境では取れないので何もしない
+		ComPtr<ID3D12InfoQueue> infoQueue{};
+		if (!device || FAILED(device.As(&infoQueue))) return;
+
+		const UINT64 messageCount{ infoQueue->GetNumStoredMessages() };
+		for (UINT64 i{ 0 }; i < messageCount; i++)
+		{
+			// 大きさを聞いてから同じ大きさの置き場へ受け取る
+			SIZE_T size{ 0 };
+			infoQueue->GetMessage(i, nullptr, &size);
+			std::vector<std::uint8_t> buffer(size);
+			D3D12_MESSAGE* message{ reinterpret_cast<D3D12_MESSAGE*>(buffer.data()) };
+			if (size == 0 || FAILED(infoQueue->GetMessage(i, message, &size))) continue;
+
+			DebugLogLevel level{ DebugLogLevel::Info };
+			if (message->Severity == D3D12_MESSAGE_SEVERITY_WARNING) level = DebugLogLevel::Warning;
+			if (message->Severity == D3D12_MESSAGE_SEVERITY_ERROR || message->Severity == D3D12_MESSAGE_SEVERITY_CORRUPTION) level = DebugLogLevel::Error;
+			// VSの出力へはデバッグレイヤーが自分で出しているので溜めるだけにする
+			DebugLogSystem::Instance().Add(level, "D3D12/DebugLayer", static_cast<int>(message->ID), message->pDescription);
+		}
+		infoQueue->ClearStoredMessages();
+#endif // _DEBUG
 }
 
 bool GraphicsDevice::CreateBackBufferView()

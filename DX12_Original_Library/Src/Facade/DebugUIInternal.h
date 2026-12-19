@@ -14,6 +14,8 @@ namespace DebugUIInternal
 	void BeginFrame(bool _isCursorLocked, const Vector2Int& _clientSize);
 	// 値の調整用のWindowを出す BeginFrameの後に呼ぶ
 	void DrawParam(ParamSystem& _paramSystem);
+	// ログのWindowを出す BeginFrameの後に呼ぶ
+	void DrawLog();
 	// 溜めた窓を描く
 	void Render();
 	// ウィンドウのメッセージを渡す 処理し終えたらtrue

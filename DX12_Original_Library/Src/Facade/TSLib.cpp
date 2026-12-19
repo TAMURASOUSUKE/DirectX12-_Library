@@ -339,6 +339,7 @@ void TSLib::BeginFrame()
 	DebugUIInternal::BeginFrame(App::GetCursorMode() == CursorMode::Locked, clientSize);
 	ParamInternal::BeginFrame(Time::UnscaledDeltaTime()); // 書き換えられた値のファイルを読み直す
 	DebugUIInternal::DrawParam(ParamInternal::GetSystem()); // 値の調整用のWindowを出す
+	DebugUIInternal::DrawLog(); // ログのWindowを出す
 	InputInternal::SetCaptured(DebugUIInternal::IsMouseCaptured(), DebugUIInternal::IsKeyboardCaptured());
 	InputInternal::SetMouseView(DebugUIInternal::GetGameViewPosition(), DebugUIInternal::GetGameViewSize(), clientSize);
 	GfxInternal::SetFinalOutput(DebugUIInternal::GetGameViewRTV()); // ゲームの最後の絵をGameのwindowへ渡す

@@ -1,6 +1,7 @@
 #include "../DebugUI/DebugUISystem.h"
 #include "../Param/ParamSystem.h"
 #include "DebugUIInternal.h"
+#include "../Debug/DebugLogSystem.h"
 #include "DebugUI.h"
 
 // DebugとProfileだけで動かす Releaseでは何もしない
@@ -29,6 +30,11 @@ void DebugUIInternal::BeginFrame(bool _isCursorLocked, const Vector2Int& _client
 void DebugUIInternal::DrawParam(ParamSystem& _paramSystem)
 {
 	_paramSystem.Draw(debugUISystem);
+}
+
+void DebugUIInternal::DrawLog()
+{
+	DebugLogSystem::Instance().Draw(debugUISystem);
 }
 
 void DebugUIInternal::Render()
@@ -191,6 +197,9 @@ void DebugUIInternal::BeginFrame(bool, const Vector2Int&)
 {}
 
 void DebugUIInternal::DrawParam(ParamSystem&)
+{}
+
+void DebugUIInternal::DrawLog()
 {}
 
 void DebugUIInternal::Render()
