@@ -52,6 +52,8 @@ public:
 	void Window(const std::string& _name, const std::function<void()>& _content);
 	// 文字を出す
 	void Text(const std::string& _text);
+	// 色を付けて文字を出す 値はrgbaの順で0から1
+	void Text(const std::string& _text, const Vector4& _color, bool _isWrapped = false);
 	// ボタンを出す 押されたフレームだけtrue
 	bool Button(const std::string& _name);
 
@@ -91,6 +93,12 @@ public:
 	void SameLine();
 	// 区切りの線を出す
 	void Separator();
+	// 表を出して見えている行だけ中身の関数を呼ぶ 行の高さは全部同じにする 最後の列が残りの幅を使う
+	void Table(const std::string& _name, const std::vector<std::string>& _columns, int _rowCount, const std::function<void(int _row)>& _content, float _height = 0.0f, bool _isFollowingBottom = false);
+	// 表の次の列へ進む
+	void NextColumn();
+	// 表の1行を選べるようにする 押されたフレームだけtrue
+	bool SelectRow(const std::string& _name, bool _isSelected);
 
 private:
 	// 日本語フォントを読み込む
