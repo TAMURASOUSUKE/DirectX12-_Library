@@ -39,4 +39,7 @@ namespace AI
 	BlackboardHandle GetAgentBlackboard(BehaviorAgentHandle _handle);
 	// 個体の木を1回分進める
 	bool UpdateAgent(BehaviorAgentHandle _handle, float _deltaTime);
+
+	// 開発用の画面に出す個体の名前と 選ばれた時に付ける印の位置と半径を渡す 動く個体は毎フレーム呼ぶ Releaseでは何もしない
+	void SetAgentDebugInfo(BehaviorAgentHandle _handle, const char* _name, const Vector3& _position = {}, float _radius = 0.0f);
 }

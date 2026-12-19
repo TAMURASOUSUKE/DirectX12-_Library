@@ -1,13 +1,27 @@
 #include <string>
 #include <utility>
+#include <format>
 #include "../Core/Handle/HandlePacking.h"
 #include "../Debug/DebugLogs.h"
+#include "../DebugUI/DebugUISystem.h"
 #include "AIInternalConstant.h"
 #include "BehaviorTreeLoader.h"
 #include "BlackboardLoader.h"
 #include "BehaviorTreeRunner.h"
 #include "BlackboardSystem.h"
 #include "BehaviorTreeSystem.h"
+
+// DebugとProfileだけで動かす
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+namespace 
+{
+	constexpr const char* NODE_KIND_NAMES[]{ "Selector", "Sequence", "Action" }; // ノードの種類の名前 BehaviorNodeKindの順
+	constexpr const char* RESULT_NAMES[]{ "未実行", "成功", "失敗", "実行中", "中断", "条件で不可" }; // 結果の名前 BehaviorNodeResultの順
+	const Vector4 RESULT_COLORS[]{ { 0.6f, 0.6f, 0.6f, 1.0f },{ 0.4f, 1.0f, 0.4f, 1.0f },{ 1.0f, 0.4f, 0.4f, 1.0f }, { 1.0f, 0.9f, 0.2f, 1.0f },{ 1.0f, 0.5f, 1.0f, 1.0f },{ 0.5f, 0.7f, 1.0f, 1.0f } }; // 結果ごとの文字の色
+	constexpr float OLD_RESULT_ALPHA{ 0.4f }; // 最後の更新で通らなかったノードの濃さ
+}
+#endif
+
 
 void BehaviorTreeSystem::Setup(BlackboardSystem* _blackboardSystem)
 {
@@ -276,6 +290,60 @@ BehaviorTreeData* BehaviorTreeSystem::Lookup(BehaviorTreeHandle _handle)
 	return &slot.data; // 実体を返す
 }
 
+// DebugとProfileだけで動かす
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+void BehaviorTreeSystem::SetAgentDebugInfo(BehaviorAgentHandle _handle, const char* _name, const Vector3& _position, float _radius)
+{
+	BehaviorAgentData* agent{ Lookup(_handle) };
+	if (!agent || !_name) return;
+	agent->name = _name;
+	agent->mark = { _position, _radius };
+}
+
+void BehaviorTreeSystem::Draw(DebugUISystem& _debugUI)
+{
+	_debugUI.Window(BEHAVIOR_TREE_WINDOW_NAME, [this, &_debugUI]()
+		{
+			// 生きている個体だけを選択肢に並べる
+			std::vector<std::string> names{};
+			std::vector<int> indices{};
+			int selected{ -1 };
+			for (int i{ 0 }; i < static_cast<int>(agentSlots.size()); i++)
+			{
+				const BehaviorAgentData& data{ agentSlots[i].data };
+				if (!data.tree.IsValid()) continue; // 破棄されて空いた席
+				if (&data == FindSelectedAgent()) selected = static_cast<int>(indices.size());
+				names.push_back(std::format("{} #{}", data.name.empty() ? std::format("userData {}", data.userData) : data.name, i));
+				indices.push_back(i);
+			}
+			if (_debugUI.Select("個体", selected, names))
+			{
+				selectedAgent = indices[selected];
+				selectedGeneration = agentSlots[selectedAgent].generation;
+			}
+
+			const BehaviorAgentData* agent{ FindSelectedAgent() };
+			if (!agent) return; // まだ選んでいないか 選んだ個体が破棄された
+
+			// 親は必ず子より前に並んでいるので番号の順に出せば木の形になる
+			const std::vector<BehaviorNode>& nodes{ Lookup(agent->tree)->nodes };
+			_debugUI.Table("木", { "ノード", "結果" }, static_cast<int>(nodes.size()), [&](int _row)
+				{
+					DrawNode(_debugUI, nodes, *agent, _row);
+				});
+
+			blackboardSystem->Draw(_debugUI, "自分用のBlackboard", agent->blackboard);
+			if (agent->sharedBlackboard.IsValid()) blackboardSystem->Draw(_debugUI, "群れ用のBlackboard", agent->sharedBlackboard);
+		});
+}
+
+Sphere BehaviorTreeSystem::GetSelectedMark() const
+{
+	const BehaviorAgentData* agent{ FindSelectedAgent() };
+	return agent ? agent->mark : Sphere{};
+}
+#endif 
+
 BehaviorAgentData* BehaviorTreeSystem::Lookup(BehaviorAgentHandle _handle)
 {
 	if (!_handle.IsValid())
@@ -345,3 +413,35 @@ bool BehaviorTreeSystem::ResolveSharedKeys(const BehaviorTreeData& _tree, Blackb
 	_outKeys = keys;
 	return true;
 }
+
+// DebugとProfileだけで動かす
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+const BehaviorAgentData* BehaviorTreeSystem::FindSelectedAgent() const
+{
+	// Lookupは古いハンドルで警告を出し続けるので使わずに世代を比べる
+	if (selectedAgent < 0 || selectedAgent >= static_cast<int>(agentSlots.size())) return nullptr;
+	const BehaviorAgentSlot& slot{ agentSlots[selectedAgent] };
+	return slot.generation == selectedGeneration ? &slot.data : nullptr;
+}
+
+void BehaviorTreeSystem::DrawNode(DebugUISystem& _debugUI, const std::vector<BehaviorNode>& _nodes, const BehaviorAgentData& _agent, int _row) const
+{
+	const BehaviorNode& node{ _nodes[_row] };
+	std::string label{};
+	for (int parent{ node.parent }; parent >= 0; parent = _nodes[parent].parent)
+	{
+		label += "    "; // 深さの分だけ右へずらす
+	}
+	label += std::format("{} #{}", NODE_KIND_NAMES[static_cast<std::size_t>(node.kind)], _row);
+	if (!node.name.empty()) label += " " + node.name;
+
+	// 一度も更新していない個体は記録がまだ無い 最後の更新で通った道は濃く それより前の結果は薄く出す
+	const BehaviorNodeTrace trace{ _agent.traces.empty() ? BehaviorNodeTrace{} : _agent.traces[_row] };
+	const std::size_t result{ static_cast<std::size_t>(trace.result) };
+	Vector4 color{ RESULT_COLORS[result] };
+	if (trace.updatedAt != _agent.updateCount) color.w = OLD_RESULT_ALPHA;
+	_debugUI.Text(label, color);
+	_debugUI.NextColumn();
+	_debugUI.Text(RESULT_NAMES[result], color);
+}
+#endif

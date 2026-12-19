@@ -1,4 +1,5 @@
 #include <string>
+#include "../DebugUI/DebugUISystem.h"
 #include "../Core/Handle/HandlePacking.h"
 #include "../Debug/DebugLogs.h"
 #include "AIInternalConstant.h"
@@ -231,6 +232,27 @@ BlackboardData* BlackboardSystem::Lookup(BlackboardHandle _handle)
 	}
 	return &slot.data; // 実体を返す
 }
+
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+void BlackboardSystem::Draw(DebugUISystem& _debugUI, const std::string& _name, BlackboardHandle _handle)
+{
+	const BlackboardData* blackboard{ Lookup(_handle) };
+	if (!blackboard) return;
+
+	const BlackboardLayoutData& layout{ layouts[blackboard->layout] };
+	_debugUI.Text(_name);
+	_debugUI.Table(_name, { "キー", "値" }, static_cast<int>(blackboard->values.size()), [&](int _row)
+		{
+			_debugUI.Text(layout.keyNames[_row]);
+			_debugUI.NextColumn();
+
+			// 写しを変えてSetValueを通す 直接書くと書き換えの回数が進まず条件の中断が動かない 型を足した時にEditが無ければここでコンパイルが止まる
+			BlackboardValue value{ blackboard->values[_row] };
+			const bool isChanged{ std::visit([&](auto& _current) { return _debugUI.Edit("##値", _current); }, value) };
+			if (isChanged) SetValue(_handle, _row, value);
+		});
+}
+#endif
 
 BlackboardValue* BlackboardSystem::LookupValue(BlackboardHandle _handle, int _key)
 {

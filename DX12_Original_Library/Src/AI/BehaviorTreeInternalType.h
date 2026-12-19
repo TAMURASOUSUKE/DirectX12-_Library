@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include "AIType.h"
+#include "../Collision/Collider.h"
 #include "BlackboardInternalType.h"
 
 // ビヘイビアツリーの内部だけで使う型を定義
@@ -121,6 +122,8 @@ struct BehaviorAgentData
 	bool isUpdating{ false }; // 更新の途中か
 #if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
 	std::vector<BehaviorNodeTrace> traces{}; // ノードごとの最後の結果 番号は木のnodesと同じ
+	Sphere mark{}; // 選ばれた時に付ける印 半径0なら付けない
+	std::string name{}; // 開発用の画面に出す名前
 	std::uint64_t updateCount{ 0 }; // 更新した回数
 #endif
 };

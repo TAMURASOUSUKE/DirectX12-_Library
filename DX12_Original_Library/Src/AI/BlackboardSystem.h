@@ -1,9 +1,12 @@
 #pragma once
 #include <stack>
 #include <vector>
+#include <string>
 #include "../Core/Handle/BlackboardHandle.h"
 #include "../File/FileType.h"
 #include "BlackboardInternalType.h"
+
+class DebugUISystem;
 
 // Blackboardの生成・読み書き・破棄を管理する
 class BlackboardSystem
@@ -68,6 +71,9 @@ public:
 
 	// 世代付きハンドルからBlackboardのデータを取り出す
 	BlackboardData* Lookup(BlackboardHandle _handle);
+
+	// キーの名前と値の表を出す 開いているWindowの中で呼ぶ
+	void Draw(DebugUISystem& _debugUI, const std::string& _name, BlackboardHandle _handle);
 
 private:
 	// キーの値を取り出す
