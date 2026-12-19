@@ -543,9 +543,6 @@
     <ClInclude Include="Src\AI\AIInternalConstant.h">
       <Filter>Src\AI</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Core\Handle\BehaviorAgentHandle.h">
-      <Filter>Src\AI</Filter>
-    </ClInclude>
     <ClInclude Include="Src\AI\BlackboardInternalType.h">
       <Filter>Src\AI</Filter>
     </ClInclude>
@@ -641,6 +638,9 @@
     </ClInclude>
     <ClInclude Include="Src\Debug\DebugLogSystem.h">
       <Filter>Src\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Core\Handle\BehaviorAgentHandle.h">
+      <Filter>Src\Core\Handle</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

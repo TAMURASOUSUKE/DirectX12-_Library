@@ -53,6 +53,24 @@ struct BehaviorCondition
 	BehaviorAbortKind abort{ BehaviorAbortKind::None }; // 条件が変わった時の中断の仕方
 };
 
+// 開発用の画面に出すノードの最後の結果
+enum class BehaviorNodeResult
+{
+	None, // まだ通っていない
+	Success, // 成功
+	Failure, // 失敗
+	Running, // 実行中
+	Aborted, // 条件が変わって中断された
+	Blocked, // 条件が成り立たず入らなかった
+};
+
+// ノード1つの最後の結果の記録
+struct BehaviorNodeTrace
+{
+	BehaviorNodeResult result{ BehaviorNodeResult::None }; // 最後の結果
+	std::uint64_t updatedAt{ 0 }; // 記録した時の個体のupdateCount
+};
+
 // 木のノード一つ
 struct BehaviorNode
 {
@@ -62,6 +80,9 @@ struct BehaviorNode
 	int nextSibling{ -1 }; // 次の兄弟の番号 いないなら-1
 	int action{ -1 }; // Actionの時に呼ぶ行動の番号
 	BehaviorCondition condition{}; // このノードに入るための条件
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	std::string name{}; // 開発用の画面に出す名前 JSONに無ければ空
+#endif
 };
 
 // 木が群れ用のBlackboardに求めるKey
@@ -98,6 +119,10 @@ struct BehaviorAgentData
 	std::uint64_t sharedSeenCount{ 0 }; // 前の更新の時の群れ用のBBのchangeCount
 	int runningNode{ -1 }; // 実行中の行動のノード番号(無いなら-1で次の更新は根から)
 	bool isUpdating{ false }; // 更新の途中か
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	std::vector<BehaviorNodeTrace> traces{}; // ノードごとの最後の結果 番号は木のnodesと同じ
+	std::uint64_t updateCount{ 0 }; // 更新した回数
+#endif
 };
 
 struct BehaviorAgentSlot

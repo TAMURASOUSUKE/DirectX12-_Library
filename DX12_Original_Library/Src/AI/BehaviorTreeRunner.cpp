@@ -119,12 +119,45 @@ namespace
 		context.isAborted = _isAborted;
 		return _actions[_node.action].function(context);
 	}
+
+
+	// ここから下は開発用の画面で見せる結果の記録 Releaseでは何もしない
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	// ノードの結果を記録する
+	void Record(BehaviorAgentData& _agent, int _node, BehaviorNodeResult _result)
+	{
+		_agent.traces[_node] = { _result, _agent.updateCount };
+	}
+
+	// ノードから親をたどって_endの手前まで同じ結果を記録する
+	void RecordPath(const BehaviorTreeData& _tree, BehaviorAgentData& _agent, int _node, int _end, BehaviorNodeResult _result)
+	{
+		for (int node{ _node }; node != _end; node = _tree.nodes[node].parent)
+		{
+			Record(_agent, node, _result);
+		}
+	}
+#else
+	void Record(BehaviorAgentData&, int, BehaviorNodeResult) {}
+	void RecordPath(const BehaviorTreeData&, BehaviorAgentData&, int, int, BehaviorNodeResult) {}
+#endif
+
+	// 終わったノードの成功か失敗を記録する
+	void RecordFinish(BehaviorAgentData& _agent, int _node, BehaviorStatus _status)
+	{
+		Record(_agent, _node, _status == BehaviorStatus::Success ? BehaviorNodeResult::Success : BehaviorNodeResult::Failure);
+	}
 }
 
 void BehaviorTreeRunner::Update(const BehaviorTreeData& _tree, BehaviorAgentData& _agent, const BlackboardData& _blackboard, const BlackboardData* _sharedBlackboard,
 	const std::vector<BehaviorAction>& _actions, const BehaviorActionContext& _context)
 {
 	if (_tree.nodes.empty()) return;
+
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	_agent.traces.resize(_tree.nodes.size());
+	_agent.updateCount++; // 今回の更新で通ったノードを見分ける番号
+#endif
 	
 	int node{ 0 }; // 今扱っているノード(実行中の行動が無ければRootから)
 	bool isEntering{ true }; // trueならnodeヘこれから入る falseならnodeが終わってstatusを親へ伝える
@@ -147,6 +180,8 @@ void BehaviorTreeRunner::Update(const BehaviorTreeData& _tree, BehaviorAgentData
 		_agent.runningNode = -1;
 		if (isAborted)
 		{
+			// 行動から見張りの条件が付いた所までを中断にする その上の親はこの後で結果が決まる
+			RecordPath(_tree, _agent, runningNode, _tree.nodes[node].parent, BehaviorNodeResult::Aborted);
 			// 中断された行動へ後片付けの合図を送る
 			CallAction(_tree.nodes[runningNode], _actions, _context, true);
 		}
@@ -156,9 +191,11 @@ void BehaviorTreeRunner::Update(const BehaviorTreeData& _tree, BehaviorAgentData
 			status = CallAction(_tree.nodes[runningNode], _actions, _context, false);
 			if (status == BehaviorStatus::Running)
 			{
+				RecordPath(_tree, _agent, runningNode, -1, BehaviorNodeResult::Running);
 				_agent.runningNode = runningNode;
 				return;
 			}
+			RecordFinish(_agent, runningNode, status);
 			// 行動が終わったのでその結果を親へ伝える所から続ける
 			node = runningNode;
 			isEntering = false;
@@ -174,6 +211,7 @@ void BehaviorTreeRunner::Update(const BehaviorTreeData& _tree, BehaviorAgentData
 			// 条件がついていて成り立たないなら中へ入らず失敗として伝える
 			if (current.condition.isEnabled && !EvaluateCondition(current.condition, _agent, _blackboard, _sharedBlackboard))
 			{
+				Record(_agent, node, BehaviorNodeResult::Blocked);
 				status = BehaviorStatus::Failure;
 				isEntering = false;
 				continue;
@@ -184,9 +222,11 @@ void BehaviorTreeRunner::Update(const BehaviorTreeData& _tree, BehaviorAgentData
 				// まだ続くなら位置を覚えて今回の更新を終える
 				if (status == BehaviorStatus::Running)
 				{
+					RecordPath(_tree, _agent, node, -1, BehaviorNodeResult::Running);
 					_agent.runningNode = node;
 					return;
 				}
+				RecordFinish(_agent, node, status);
 				isEntering = false;
 				continue;
 			}
@@ -194,6 +234,7 @@ void BehaviorTreeRunner::Update(const BehaviorTreeData& _tree, BehaviorAgentData
 			if (current.firstChild < 0)
 			{
 				status = current.kind == BehaviorNodeKind::Selector ? BehaviorStatus::Failure : BehaviorStatus::Success;
+				RecordFinish(_agent, node, status);
 				isEntering = false;
 				continue;
 			}
@@ -210,6 +251,7 @@ void BehaviorTreeRunner::Update(const BehaviorTreeData& _tree, BehaviorAgentData
 		// 親が終わるか次の兄弟がいないなら親へ上がる
 		if (isParentFinished || current.nextSibling < 0)
 		{
+			RecordFinish(_agent, current.parent, status);
 			node = current.parent;
 			continue;
 		}

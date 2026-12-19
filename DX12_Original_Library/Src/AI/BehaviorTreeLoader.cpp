@@ -194,6 +194,12 @@ namespace {
 
 		if (node.kind == BehaviorNodeKind::Action)
 		{
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+			// 名前は開発用の画面で見分けるためだけに使うので書かなくてもよい
+			const int displayNameIndex{ FindMemberOfKind(_document, _jsonIndex, "name", JSONParamKind::String) };
+			if (displayNameIndex >= 0) node.name = _document.values[displayNameIndex].text;
+#endif
+
 			// 名前から登録済みの行動を探して番号で持つ
 			const int nameIndex{ FindMemberOfKind(_document, _jsonIndex, "name", JSONParamKind::String) };
 			if (nameIndex < 0)
