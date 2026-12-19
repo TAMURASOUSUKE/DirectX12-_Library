@@ -192,14 +192,14 @@ namespace {
 			if (!ReadCondition(_document, conditionIndex, isParentSelector, _layout, _tree, node.condition, _outError)) return -1; // ログはoutErrorが引き受ける
 		}
 
-		if (node.kind == BehaviorNodeKind::Action)
-		{
 #if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
-			// 名前は開発用の画面で見分けるためだけに使うので書かなくてもよい
-			const int displayNameIndex{ FindMemberOfKind(_document, _jsonIndex, "name", JSONParamKind::String) };
-			if (displayNameIndex >= 0) node.name = _document.values[displayNameIndex].text;
+		// 名前は開発用の画面で見分けるためだけに使うので書かなくてもよい
+		const int displayNameIndex{ FindMemberOfKind(_document, _jsonIndex, "name", JSONParamKind::String) };
+		if (displayNameIndex >= 0) node.name = _document.values[displayNameIndex].text;
 #endif
 
+		if (node.kind == BehaviorNodeKind::Action)
+		{
 			// 名前から登録済みの行動を探して番号で持つ
 			const int nameIndex{ FindMemberOfKind(_document, _jsonIndex, "name", JSONParamKind::String) };
 			if (nameIndex < 0)

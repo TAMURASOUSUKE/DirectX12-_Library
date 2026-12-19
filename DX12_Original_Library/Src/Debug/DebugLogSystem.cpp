@@ -105,7 +105,10 @@ void DebugLogSystem::Draw(DebugUISystem& _debugUI)
 void DebugLogSystem::Collect()
 {
 	groups.clear();
-	for (std::size_t& levelCount : levelCounts) levelCount = 0;
+	for (std::size_t& levelCount : levelCounts)
+	{
+		levelCount = 0;
+	}
 
 	std::unordered_map<std::size_t, std::size_t> found{}; // ログのハッシュから行の番号を引く表
 	for (std::size_t i{ 0 }; i < entries.size(); i++)

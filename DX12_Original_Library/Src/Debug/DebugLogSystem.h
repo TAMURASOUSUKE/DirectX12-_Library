@@ -29,16 +29,16 @@ private:
 
 private:
 	std::vector<DebugLogEntry> entries{}; // 溜めたログ 上限まで入ったら輪にして使う
-	std::size_t head{ 0 }; // 一番古いログの位置
-	std::uint64_t lastNumber{ 0 }; // 最後に付けた通し番号
-	std::vector<std::string> categories{ "全部" }; // 出てきた分類の名前 0番は絞り込まない
 	std::vector<DebugLogGroup> groups{}; // 画面に出す行
+	std::vector<std::string> categories{ "全部" }; // 出てきた分類の名前 0番は絞り込まない
 	std::size_t levelCounts[DEBUG_LOG_LEVEL_COUNT]{}; // 種類ごとの件数
 	bool isLevelVisible[DEBUG_LOG_LEVEL_COUNT]{ true, true, true }; // 種類ごとに出すか
+	DebugLogEntry selected{}; // 選んだログの写し あふれて消えても全文を読める 番号が0なら未選択
 	std::string filter{}; // 検索の文字
+	std::size_t head{ 0 }; // 一番古いログの位置
+	std::uint64_t lastNumber{ 0 }; // 最後に付けた通し番号
 	int category{ 0 }; // 選んでいる分類の番号
 	bool isCollapsed{ true }; // 同じログを1行にまとめるか
 	bool isFollowing{ true }; // 自動で一番下まで送るか
-	DebugLogEntry selected{}; // 選んだログの写し あふれて消えても全文を読める 番号が0なら未選択
 	bool isDirty{ true }; // 一覧を作り直す必要があるか
 };

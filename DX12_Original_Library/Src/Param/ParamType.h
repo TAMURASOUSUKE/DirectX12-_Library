@@ -130,7 +130,10 @@ namespace Param::Detail
 	{
 		if constexpr (std::is_array_v<T>)
 		{
-			for (std::size_t i{ 0 }; i < std::size(_to); i++) _to[i] = _from[i];
+			for (std::size_t i{ 0 }; i < std::size(_to); i++)
+			{
+				_to[i] = _from[i];
+			}
 		}
 		else _to = _from;
 	}
@@ -243,7 +246,10 @@ namespace Param::Detail
 		static_assert(std::is_enum_v<typename ShapeOf<T>::Element>, "TS_PARAM_ENUMはenumだけに使えます");
 
 		ParamEntry entry{ MakeEntry<Owner, T, Member>(_name, _reset) };
-		for (const char* item : _items) entry.items.emplace_back(item);
+		for (const char* item : _items)
+		{
+			entry.items.emplace_back(item);
+		}
 		Table<Owner>().entries.push_back(std::move(entry));
 		return true;
 	}

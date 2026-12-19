@@ -468,3 +468,6 @@ FodyWeavers.xsd
 !DX12_Original_Library/TSGameLibSDK/include/TSGameLib/Debug/
 !DX12_Original_Library/TSGameLibSDK/include/TSGameLib/Debug/*.h
 !DX12_Original_Library/TSGameLibSDK/include/TSGameLib/Debug/**/*.h
+
+# ImGuiのWindowの位置 使う人ごとに違うので入れない
+imgui.ini

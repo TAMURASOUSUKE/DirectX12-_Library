@@ -25,7 +25,10 @@ namespace
 	void AddNumbers(JSONDocument& _document, int _parent, std::string_view _key, std::initializer_list<float> _values)
 	{
 		const int array{ _document.AddArray(_parent, _key) };
-		for (float value : _values) _document.AddNumber(array, "", value);
+		for (float value : _values)
+		{
+			_document.AddNumber(array, "", value);
+		}
 	}
 
 	// JSONの配列から数を決まった個数だけ読む 配列でない時と数が足りない時はfalse
@@ -217,7 +220,10 @@ namespace
 
 			const int array{ _document.AddArray(root, entry.name) };
 			const std::size_t count{ entry.count(_owner) };
-			for (std::size_t i{ 0 }; i < count; i++) SaveValue(_document, array, "", entry, entry.element(_owner, i));
+			for (std::size_t i{ 0 }; i < count; i++)
+			{
+				SaveValue(_document, array, "", entry, entry.element(_owner, i));
+			}
 		}
 	}
 
@@ -254,7 +260,10 @@ namespace
 
 			// vectorはファイルの数に合わせる 数を変えられない並びは入る分だけ読む
 			std::size_t fileCount{ 0 };
-			for (int child{ document.values[member].firstChild }; child >= 0; child = document.values[child].nextSibling) fileCount++;
+			for (int child{ document.values[member].firstChild }; child >= 0; child = document.values[child].nextSibling)
+			{
+				fileCount++;
+			}
 			if (entry.resize) entry.resize(_owner, fileCount);
 			const std::size_t ownCount{ entry.count(_owner) };
 			if (fileCount != ownCount) DEBUG_LOG_WARNING("{} の {} は数が違います 入る分だけ読みます\n", _group.filePath, entry.name);
@@ -410,7 +419,10 @@ void ParamSystem::Update(float _deltaTime)
 		// 書き換えられていたら読み直して同じ種類の全部の個体へ入れる
 		LoadFile(group);
 		if (!group.hasDocument) continue;
-		for (void* owner : group.owners) LoadOwner(group, owner);
+		for (void* owner : group.owners)
+		{
+			LoadOwner(group, owner);
+		}
 	}
 }
 
@@ -532,7 +544,10 @@ void ParamSystem::DrawOwner(DebugUISystem& _debugUI, const ParamGroup& _group, v
 
 				// 数を変えた後の数で出す
 				const std::size_t count{ entry.count(_owner) };
-				for (std::size_t i{ 0 }; i < count; i++) DrawValue(_debugUI, "[" + std::to_string(i) + "]", entry, entry.element(_owner, i));
+				for (std::size_t i{ 0 }; i < count; i++)
+				{
+					DrawValue(_debugUI, "[" + std::to_string(i) + "]", entry, entry.element(_owner, i));
+				}
 			});
 	}
 }
