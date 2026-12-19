@@ -437,14 +437,16 @@ void DebugUISystem::Tree(const std::string& _name, const std::function<void()>& 
 	ImGui::TreePop();
 }
 
-void DebugUISystem::PlotLines(const std::string& _name, const float* _values, int _count, int _offset)
+void DebugUISystem::PlotLines(const std::string& _name, const float* _values, int _count, int _offset, const Vector4& _color)
 {
 	if (!CanShowItem(_name) || !_values) return;
 
 	// 下の端を0にして小さな揺れが大きく見えないようにする 負の値があればそこまで下げる
 	const float minimum{ _count > 0 ? (std::min)(0.0f, *std::min_element(_values, _values + _count)) : 0.0f };
 	ImGui::PushID(_name.c_str());
+	ImGui::PushStyleColor(ImGuiCol_PlotLines, ImVec4{ _color.x, _color.y, _color.z, _color.w });
 	ImGui::PlotLines("##plot", _values, _count, _offset, nullptr, minimum, FLT_MAX, { -1.0f, DEBUG_UI_PLOT_HEIGHT }); // 幅はWindowの右端まで
+	ImGui::PopStyleColor();
 	ImGui::PopID();
 }
 

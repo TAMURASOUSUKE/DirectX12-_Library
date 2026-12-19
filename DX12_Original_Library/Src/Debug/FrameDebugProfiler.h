@@ -22,8 +22,8 @@ public:
 	void Draw(DebugUISystem& _debugUI);
 
 private:
-	// Metric1つ分の行を出す
-	void DrawMetric(DebugUISystem& _debugUI, const DebugMetricDescriptor& _descriptor, const DebugMetricHistory& _history);
+	// Metric1つ分の行を文字と折れ線を同じ色にして出す
+	void DrawMetric(DebugUISystem& _debugUI, const DebugMetricDescriptor& _descriptor, const DebugMetricHistory& _history, const Vector4& _color);
 
 private:
 	std::vector<DebugMetricHistory> histories{}; // Metricの登録順と同じ添字の履歴
