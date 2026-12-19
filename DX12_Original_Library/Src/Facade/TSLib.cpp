@@ -355,6 +355,7 @@ void TSLib::BeginFrame()
 	DebugUIInternal::DrawParam(ParamInternal::GetSystem()); // 値の調整用のWindowを出す
 	DebugUIInternal::DrawLog(); // ログのWindowを出す
 	DebugUIInternal::DrawBehaviorTree(AIInternal::GetBehaviorTreeSystem()); // 木とBBのWindowを出す
+	DebugUIInternal::DrawProfiler(DebugInternal::GetProfiler()); // 計測を見るWindowを出す
 	InputInternal::SetCaptured(DebugUIInternal::IsMouseCaptured(), DebugUIInternal::IsKeyboardCaptured());
 	InputInternal::SetMouseView(DebugUIInternal::GetGameViewPosition(), DebugUIInternal::GetGameViewSize(), clientSize);
 	GfxInternal::SetFinalOutput(DebugUIInternal::GetGameViewRTV()); // ゲームの最後の絵をGameのwindowへ渡す

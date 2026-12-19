@@ -2,6 +2,8 @@
 #include <vector>
 #include <functional>
 #include <string>
+#include <algorithm>
+#include <cfloat>
 #include "../External/imgui/imgui.h"
 #include "../External/imgui/imgui_internal.h"
 #include "../External/imgui/imgui_impl_dx12.h"
@@ -433,6 +435,17 @@ void DebugUISystem::Tree(const std::string& _name, const std::function<void()>& 
 	if (!ImGui::TreeNode(_name.c_str())) return;
 	_content();
 	ImGui::TreePop();
+}
+
+void DebugUISystem::PlotLines(const std::string& _name, const float* _values, int _count, int _offset)
+{
+	if (!CanShowItem(_name) || !_values) return;
+
+	// 下の端を0にして小さな揺れが大きく見えないようにする 負の値があればそこまで下げる
+	const float minimum{ _count > 0 ? (std::min)(0.0f, *std::min_element(_values, _values + _count)) : 0.0f };
+	ImGui::PushID(_name.c_str());
+	ImGui::PlotLines("##plot", _values, _count, _offset, nullptr, minimum, FLT_MAX, { -1.0f, DEBUG_UI_PLOT_HEIGHT }); // 幅はWindowの右端まで
+	ImGui::PopID();
 }
 
 void DebugUISystem::SameLine()

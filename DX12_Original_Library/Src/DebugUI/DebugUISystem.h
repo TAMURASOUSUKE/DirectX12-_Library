@@ -89,6 +89,8 @@ public:
 	bool Select(const std::string& _name, int& _index, const std::vector<std::string>& _items);
 	// 折りたためる見出しを出して開いている時だけ中身の関数を呼ぶ
 	void Tree(const std::string& _name, const std::function<void()>& _content);
+	// 値の並びを折れ線で出す 名前は見分けるためだけに使う _offsetは一番古い値の番号
+	void PlotLines(const std::string& _name, const float* _values, int _count, int _offset);
 	// 次の部品を同じ行に並べる
 	void SameLine();
 	// 区切りの線を出す

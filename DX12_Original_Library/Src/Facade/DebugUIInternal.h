@@ -3,6 +3,7 @@
 
 class ParamSystem;
 class BehaviorTreeSystem;
+class FrameDebugProfiler;
 
 // 開発用の画面のユーザーに提供しない部分を作成する
 namespace DebugUIInternal
@@ -19,6 +20,8 @@ namespace DebugUIInternal
 	void DrawLog();
 	// 木とBBのWindowを出す BeginFrameの後に呼ぶ
 	void DrawBehaviorTree(BehaviorTreeSystem& _behaviorTreeSystem);
+	// 計測を見るWindowを出す BeginFrameの後に呼ぶ
+	void DrawProfiler(FrameDebugProfiler& _profiler);
 	// 溜めた窓を描く
 	void Render();
 	// ウィンドウのメッセージを渡す 処理し終えたらtrue

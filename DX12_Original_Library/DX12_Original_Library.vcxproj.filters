@@ -642,6 +642,9 @@
     <ClInclude Include="Src\Core\Handle\BehaviorAgentHandle.h">
       <Filter>Src\Core\Handle</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Debug\FrameDebugProfiler.h">
+      <Filter>Src\Debug</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Math\Vector\Vector2.cpp">
@@ -951,6 +954,9 @@
       <Filter>Src\Facade</Filter>
     </ClCompile>
     <ClCompile Include="Src\Debug\DebugLogSystem.cpp">
+      <Filter>Src\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Debug\FrameDebugProfiler.cpp">
       <Filter>Src\Debug</Filter>
     </ClCompile>
   </ItemGroup>

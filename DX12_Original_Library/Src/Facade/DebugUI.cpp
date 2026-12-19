@@ -1,8 +1,9 @@
 #include "../DebugUI/DebugUISystem.h"
 #include "../Param/ParamSystem.h"
-#include "DebugUIInternal.h"
+#include "../Debug/FrameDebugProfiler.h"
 #include "../AI/BehaviorTreeSystem.h"
 #include "../Debug/DebugLogSystem.h"
+#include "DebugUIInternal.h"
 #include "DebugUI.h"
 
 // DebugとProfileだけで動かす Releaseでは何もしない
@@ -41,6 +42,11 @@ void DebugUIInternal::DrawLog()
 void DebugUIInternal::DrawBehaviorTree(BehaviorTreeSystem& _behaviorTreeSystem)
 {
 	_behaviorTreeSystem.Draw(debugUISystem);
+}
+
+void DebugUIInternal::DrawProfiler(FrameDebugProfiler& _profiler)
+{
+	_profiler.Draw(debugUISystem);
 }
 
 void DebugUIInternal::Render()
@@ -209,6 +215,9 @@ void DebugUIInternal::DrawLog()
 {}
 
 void DebugUIInternal::DrawBehaviorTree(BehaviorTreeSystem&)
+{}
+
+void DebugUIInternal::DrawProfiler(FrameDebugProfiler&)
 {}
 
 void DebugUIInternal::Render()
