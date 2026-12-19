@@ -23,6 +23,9 @@ Core/Handle/VFXMeshKindHandle.h
 Core/Handle/BodyHandle.h
 Core/Handle/TriangleMeshHandle.h
 Core/Handle/HeightFieldHandle.h
+Core/Handle/BlackboardHandle.h
+Core/Handle/BehaviorTreeHandle.h
+Core/Handle/BehaviorAgentHandle.h
 
 Debug/DebugLogs.h
 Debug/CPUTimingScope.h
@@ -40,12 +43,14 @@ Facade/File.h
 Facade/UI.h
 Facade/Compute.h
 Facade/Physics.h
+Facade/AI.h
 Facade/DebugUI.h
 Facade/Param.h
 Param/ParamType.h
 
 Graphics/GraphicsType.h
 Physics/PhysicsType.h
+AI/AIType.h
 Collision/CollisionType.h
 File/FileType.h
 Window/WindowType.h

@@ -1,6 +1,7 @@
 #include "../Debug/FrameDebugSystem.h"
 #include "../Debug/FrameDebugOverlay.h"
 #include "../Debug/DebugLogs.h"
+#include "../Debug/FrameDebugProfiler.h"
 #include "DebugInternal.h"
 #include "Debug.h"
 
@@ -8,6 +9,7 @@ namespace
 {
 	FrameDebugSystem frameDebugSystem{}; // データの集約
 	FrameDebugOverlay frameDebugOverlay{}; // 集約されたデータの描画
+	FrameDebugProfiler frameDebugProfiler{ frameDebugSystem }; // 集約されたデータの履歴と開発用のWindow
 }
 
 namespace
@@ -174,6 +176,7 @@ void DebugInternal::EndFrame()
 {
 	frameDebugSystem.EndFrame(); // データの集約
 	frameDebugOverlay.Build(frameDebugSystem); // 描画
+	frameDebugProfiler.Record(); // 履歴へ追加
 }
 
 void DebugInternal::Finish()
@@ -189,6 +192,11 @@ const DebugOverlayFrame& DebugInternal::GetOverlayFrame()
 const DebugFrameData& DebugInternal::GetFrameData()
 {
 	return frameDebugSystem.GetReadFrame();
+}
+
+FrameDebugProfiler& DebugInternal::GetProfiler()
+{
+	return frameDebugProfiler;
 }
 
 DebugChannelID Debug::RegisterChannel(const std::string& _name)

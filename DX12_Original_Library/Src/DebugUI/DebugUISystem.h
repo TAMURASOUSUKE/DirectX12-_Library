@@ -52,6 +52,8 @@ public:
 	void Window(const std::string& _name, const std::function<void()>& _content);
 	// 文字を出す
 	void Text(const std::string& _text);
+	// 色を付けて文字を出す 値はrgbaの順で0から1
+	void Text(const std::string& _text, const Vector4& _color, bool _isWrapped = false);
 	// ボタンを出す 押されたフレームだけtrue
 	bool Button(const std::string& _name);
 
@@ -87,10 +89,18 @@ public:
 	bool Select(const std::string& _name, int& _index, const std::vector<std::string>& _items);
 	// 折りたためる見出しを出して開いている時だけ中身の関数を呼ぶ
 	void Tree(const std::string& _name, const std::function<void()>& _content);
+	// 値の並びを色付きの折れ線で出す 名前は見分けるためだけに使う _offsetは一番古い値の番号
+	void PlotLines(const std::string& _name, const float* _values, int _count, int _offset, const Vector4& _color);
 	// 次の部品を同じ行に並べる
 	void SameLine();
 	// 区切りの線を出す
 	void Separator();
+	// 表を出して見えている行だけ中身の関数を呼ぶ 行の高さは全部同じにする 最後の列が残りの幅を使う
+	void Table(const std::string& _name, const std::vector<std::string>& _columns, int _rowCount, const std::function<void(int _row)>& _content, float _height = 0.0f, bool _isFollowingBottom = false);
+	// 表の次の列へ進む
+	void NextColumn();
+	// 表の1行を選べるようにする 押されたフレームだけtrue
+	bool SelectRow(const std::string& _name, bool _isSelected);
 
 private:
 	// 日本語フォントを読み込む

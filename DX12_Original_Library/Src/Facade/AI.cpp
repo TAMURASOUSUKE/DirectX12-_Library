@@ -24,6 +24,11 @@ void AIInternal::Finish()
 	blackboardSystem.Shutdown();
 }
 
+BehaviorTreeSystem& AIInternal::GetBehaviorTreeSystem()
+{
+	return behaviorTreeSystem;
+}
+
 BlackboardHandle AI::CreateBlackboard(const JSONDocument& _document)
 {
 	return blackboardSystem.Create(_document);
@@ -102,4 +107,11 @@ BlackboardHandle AI::GetAgentBlackboard(BehaviorAgentHandle _handle)
 bool AI::UpdateAgent(BehaviorAgentHandle _handle, float _deltaTime)
 {
 	return behaviorTreeSystem.UpdateAgent(_handle, _deltaTime);
+}
+
+void AI::SetAgentDebugInfo(BehaviorAgentHandle _handle, const char* _name, const Vector3& _position, float _radius)
+{
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	behaviorTreeSystem.SetAgentDebugInfo(_handle, _name, _position, _radius);
+#endif
 }

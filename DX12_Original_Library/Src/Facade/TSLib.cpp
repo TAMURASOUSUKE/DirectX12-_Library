@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <array>
 #include <string_view>
+#include "../AI/BehaviorTreeSystem.h"
 #include "../Debug/DebugLogs.h"
 #include "../Graphics/GraphicsMetrics.h"
 #include "../Debug/CPUFrameTimingSystem.h"
@@ -177,6 +178,19 @@ namespace
 		{
 			Gfx::DrawCapsule3D(command.start, command.end, command.radius, command.color, Primitive3DStyle::DebugLine);
 		}
+
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+		// 開発用の画面で選んだ個体の印
+		const Sphere mark{ AIInternal::GetBehaviorTreeSystem().GetSelectedMark() };
+		if (mark.radius > 0.0f)
+		{
+			const float diameter{ mark.radius * 2.0f };
+			Transform transform{};
+			transform.SetPosition(mark.center);
+			transform.SetScale({ diameter, diameter, diameter });
+			Gfx::DrawSphere3D(transform, { 1.0f, 0.9f, 0.2f, 1.0f }, Primitive3DStyle::DebugLine);
+		}
+#endif
 	}
 
 	// CPUGPU共通で使用率を計算する関数
@@ -339,6 +353,9 @@ void TSLib::BeginFrame()
 	DebugUIInternal::BeginFrame(App::GetCursorMode() == CursorMode::Locked, clientSize);
 	ParamInternal::BeginFrame(Time::UnscaledDeltaTime()); // 書き換えられた値のファイルを読み直す
 	DebugUIInternal::DrawParam(ParamInternal::GetSystem()); // 値の調整用のWindowを出す
+	DebugUIInternal::DrawLog(); // ログのWindowを出す
+	DebugUIInternal::DrawBehaviorTree(AIInternal::GetBehaviorTreeSystem()); // 木とBBのWindowを出す
+	DebugUIInternal::DrawProfiler(DebugInternal::GetProfiler()); // 計測を見るWindowを出す
 	InputInternal::SetCaptured(DebugUIInternal::IsMouseCaptured(), DebugUIInternal::IsKeyboardCaptured());
 	InputInternal::SetMouseView(DebugUIInternal::GetGameViewPosition(), DebugUIInternal::GetGameViewSize(), clientSize);
 	GfxInternal::SetFinalOutput(DebugUIInternal::GetGameViewRTV()); // ゲームの最後の絵をGameのwindowへ渡す

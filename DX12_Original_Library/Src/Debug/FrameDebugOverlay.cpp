@@ -3,7 +3,10 @@
 #include "DebugLogs.h"
 #include "FrameDebugOverlay.h"
 
-namespace {
+using DebugMetricFormat::FormatMetricValue;
+
+namespace DebugMetricFormat
+{
 	// 種類から値の整形を行う
 	void FormatMetricValue(char* _destination, std::size_t _destinationSize, DebugMetricUnit _unit, double _value)
 	{

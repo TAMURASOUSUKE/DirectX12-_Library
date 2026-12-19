@@ -2,6 +2,8 @@
 #include <vector>
 #include <functional>
 #include <string>
+#include <algorithm>
+#include <cfloat>
 #include "../External/imgui/imgui.h"
 #include "../External/imgui/imgui_internal.h"
 #include "../External/imgui/imgui_impl_dx12.h"
@@ -244,6 +246,16 @@ void DebugUISystem::Text(const std::string& _text)
 	ImGui::TextUnformatted(_text.c_str()); // 文字の中の%を書式として読ませない
 }
 
+void DebugUISystem::Text(const std::string& _text, const Vector4& _color, bool _isWrapped)
+{
+	if (!isFrameStarted || !isVisible) return;
+	ImGui::PushTextWrapPos(_isWrapped ? 0.0f : -1.0f); // 0はWindowの右端で折り返し 負の値は折り返さない
+	ImGui::PushStyleColor(ImGuiCol_Text, ImVec4{ _color.x, _color.y, _color.z, _color.w });
+	ImGui::TextUnformatted(_text.c_str());
+	ImGui::PopStyleColor();
+	ImGui::PopTextWrapPos();
+}
+
 bool DebugUISystem::Button(const std::string& _name)
 {
 	return CanShowItem(_name) && ImGui::Button(_name.c_str());
@@ -425,6 +437,19 @@ void DebugUISystem::Tree(const std::string& _name, const std::function<void()>& 
 	ImGui::TreePop();
 }
 
+void DebugUISystem::PlotLines(const std::string& _name, const float* _values, int _count, int _offset, const Vector4& _color)
+{
+	if (!CanShowItem(_name) || !_values) return;
+
+	// 下の端を0にして小さな揺れが大きく見えないようにする 負の値があればそこまで下げる
+	const float minimum{ _count > 0 ? (std::min)(0.0f, *std::min_element(_values, _values + _count)) : 0.0f };
+	ImGui::PushID(_name.c_str());
+	ImGui::PushStyleColor(ImGuiCol_PlotLines, ImVec4{ _color.x, _color.y, _color.z, _color.w });
+	ImGui::PlotLines("##plot", _values, _count, _offset, nullptr, minimum, FLT_MAX, { -1.0f, DEBUG_UI_PLOT_HEIGHT }); // 幅はWindowの右端まで
+	ImGui::PopStyleColor();
+	ImGui::PopID();
+}
+
 void DebugUISystem::SameLine()
 {
 	if (!isFrameStarted || !isVisible) return;
@@ -437,6 +462,53 @@ void DebugUISystem::Separator()
 	ImGui::Separator();
 }
 
+void DebugUISystem::Table(const std::string& _name, const std::vector<std::string>& _columns, int _rowCount, const std::function<void(int _row)>& _content, float _height, bool _isFollowingBottom)
+{
+	if (!CanShowItem(_name) || _columns.empty() || !_content) return;
+
+	// 高さが0なら行の数だけ伸ばし それ以外は表の中でスクロールさせる 列の幅は見えている中身に毎フレーム合わせる
+	const bool isScrolling{ _height != 0.0f };
+	const ImGuiTableFlags flags{ ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit | (isScrolling ? ImGuiTableFlags_ScrollY : 0) };
+	if (!ImGui::BeginTable(_name.c_str(), static_cast<int>(_columns.size()), flags, ImVec2(0.0f, _height))) return;
+
+	if (isScrolling) ImGui::TableSetupScrollFreeze(0, 1); // 見出しの行は動かさない
+	for (std::size_t i{ 0 }; i < _columns.size(); i++)
+	{
+		// 左側の列は幅を合わせて最後の幅だけフルでとる
+		ImGui::TableSetupColumn(_columns[i].c_str(), i + 1 == _columns.size() ? ImGuiTableColumnFlags_WidthStretch : ImGuiTableColumnFlags_WidthFixed);
+	}
+	ImGui::TableHeadersRow();
+
+	// 行が多くても見えている分だけ呼ぶ
+	ImGuiListClipper clipper{};
+	clipper.Begin(_rowCount);
+	while (clipper.Step())
+	{
+		for (int i{ clipper.DisplayStart }; i < clipper.DisplayEnd; i++)
+		{
+			ImGui::TableNextRow();
+			ImGui::TableNextColumn();
+			ImGui::PushID(i);
+			_content(i);
+			ImGui::PopID();
+		}
+	}
+
+	// 一番下を見ている時だけ新しい行へついて行く 上を読んでいる時は動かさない
+	if (isScrolling && _isFollowingBottom && ImGui::GetScrollY() >= ImGui::GetScrollMaxY()) ImGui::SetScrollHereY(1.0f);
+	ImGui::EndTable();
+}
+
+void DebugUISystem::NextColumn()
+{
+	if (!isFrameStarted || !isVisible) return;
+	ImGui::TableNextColumn();
+}
+
+bool DebugUISystem::SelectRow(const std::string& _name, bool _isSelected)
+{
+	return CanShowItem(_name) && ImGui::Selectable(_name.c_str(), _isSelected, ImGuiSelectableFlags_SpanAllColumns);
+}
 
 void DebugUISystem::LoadFont()
 {

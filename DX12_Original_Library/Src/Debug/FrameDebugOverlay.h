@@ -2,6 +2,13 @@
 #include "FrameDebugSystem.h"
 #include "DebugInternalType.h"
 
+// Metricの値を単位つきの文字にする
+namespace DebugMetricFormat 
+{
+	// 種類に合わせて単位を付けた文字を書き込む
+	void FormatMetricValue(char* _destination, std::size_t _destinationSize, DebugMetricUnit _unit, double _value);
+}
+
 // 集約された情報を描画情報へ送るクラス
 class FrameDebugOverlay
 {

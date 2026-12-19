@@ -543,9 +543,6 @@
     <ClInclude Include="Src\AI\AIInternalConstant.h">
       <Filter>Src\AI</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Core\Handle\BehaviorAgentHandle.h">
-      <Filter>Src\AI</Filter>
-    </ClInclude>
     <ClInclude Include="Src\AI\BlackboardInternalType.h">
       <Filter>Src\AI</Filter>
     </ClInclude>
@@ -635,6 +632,18 @@
     </ClInclude>
     <ClInclude Include="Src\Facade\ParamInternal.h">
       <Filter>Src\Facade</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Debug\DebugInternalConstant.h">
+      <Filter>Src\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Debug\DebugLogSystem.h">
+      <Filter>Src\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Core\Handle\BehaviorAgentHandle.h">
+      <Filter>Src\Core\Handle</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Debug\FrameDebugProfiler.h">
+      <Filter>Src\Debug</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -943,6 +952,12 @@
     </ClCompile>
     <ClCompile Include="Src\Facade\Param.cpp">
       <Filter>Src\Facade</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Debug\DebugLogSystem.cpp">
+      <Filter>Src\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Debug\FrameDebugProfiler.cpp">
+      <Filter>Src\Debug</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

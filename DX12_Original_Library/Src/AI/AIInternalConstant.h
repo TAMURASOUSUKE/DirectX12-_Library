@@ -11,3 +11,4 @@ constexpr int MAX_BEHAVIOR_DEPTH{ 32 }; // 木の入れ子の上限
 constexpr std::size_t BLACKBOARD_BOOL_INDEX{ 0 }; // BlackboardValueの並びの中のboolの番号
 constexpr std::size_t BLACKBOARD_FLOAT_INDEX{ 1 }; // BlackboardValueの並びの中のfloatの番号
 constexpr std::size_t BLACKBOARD_VECTOR3_INDEX{ 2 }; // BlackboardValueの並びの中のVector3の番号
+constexpr const char* BEHAVIOR_TREE_WINDOW_NAME{ "Behavior Tree" }; // 木とBBを出すWindowの名前

@@ -720,11 +720,7 @@ ComPtr<ID3D12RootSignature> PipelineFactory::BuildGraphicsRootSignature(ID3D12De
 	if (FAILED(result))
 	{
 		DEBUG_LOG_ERROR("RootSignatureのserialize化に失敗しました\n");
-		if (errorBlob)
-		{
-			OutputDebugStringA(static_cast<const char*>(errorBlob->GetBufferPointer()));
-			OutputDebugStringA("\n");
-		}
+		if (errorBlob) DEBUG_LOG_ERROR("{}", static_cast<const char*>(errorBlob->GetBufferPointer()));
 		return nullptr;
 	}
 	// 実際にRootSingatureを作る
@@ -813,11 +809,7 @@ ComPtr<ID3D12RootSignature> PipelineFactory::BuildComputeRootSignature(ID3D12Dev
 	if (FAILED(result))
 	{
 		DEBUG_LOG_ERROR("Compute用RootSignatureのserialize化に失敗しました\n");
-		if (errorBlob)
-		{
-			OutputDebugStringA(static_cast<const char*>(errorBlob->GetBufferPointer()));
-			OutputDebugStringA("\n");
-		}
+		if (errorBlob) DEBUG_LOG_ERROR("{}", static_cast<const char*>(errorBlob->GetBufferPointer()));
 		return nullptr;
 	}
 

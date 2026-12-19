@@ -26,8 +26,7 @@ public:
 
 	// フレームの最初に呼び出す関数
 	void BeginFrame();
-	// フレームの最後に呼び出す関数
-	// フレームの命令送信、表示、Fence通知を行う全て成功した場合はtrue
+	// フレームの最後に呼び出す関数 フレームの命令送信、表示、Fence通知を行う全て成功した場合はtrue
 	bool EndFrame();
 
 	// 垂直同期の有効状態を設定する
@@ -69,6 +68,9 @@ private:
 	// コピーの禁止
 	GraphicsDevice(const GraphicsDevice&) = delete;
 	GraphicsDevice& operator=(const GraphicsDevice&) = delete;
+
+	// 描画のデバッグレイヤーに溜まったメッセージをログへ移す Debugだけで動く
+	void StoreDebugMessages();
 
 	// SwapChainからBackBufferを取得してRTVを作成する
 	bool CreateBackBufferView();

@@ -1,5 +1,8 @@
 #include "../DebugUI/DebugUISystem.h"
 #include "../Param/ParamSystem.h"
+#include "../Debug/FrameDebugProfiler.h"
+#include "../AI/BehaviorTreeSystem.h"
+#include "../Debug/DebugLogSystem.h"
 #include "DebugUIInternal.h"
 #include "DebugUI.h"
 
@@ -29,6 +32,21 @@ void DebugUIInternal::BeginFrame(bool _isCursorLocked, const Vector2Int& _client
 void DebugUIInternal::DrawParam(ParamSystem& _paramSystem)
 {
 	_paramSystem.Draw(debugUISystem);
+}
+
+void DebugUIInternal::DrawLog()
+{
+	DebugLogSystem::Instance().Draw(debugUISystem);
+}
+
+void DebugUIInternal::DrawBehaviorTree(BehaviorTreeSystem& _behaviorTreeSystem)
+{
+	_behaviorTreeSystem.Draw(debugUISystem);
+}
+
+void DebugUIInternal::DrawProfiler(FrameDebugProfiler& _profiler)
+{
+	_profiler.Draw(debugUISystem);
 }
 
 void DebugUIInternal::Render()
@@ -191,6 +209,15 @@ void DebugUIInternal::BeginFrame(bool, const Vector2Int&)
 {}
 
 void DebugUIInternal::DrawParam(ParamSystem&)
+{}
+
+void DebugUIInternal::DrawLog()
+{}
+
+void DebugUIInternal::DrawBehaviorTree(BehaviorTreeSystem&)
+{}
+
+void DebugUIInternal::DrawProfiler(FrameDebugProfiler&)
 {}
 
 void DebugUIInternal::Render()
