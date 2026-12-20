@@ -54,6 +54,36 @@ namespace Navigation
 	// 体が入る種類のうち一番小さい飛べる空間を探す(無いなら無効なハンドル)
 	NavAirHandle FindAirSpaceForSize(float _radius);
 
+	// 位置の近くで離着陸できる点を探す
+	bool FindLink(NavMeshHandle _navMesh, NavAirHandle _airSpace, const Vector3& _position, float _range, NavLink& _outLink);
+	// 縁の先へ飛び降りた時に落ちる先を探す
+	bool FindDropPoint(NavMeshHandle _handle, const Vector3& _position, const Vector3& _direction, float _maxDrop, Vector3& _outPoint);
+	// 相手の周りで立つ場所を選ぶ(候補を使ってよいかは_testで決める)
+	bool FindPosition(NavMeshHandle _handle, const NavPositionDesc& _desc, const NavPositionTest& _test, Vector3& _outPoint);
+	// 相手の周りで飛ぶ場所を選ぶ(候補を使ってよいかは_testで決める)
+	bool FindAirPosition(NavAirHandle _handle, const NavPositionDesc& _desc, const NavPositionTest& _test, Vector3& _outPoint);
+	// 決まった点を滑らかにつないだ空の道筋を作る
+	bool BuildAirRoute(NavAirHandle _handle, const std::vector<Vector3>& _controlPoints, bool _isLoop, NavPath& _outPath);
+
+	// 経路に沿って動く体を登録する
+	NavMoverHandle CreateMover(const NavMoverDesc& _desc, const Vector3& _position);
+	// 動く体を破棄する
+	bool DestroyMover(NavMoverHandle _handle);
+	// ゲームが実際に動かした後の足元の位置と速度を伝える
+	bool SetMoverTransform(NavMoverHandle _handle, const Vector3& _position, const Vector3& _velocity);
+	// 目的地を足元の位置で決める(追いかける時は毎フレーム呼んでよい)
+	bool SetMoverGoal(NavMoverHandle _handle, const Vector3& _goal, NavMoveMode _mode);
+	// 決まった道筋に沿って飛ばす(飛んでいる時だけ)
+	bool SetMoverRoute(NavMoverHandle _handle, const NavPath& _route, bool _isLoop);
+	// 目的地を捨てて止まる
+	bool StopMover(NavMoverHandle _handle);
+	// 全部の動く体の次の速度を決める(固定更新の中で1回呼ぶ _obstaclesにはPlayerなど避けてくれない相手を入れる)
+	void UpdateMovers(float _deltaTime, const std::vector<NavObstacle>& _obstacles);
+	// 次の速度と今の段階を取得する
+	bool GetMoverState(NavMoverHandle _handle, NavMoverState& _outState);
+	// 進んでいる経路を取得する
+	bool GetMoverPath(NavMoverHandle _handle, NavPath& _outPath);
+
 	// 中心の近くにある歩ける面の辺を集める(確認の表示用)
 	bool CollectNavMeshLines(NavMeshHandle _handle, const Vector3& _center, float _range, std::vector<NavLine>& _outLines);
 	// 中心の近くにある埋まったマスを集める(確認の表示用)

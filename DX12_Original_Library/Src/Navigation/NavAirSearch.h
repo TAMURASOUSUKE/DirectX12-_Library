@@ -4,23 +4,6 @@
 #include <vector>
 #include "NavAirInternalType.h"
 
-// 探している途中の箱
-struct NavAirSearchNode
-{
-	Vector3 position{ Vector3::Zero }; // この箱を通る点
-	NavAirCell cell{}; // 箱
-	float cost{ 0.0f }; // 始点からの長さ
-	int parent{ -1 }; // 1つ前の箱の番号
-	bool isClosed{ false }; // 調べ終えたか
-};
-
-// 次に調べる候補
-struct NavAirOpenNode
-{
-	float score{ 0.0f }; // 始点からの長さに目的地までの見積もりを足した値
-	int index{ 0 }; // 探している途中の箱の番号
-};
-
 // 空の経路を1本探す 途中で止めて次のフレームに続きを進められる
 class NavAirSearch
 {

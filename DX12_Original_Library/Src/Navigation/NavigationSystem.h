@@ -46,6 +46,15 @@ public:
 	// 歩ける面の上をまっすぐ進めるかを調べる(進めない時は止まる点を返す)
 	bool IsStraightWalkable(NavMeshHandle _handle, const Vector3& _start, const Vector3& _goal, Vector3& _outPoint);
 
+	// 数フレームに分ける経路の検索を始める(同時に1本だけ)
+	bool BeginPath(NavMeshHandle _handle, const Vector3& _start, const Vector3& _goal);
+
+	// 指定した数の多角形だけ調べる 調べ終えたらtrueを返す
+	bool StepPath(int _count, int& _outCount);
+
+	// 分けて探した結果を経路へ直す
+	bool FinishPath(NavPath& _outPath);
+
 	// 体が入る種類のうち一番小さい歩ける面を探す
 	NavMeshHandle FindBySize(float _radius, float _height) const;
 
@@ -70,5 +79,6 @@ private:
 	std::array<float, MAX_NAV_PATH_COUNT * 3> cornerPoints{}; // 曲がり角の作業用の並び(x y zの順)
 	std::vector<NavMeshSlot> slots{}; // 歩ける面の台帳
 	std::stack<int> freeList{}; // 破棄されて空いた席
+	NavSlicedPath slicedPath{}; // 数フレームに分けて探している経路
 	dtQueryFilter filter{}; // 歩ける印の付いた多角形だけを通す条件
 };

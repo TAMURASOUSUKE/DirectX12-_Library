@@ -34,6 +34,16 @@ struct NavMeshData
 	NavMeshBuildData source{}; // meshが中を指しているので一緒に持つ
 	std::unique_ptr<dtNavMesh, NavMeshDeleter> mesh{}; // 歩ける面
 	std::unique_ptr<dtNavMeshQuery, NavMeshQueryDeleter> query{}; // その場で終える検索の作業場所
+	std::unique_ptr<dtNavMeshQuery, NavMeshQueryDeleter> slicedQuery{}; // 数フレームに分ける検索の作業場所(途中の状態を持ち続けるので分ける)
+};
+
+// 数フレームに分けて探している途中の経路
+struct NavSlicedPath
+{
+	float start[3]{}; // 面へ寄せた始点
+	float goal[3]{}; // 面へ寄せた目的地
+	NavMeshHandle navMesh{}; // 探している面
+	dtPolyRef goalPolygon{ 0 }; // 目的地の多角形
 };
 
 struct NavMeshSlot

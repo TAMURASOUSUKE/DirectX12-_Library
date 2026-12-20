@@ -17,3 +17,7 @@ constexpr std::uint32_t NAV_FILE_VERSION{ 1 }; // 保存の形の番号(形を�
 constexpr int NAV_AIR_LEAF_LEVEL{ 2 }; // 葉の段(1辺が4マスなので2)
 constexpr int MAX_NAV_AIR_LEVEL{ 12 }; // 根の段の上限(1辺4096マス)
 constexpr int MAX_NAV_AIR_OPEN_COUNT{ 20000 }; // 1回の空の経路で調べる箱の上限
+constexpr int MAX_NAV_MOVER_COUNT{ 256 }; // 登録できる動く体の上限
+constexpr int MAX_NAV_NEIGHBOR_COUNT{ 16 }; // 1つの体が避ける相手の上限(近い順)
+constexpr int NAV_GROUND_STEP_COUNT{ 1000 }; // 1回の更新で調べる多角形の数
+constexpr int NAV_AIR_STEP_COUNT{ 250 }; // 1回の更新で調べる空の箱の数

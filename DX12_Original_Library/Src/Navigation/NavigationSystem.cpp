@@ -163,6 +163,39 @@ bool NavigationSystem::IsStraightWalkable(NavMeshHandle _handle, const Vector3& 
 	return isClear;
 }
 
+bool NavigationSystem::BeginPath(NavMeshHandle _handle, const Vector3& _start, const Vector3& _goal)
+{
+	slicedPath = NavSlicedPath{};
+	const NavMeshData* navMesh{ Lookup(_handle) };
+	if (!navMesh || !Vector3::IsFinite(_start) || !Vector3::IsFinite(_goal)) return false;
+	const dtPolyRef startPolygon{ FindPolygon(*navMesh, _start, slicedPath.start) };
+	slicedPath.goalPolygon = FindPolygon(*navMesh, _goal, slicedPath.goal);
+	if (startPolygon == 0 || slicedPath.goalPolygon == 0) return false;
+	if (dtStatusFailed(navMesh->slicedQuery->initSlicedFindPath(startPolygon, slicedPath.goalPolygon, slicedPath.start, slicedPath.goal, &filter))) return false;
+	slicedPath.navMesh = _handle;
+	return true;
+}
+
+bool NavigationSystem::StepPath(int _count, int& _outCount)
+{
+	_outCount = 0;
+	const NavMeshData* navMesh{ Lookup(slicedPath.navMesh) };
+	if (!navMesh) return true; // 途中で面が破棄された時は終わりにして FinishPathで失敗させる
+	return !dtStatusInProgress(navMesh->slicedQuery->updateSlicedFindPath(_count, &_outCount));
+}
+
+bool NavigationSystem::FinishPath(NavPath& _outPath)
+{
+	_outPath.points.clear();
+	_outPath.isReached = false;
+	const NavMeshData* navMesh{ Lookup(slicedPath.navMesh) };
+	if (!navMesh) return false;
+	int polygonCount{ 0 };
+	const dtStatus status{ navMesh->slicedQuery->finalizeSlicedFindPath(pathPolygons.data(), &polygonCount, MAX_NAV_PATH_COUNT) };
+	if (dtStatusFailed(status) || polygonCount == 0) return false;
+	return BuildCorners(*navMesh, slicedPath.start, slicedPath.goal, slicedPath.goalPolygon, polygonCount, _outPath);
+}
+
 NavMeshHandle NavigationSystem::FindBySize(float _radius, float _height) const
 {
 	int found{ -1 };
@@ -242,7 +275,8 @@ NavMeshHandle NavigationSystem::Register(NavMeshBuildData& _source)
 	navMesh.source = std::move(_source);
 	navMesh.mesh.reset(dtAllocNavMesh());
 	navMesh.query.reset(dtAllocNavMeshQuery());
-	if (!navMesh.mesh || !navMesh.query || dtStatusFailed(navMesh.mesh->init(&navMesh.source.params)))
+	navMesh.slicedQuery.reset(dtAllocNavMeshQuery());
+	if (!navMesh.mesh || !navMesh.query || !navMesh.slicedQuery || dtStatusFailed(navMesh.mesh->init(&navMesh.source.params)))
 	{
 		DEBUG_LOG_ERROR("歩ける面の初期化に失敗しました\n");
 		return NavMeshHandle{};
@@ -256,7 +290,9 @@ NavMeshHandle NavigationSystem::Register(NavMeshBuildData& _source)
 			return NavMeshHandle{};
 		}
 	}
-	if (dtStatusFailed(navMesh.query->init(navMesh.mesh.get(), MAX_NAV_SEARCH_NODE_COUNT)))
+	const dtStatus queryStatus{ navMesh.query->init(navMesh.mesh.get(), MAX_NAV_SEARCH_NODE_COUNT) };
+	const dtStatus slicedStatus{ navMesh.slicedQuery->init(navMesh.mesh.get(), MAX_NAV_SEARCH_NODE_COUNT) };
+	if (dtStatusFailed(queryStatus) || dtStatusFailed(slicedStatus))
 	{
 		DEBUG_LOG_ERROR("経路の検索の初期化に失敗しました\n");
 		return NavMeshHandle{};
