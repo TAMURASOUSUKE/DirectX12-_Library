@@ -75,6 +75,10 @@ namespace Navigation
 	bool SetMoverGoal(NavMoverHandle _handle, const Vector3& _goal, NavMoveMode _mode);
 	// 決まった道筋に沿って飛ばす(飛んでいる時だけ)
 	bool SetMoverRoute(NavMoverHandle _handle, const NavPath& _route, bool _isLoop);
+	// 点を順に回らせる(歩く点と飛ぶ点を混ぜてよい SetMoverGoalやStopMoverで止まる)
+	bool SetMoverWaypoints(NavMoverHandle _handle, const std::vector<NavWaypoint>& _waypoints, bool _isLoop);
+	// 止めた巡回を向かっていた点から続ける(追いかけ終わった時など)
+	bool ResumeMoverWaypoints(NavMoverHandle _handle);
 	// 目的地を捨てて止まる
 	bool StopMover(NavMoverHandle _handle);
 	// 全部の動く体の次の速度を決める(固定更新の中で1回呼ぶ _obstaclesにはPlayerなど避けてくれない相手を入れる)

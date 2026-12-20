@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <vector>
 #include "NavigationType.h"
 
 // 経路に沿って動く体の内部だけで使う型を定義(ユーザーに公開しない)
@@ -7,6 +8,7 @@
 // 動く体1つ分のデータ
 struct NavMoverData
 {
+	std::vector<NavWaypoint> waypoints{}; // 巡回で順に回る点
 	NavMoverDesc desc{}; // 設定
 	NavPath path{}; // 進んでいる経路(飛ぶ段階の点は体の中心 歩く段階の点は足元)
 	NavLink link{}; // 使うことにした離着陸の点
@@ -16,7 +18,10 @@ struct NavMoverData
 	Vector3 goal{ Vector3::Zero }; // 目的地(足元)
 	Vector3 plannedGoal{ Vector3::Zero }; // 経路を探した時の目的地
 	float linkRange{ 0.0f }; // 離着陸の点を探す範囲
+	float waitTimer{ 0.0f }; // 巡回の点に着いてから待った秒数
 	int nextPoint{ 0 }; // 次に向かう経路の点の番号
+	int nextWaypoint{ 0 }; // 次に向かう巡回の点の番号(追いかけている間も残す)
+	int skippedCount{ 0 }; // 道が無くて続けて飛ばした点の数
 	NavMoveMode mode{ NavMoveMode::Walk }; // 目的地までの移動のしかた
 	bool hasGoal{ false }; // 目的地があるか
 	bool isFlying{ false }; // 空にいるか
@@ -24,6 +29,8 @@ struct NavMoverData
 	bool isSearching{ false }; // 経路を探している途中か
 	bool isRoute{ false }; // 決まった道筋を進んでいるか
 	bool isRouteLoop{ false }; // 道筋の最後まで行ったら最初へ戻るか
+	bool isPatrolling{ false }; // 巡回しているか
+	bool isPatrolLoop{ false }; // 最後の点の次に最初の点へ戻るか
 };
 
 struct NavMoverSlot

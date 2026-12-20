@@ -115,6 +115,14 @@ struct NavMoverDesc
 	bool isFlying{ false }; // 始めから飛んでいるか
 };
 
+// 順に回る点1つ分(巡回の道筋に使う)
+struct NavWaypoint
+{
+	Vector3 position{ Vector3::Zero }; // 足元の位置
+	float waitTime{ 0.0f }; // 着いてから次の点へ向かうまで待つ秒数
+	NavMoveMode mode{ NavMoveMode::Walk }; // この点までの移動のしかた
+};
+
 // 避ける相手(Playerのように相手からは避けてくれない物)
 struct NavObstacle
 {
@@ -130,4 +138,5 @@ struct NavMoverState
 	Vector3 velocity{ Vector3::Zero }; // ゲームが次に体を動かす速度
 	NavMoverLeg leg{ NavMoverLeg::Walk }; // 今の段階
 	NavMoverStatus status{ NavMoverStatus::Idle }; // 結果
+	int waypoint{ -1 }; // 巡回で向かっている点の番号(巡回していないか回り終えたなら-1)
 };

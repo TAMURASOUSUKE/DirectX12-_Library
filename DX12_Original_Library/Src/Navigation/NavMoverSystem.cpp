@@ -133,20 +133,8 @@ bool NavMoverSystem::SetGoal(NavMoverHandle _handle, const Vector3& _goal, NavMo
 {
 	NavMoverData* mover{ Lookup(_handle) };
 	if (!mover || !Vector3::IsFinite(_goal)) return false;
-	const bool isChanged{ !mover->hasGoal || mover->isRoute || mover->mode != _mode };
-	const bool isFar{ Vector3::Distance(_goal, mover->plannedGoal) > mover->desc.replanDistance };
-	mover->goal = _goal;
-	mover->mode = _mode;
-	mover->hasGoal = true;
-	mover->isRoute = false;
-
-	// 上がり下がりの途中は着いた所で探し直すので待つ 離陸の点へ歩いている間は目的地が動いても行き先は変わらない
-	const bool isWalkingToLink{ mover->state.leg == NavMoverLeg::Walk && _mode == NavMoveMode::Fly && mover->state.status == NavMoverStatus::Moving };
-	if (isChanged || (isFar && !isWalkingToLink))
-	{
-		mover->state.status = NavMoverStatus::Moving;
-		if (!IsVerticalLeg(mover->state.leg)) mover->isPlanNeeded = true;
-	}
+	PausePatrol(*mover); // ゲームが行き先を決めたので巡回より優先する
+	ChangeGoal(*mover, _goal, _mode);
 	return true;
 }
 
@@ -156,6 +144,7 @@ bool NavMoverSystem::SetRoute(NavMoverHandle _handle, const NavPath& _route, boo
 	if (!mover || !mover->isFlying || _route.points.size() < 2) return false;
 	const int index{ UnpackIndex(_handle.GetRaw(PassKey{})) };
 	if (searchIndex == index) searchIndex = -1;
+	PausePatrol(*mover);
 	mover->isSearching = false;
 	mover->path = _route;
 	mover->nextPoint = 0;
@@ -168,12 +157,40 @@ bool NavMoverSystem::SetRoute(NavMoverHandle _handle, const NavPath& _route, boo
 	return true;
 }
 
+bool NavMoverSystem::SetWaypoints(NavMoverHandle _handle, const std::vector<NavWaypoint>& _waypoints, bool _isLoop)
+{
+	NavMoverData* mover{ Lookup(_handle) };
+	if (!mover || _waypoints.empty()) return false;
+	for (const NavWaypoint& waypoint : _waypoints)
+	{
+		if (!Vector3::IsFinite(waypoint.position) || !(waypoint.waitTime >= 0.0f)) return false;
+	}
+	mover->waypoints = _waypoints;
+	mover->isPatrolLoop = _isLoop && _waypoints.size() > 1; // 1点だけなら着いた所で終わる
+	mover->isPatrolling = true;
+	mover->skippedCount = 0;
+	HeadToWaypoint(*mover, 0);
+	return true;
+}
+
+bool NavMoverSystem::ResumeWaypoints(NavMoverHandle _handle)
+{
+	NavMoverData* mover{ Lookup(_handle) };
+	if (!mover || mover->waypoints.empty()) return false;
+	if (mover->isPatrolling) return true; // もう巡回しているので そのまま続ける
+	mover->isPatrolling = true;
+	mover->skippedCount = 0;
+	HeadToWaypoint(*mover, mover->nextWaypoint);
+	return true;
+}
+
 bool NavMoverSystem::Stop(NavMoverHandle _handle)
 {
 	NavMoverData* mover{ Lookup(_handle) };
 	if (!mover) return false;
 	const int index{ UnpackIndex(_handle.GetRaw(PassKey{})) };
 	if (searchIndex == index) searchIndex = -1;
+	PausePatrol(*mover);
 	mover->isSearching = false;
 	mover->path.points.clear();
 	mover->hasGoal = false;
@@ -187,6 +204,10 @@ bool NavMoverSystem::Stop(NavMoverHandle _handle)
 void NavMoverSystem::Update(float _deltaTime, const std::vector<NavObstacle>& _obstacles)
 {
 	if (!ground || !sky || !(_deltaTime > 0.0f)) return;
+	for (NavMoverSlot& slot : slots)
+	{
+		if (slot.isUsed) UpdateWaypoint(slot.data, _deltaTime); // 次の点への経路をこの更新から探せるように検索の前に進める
+	}
 	UpdateSearch();
 	for (int i{ 0 }; i < static_cast<int>(slots.size()); i++)
 	{
@@ -243,6 +264,79 @@ NavMoverData* NavMoverSystem::Lookup(NavMoverHandle _handle)
 		return nullptr;
 	}
 	return &slot.data;
+}
+
+void NavMoverSystem::ChangeGoal(NavMoverData& _mover, const Vector3& _goal, NavMoveMode _mode)
+{
+	const bool isChanged{ !_mover.hasGoal || _mover.isRoute || _mover.mode != _mode };
+	const bool isFar{ Vector3::Distance(_goal, _mover.plannedGoal) > _mover.desc.replanDistance };
+	_mover.goal = _goal;
+	_mover.mode = _mode;
+	_mover.hasGoal = true;
+	_mover.isRoute = false;
+
+	// 上がり下がりの途中は着いた所で探し直すので待つ 離陸の点へ歩いている間は目的地が動いても行き先は変わらない
+	const bool isWalkingToLink{ _mover.state.leg == NavMoverLeg::Walk && _mode == NavMoveMode::Fly && _mover.state.status == NavMoverStatus::Moving };
+	if (isChanged || (isFar && !isWalkingToLink))
+	{
+		_mover.state.status = NavMoverStatus::Moving;
+		if (!IsVerticalLeg(_mover.state.leg)) _mover.isPlanNeeded = true;
+	}
+}
+
+void NavMoverSystem::PausePatrol(NavMoverData& _mover)
+{
+	_mover.isPatrolling = false;
+	_mover.state.waypoint = -1;
+}
+
+void NavMoverSystem::HeadToWaypoint(NavMoverData& _mover, int _index)
+{
+	const NavWaypoint& waypoint{ _mover.waypoints[_index] };
+	_mover.nextWaypoint = _index;
+	_mover.state.waypoint = _index;
+	_mover.waitTimer = 0.0f;
+	_mover.hasGoal = false; // 点どうしが近いと目的地が動いていない扱いになるので 必ず探し直させる
+	ChangeGoal(_mover, waypoint.position, waypoint.mode);
+}
+
+void NavMoverSystem::UpdateWaypoint(NavMoverData& _mover, float _deltaTime)
+{
+	if (!_mover.isPatrolling) return;
+
+	// 経路が目的地まで続いていないなら 近くまで歩かせずに この点をあきらめる 探し直しを待っている間は前の点への経路が残っているので まだ決めない
+	const bool isPathReady{ !_mover.path.points.empty() && !_mover.isPlanNeeded && !_mover.isSearching };
+	const bool isUnreachable{ _mover.state.status == NavMoverStatus::Blocked || (isPathReady && !_mover.path.isReached) };
+	if (isUnreachable)
+	{
+		_mover.skippedCount++;
+	}
+	else
+	{
+		if (_mover.state.status != NavMoverStatus::Arrived) return; // まだ向かっている途中
+		_mover.skippedCount = 0;
+		_mover.waitTimer += _deltaTime;
+		if (_mover.waitTimer < _mover.waypoints[_mover.nextWaypoint].waitTime) return; // 着いた点で待っている
+	}
+
+	// どの点へも行けないなら 毎回探し続けないように止める
+	const int count{ static_cast<int>(_mover.waypoints.size()) };
+	if (_mover.skippedCount >= count)
+	{
+		PausePatrol(_mover);
+		_mover.path.points.clear();
+		_mover.state.status = NavMoverStatus::Blocked;
+		return;
+	}
+
+	// 3点なら 0 1 2 と進み 次は 3 % 3 で 0 へ戻る
+	const int next{ (_mover.nextWaypoint + 1) % count };
+	if (next == 0 && !_mover.isPatrolLoop)
+	{
+		PausePatrol(_mover); // 戻らない巡回は 最後の点で終わる
+		return;
+	}
+	HeadToWaypoint(_mover, next);
 }
 
 void NavMoverSystem::UpdateSearch()

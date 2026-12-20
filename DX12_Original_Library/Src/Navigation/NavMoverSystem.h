@@ -39,6 +39,12 @@ public:
 	// 決まった道筋に沿って飛ばす
 	bool SetRoute(NavMoverHandle _handle, const NavPath& _route, bool _isLoop);
 
+	// 点を順に回る巡回を最初の点から始める
+	bool SetWaypoints(NavMoverHandle _handle, const std::vector<NavWaypoint>& _waypoints, bool _isLoop);
+
+	// 追いかけるなどで止めた巡回を 向かっていた点から続ける
+	bool ResumeWaypoints(NavMoverHandle _handle);
+
 	// 目的地を捨てて止まる
 	bool Stop(NavMoverHandle _handle);
 
@@ -54,6 +60,18 @@ public:
 private:
 	// 世代付きハンドルから動く体を取り出す
 	NavMoverData* Lookup(NavMoverHandle _handle);
+
+	// 目的地を変えて 必要なら経路を探し直す
+	void ChangeGoal(NavMoverData& _mover, const Vector3& _goal, NavMoveMode _mode);
+
+	// 巡回をやめる 回る点と向かっていた番号は残す
+	void PausePatrol(NavMoverData& _mover);
+
+	// 巡回で向かう点を決めて そこへの経路を探し始める
+	void HeadToWaypoint(NavMoverData& _mover, int _index);
+
+	// 今の点に着いたか行けないかを見て 次の点へ進める
+	void UpdateWaypoint(NavMoverData& _mover, float _deltaTime);
 
 	// 順番を待っている体の経路の検索を 決めた数だけ進める
 	void UpdateSearch();

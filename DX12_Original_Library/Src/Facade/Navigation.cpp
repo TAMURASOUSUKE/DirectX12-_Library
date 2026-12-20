@@ -180,6 +180,16 @@ bool Navigation::SetMoverRoute(NavMoverHandle _handle, const NavPath& _route, bo
 	return navMoverSystem.SetRoute(_handle, _route, _isLoop);
 }
 
+bool Navigation::SetMoverWaypoints(NavMoverHandle _handle, const std::vector<NavWaypoint>& _waypoints, bool _isLoop)
+{
+	return navMoverSystem.SetWaypoints(_handle, _waypoints, _isLoop);
+}
+
+bool Navigation::ResumeMoverWaypoints(NavMoverHandle _handle)
+{
+	return navMoverSystem.ResumeWaypoints(_handle);
+}
+
 bool Navigation::StopMover(NavMoverHandle _handle)
 {
 	return navMoverSystem.Stop(_handle);
