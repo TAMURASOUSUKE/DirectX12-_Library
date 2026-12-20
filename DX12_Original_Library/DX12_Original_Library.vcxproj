@@ -106,7 +106,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalIncludeDirectories>
-       $(IntDir);$(ProjectDir)Src\Math\;$(SolutionDir)Src\External\DirextXTex\;%(AdditionalIncludeDirectories)
+       $(IntDir);$(ProjectDir)Src\Math\;$(SolutionDir)Src\External\DirextXTex\;$(ProjectDir)Src\External\recastnavigation\Recast\Include\;$(ProjectDir)Src\External\recastnavigation\Detour\Include\;%(AdditionalIncludeDirectories)
       </AdditionalIncludeDirectories>
       <UseStandardPreprocessor>true</UseStandardPreprocessor>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
@@ -127,7 +127,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalIncludeDirectories>
-       $(IntDir);$(ProjectDir)Src\Math\;$(SolutionDir)Src\External\DirextXTex\;%(AdditionalIncludeDirectories)
+       $(IntDir);$(ProjectDir)Src\Math\;$(SolutionDir)Src\External\DirextXTex\;$(ProjectDir)Src\External\recastnavigation\Recast\Include\;$(ProjectDir)Src\External\recastnavigation\Detour\Include\;%(AdditionalIncludeDirectories)
       </AdditionalIncludeDirectories>
       <UseStandardPreprocessor>true</UseStandardPreprocessor>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
@@ -147,7 +147,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalIncludeDirectories>
-       $(IntDir);$(ProjectDir)Src\Math\;$(SolutionDir)Src\External\DirextXTex\;%(AdditionalIncludeDirectories)
+       $(IntDir);$(ProjectDir)Src\Math\;$(SolutionDir)Src\External\DirextXTex\;$(ProjectDir)Src\External\recastnavigation\Recast\Include\;$(ProjectDir)Src\External\recastnavigation\Detour\Include\;%(AdditionalIncludeDirectories)
       </AdditionalIncludeDirectories>
       <UseStandardPreprocessor>true</UseStandardPreprocessor>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
@@ -165,7 +165,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalIncludeDirectories>
-       $(IntDir);$(ProjectDir)Src\Math\;$(SolutionDir)Src\External\DirextXTex\;%(AdditionalIncludeDirectories)
+       $(IntDir);$(ProjectDir)Src\Math\;$(SolutionDir)Src\External\DirextXTex\;$(ProjectDir)Src\External\recastnavigation\Recast\Include\;$(ProjectDir)Src\External\recastnavigation\Detour\Include\;%(AdditionalIncludeDirectories)
       </AdditionalIncludeDirectories>
       <UseStandardPreprocessor>true</UseStandardPreprocessor>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
@@ -186,7 +186,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalIncludeDirectories>
-       $(IntDir);$(ProjectDir)Src\Math\;$(SolutionDir)Src\External\DirextXTex\;%(AdditionalIncludeDirectories)
+       $(IntDir);$(ProjectDir)Src\Math\;$(SolutionDir)Src\External\DirextXTex\;$(ProjectDir)Src\External\recastnavigation\Recast\Include\;$(ProjectDir)Src\External\recastnavigation\Detour\Include\;%(AdditionalIncludeDirectories)
       </AdditionalIncludeDirectories>
       <UseStandardPreprocessor>true</UseStandardPreprocessor>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
@@ -206,7 +206,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalIncludeDirectories>
-       $(IntDir);$(ProjectDir)Src\Math\;$(SolutionDir)Src\External\DirextXTex\;%(AdditionalIncludeDirectories)
+       $(IntDir);$(ProjectDir)Src\Math\;$(SolutionDir)Src\External\DirextXTex\;$(ProjectDir)Src\External\recastnavigation\Recast\Include\;$(ProjectDir)Src\External\recastnavigation\Detour\Include\;%(AdditionalIncludeDirectories)
       </AdditionalIncludeDirectories>
       <UseStandardPreprocessor>true</UseStandardPreprocessor>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
@@ -228,6 +228,28 @@
     </FxCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="Src\Navigation\NavGeometryBuilder.h" />
+    <ClInclude Include="Src\Navigation\NavMeshBuilder.h" />
+    <ClInclude Include="Src\Navigation\NavMeshSerializer.h" />
+    <ClInclude Include="Src\Navigation\NavigationInternalConstant.h" />
+    <ClInclude Include="Src\Navigation\NavigationInternalType.h" />
+    <ClInclude Include="Src\Navigation\NavigationSystem.h" />
+    <ClInclude Include="Src\Navigation\NavigationType.h" />
+    <ClInclude Include="Src\Core\Handle\NavMeshHandle.h" />
+    <ClInclude Include="Src\Facade\Navigation.h" />
+    <ClInclude Include="Src\Facade\NavigationInternal.h" />
+    <ClInclude Include="Src\External\recastnavigation\Recast\Include\Recast.h" />
+    <ClInclude Include="Src\External\recastnavigation\Recast\Include\RecastAlloc.h" />
+    <ClInclude Include="Src\External\recastnavigation\Recast\Include\RecastAssert.h" />
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourAlloc.h" />
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourAssert.h" />
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourCommon.h" />
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourMath.h" />
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourNavMesh.h" />
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourNavMeshBuilder.h" />
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourNavMeshQuery.h" />
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourNode.h" />
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourStatus.h" />
     <ClInclude Include="Src\AI\AIInternalConstant.h" />
     <ClInclude Include="Src\AI\AIType.h" />
     <ClInclude Include="Src\AI\BehaviorTreeInternalType.h" />
@@ -421,6 +443,29 @@
     <ClInclude Include="Src\Window\WindowType.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Src\Navigation\NavGeometryBuilder.cpp" />
+    <ClCompile Include="Src\Navigation\NavMeshBuilder.cpp" />
+    <ClCompile Include="Src\Navigation\NavMeshSerializer.cpp" />
+    <ClCompile Include="Src\Navigation\NavigationSystem.cpp" />
+    <ClCompile Include="Src\Facade\Navigation.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\Recast.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastAlloc.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastArea.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastAssert.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastContour.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastFilter.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastLayers.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastMesh.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastMeshDetail.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastRasterization.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastRegion.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Detour\Source\DetourAlloc.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Detour\Source\DetourAssert.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Detour\Source\DetourCommon.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Detour\Source\DetourNavMesh.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Detour\Source\DetourNavMeshBuilder.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Detour\Source\DetourNavMeshQuery.cpp" />
+    <ClCompile Include="Src\External\recastnavigation\Detour\Source\DetourNode.cpp" />
     <ClCompile Include="Src\AI\BehaviorTreeLoader.cpp" />
     <ClCompile Include="Src\AI\BehaviorTreeRunner.cpp" />
     <ClCompile Include="Src\AI\BehaviorTreeSystem.cpp" />

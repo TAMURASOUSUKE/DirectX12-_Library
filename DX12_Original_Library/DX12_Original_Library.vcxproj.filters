@@ -82,11 +82,83 @@
     <Filter Include="Src\DebugUI">
       <UniqueIdentifier>{bf18915b-5b60-461e-9023-f36e1b357620}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Src\Navigation">
+      <UniqueIdentifier>{39099e04-6078-5b3a-bd81-9697fa00517e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Src\External\recastnavigation">
+      <UniqueIdentifier>{4282b031-5fd6-5d22-9a46-7f3bd00bf5dc}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Src\Param">
       <UniqueIdentifier>{7ac28853-7ac4-4a44-93ae-b54b0cbd444f}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Src\Navigation\NavGeometryBuilder.h">
+      <Filter>Src\Navigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Navigation\NavMeshBuilder.h">
+      <Filter>Src\Navigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Navigation\NavMeshSerializer.h">
+      <Filter>Src\Navigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Navigation\NavigationInternalConstant.h">
+      <Filter>Src\Navigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Navigation\NavigationInternalType.h">
+      <Filter>Src\Navigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Navigation\NavigationSystem.h">
+      <Filter>Src\Navigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Navigation\NavigationType.h">
+      <Filter>Src\Navigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Core\Handle\NavMeshHandle.h">
+      <Filter>Src\Core\Handle</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Facade\Navigation.h">
+      <Filter>Src\Facade</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Facade\NavigationInternal.h">
+      <Filter>Src\Facade</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\External\recastnavigation\Recast\Include\Recast.h">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\External\recastnavigation\Recast\Include\RecastAlloc.h">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\External\recastnavigation\Recast\Include\RecastAssert.h">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourAlloc.h">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourAssert.h">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourCommon.h">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourMath.h">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourNavMesh.h">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourNavMeshBuilder.h">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourNavMeshQuery.h">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourNode.h">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\External\recastnavigation\Detour\Include\DetourStatus.h">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Math\MathConstant.h">
       <Filter>Src\Math</Filter>
     </ClInclude>
@@ -647,6 +719,75 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Src\Navigation\NavGeometryBuilder.cpp">
+      <Filter>Src\Navigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Navigation\NavMeshBuilder.cpp">
+      <Filter>Src\Navigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Navigation\NavMeshSerializer.cpp">
+      <Filter>Src\Navigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Navigation\NavigationSystem.cpp">
+      <Filter>Src\Navigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Facade\Navigation.cpp">
+      <Filter>Src\Facade</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\Recast.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastAlloc.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastArea.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastAssert.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastContour.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastFilter.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastLayers.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastMesh.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastMeshDetail.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastRasterization.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Recast\Source\RecastRegion.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Detour\Source\DetourAlloc.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Detour\Source\DetourAssert.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Detour\Source\DetourCommon.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Detour\Source\DetourNavMesh.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Detour\Source\DetourNavMeshBuilder.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Detour\Source\DetourNavMeshQuery.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\recastnavigation\Detour\Source\DetourNode.cpp">
+      <Filter>Src\External\recastnavigation</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Math\Vector\Vector2.cpp">
       <Filter>Src\Math\Vector</Filter>
     </ClCompile>
