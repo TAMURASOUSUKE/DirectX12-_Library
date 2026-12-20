@@ -27,6 +27,7 @@
 #include "Physics.h"
 #include "AI.h"
 #include "DebugUI.h"
+#include "Navigation.h"
 
 
 // 初期化などlibrary全体の機能をまとめてユーザーに提供する
