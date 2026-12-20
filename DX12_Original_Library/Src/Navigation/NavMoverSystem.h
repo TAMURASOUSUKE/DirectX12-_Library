@@ -92,6 +92,7 @@ private:
 	Vector3 Avoid(const NavMoverData& _mover, int _index, const Vector3& _desired, const std::vector<NavObstacle>& _obstacles);
 
 	// 避ける相手を1つ足す
+	float GetBodyRadius(const NavMoverData& _mover);
 	void AddNeighbor(const NavMoverData& _mover, const NavObstacle& _other, bool _isReciprocal);
 
 private:

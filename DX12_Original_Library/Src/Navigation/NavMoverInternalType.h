@@ -46,6 +46,7 @@ struct NavNeighbor
 	Vector3 offset{ Vector3::Zero }; // 自分から見た相手の位置(歩く時は高さを0にする)
 	Vector3 velocity{ Vector3::Zero }; // 相手の速度
 	float radius{ 0.0f }; // 自分と相手の半径の合計
+	float horizon{ 0.0f }; // この相手とのぶつかりを何秒先まで見るか
 	bool isReciprocal{ true }; // 相手も避けてくれるか
 };
 

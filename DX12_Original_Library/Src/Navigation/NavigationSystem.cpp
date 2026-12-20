@@ -213,6 +213,7 @@ bool NavigationSystem::CollectEdges(NavMeshHandle _handle, const Vector3& _cente
 {
 	const NavMeshData* navMesh{ Lookup(_handle) };
 	if (!navMesh || !Vector3::IsFinite(_center) || !(_range > 0.0f)) return false;
+	_outLines.clear(); // 毎フレーム呼ばれても前の線が残らないようにする
 	const dtNavMesh& mesh{ *navMesh->mesh };
 	for (int i{ 0 }; i < mesh.getMaxTiles(); i++)
 	{

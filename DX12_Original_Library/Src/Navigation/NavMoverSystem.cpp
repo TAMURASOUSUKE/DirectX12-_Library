@@ -49,6 +49,14 @@ namespace
 	{
 		return _leg == NavMoverLeg::TakeOff || _leg == NavMoverLeg::Land;
 	}
+
+	// 経路の最後の点から離れて止まってよい距離を返す
+	float GetStopDistance(const NavMoverData& _mover)
+	{
+		// 離着陸の点と道筋の途中はぴったり合わせたいので 広い到着の距離は本当の目的地だけに使う
+		const bool isGoalLeg{ !_mover.isRoute && !IsVerticalLeg(_mover.state.leg) && (_mover.mode == NavMoveMode::Fly) == _mover.isFlying };
+		return isGoalLeg ? _mover.desc.arriveDistance : 0.0f;
+	}
 }
 
 void NavMoverSystem::Setup(NavigationSystem& _ground, NavAirSystem& _sky)
@@ -448,8 +456,8 @@ Vector3 NavMoverSystem::FollowPath(NavMoverData& _mover)
 	const int lastPoint{ static_cast<int>(_mover.path.points.size()) - 1 };
 	const float cornerDistance{ _mover.desc.radius * CORNER_RADIUS_RATE };
 	// 離着陸の点と道筋の途中はぴったり合わせたいので 広い到着の距離は本当の目的地だけに使う
-	const bool isGoalLeg{ !_mover.isRoute && !IsVerticalLeg(_mover.state.leg) && (_mover.mode == NavMoveMode::Fly) == _mover.isFlying };
-	const float arriveDistance{ isGoalLeg ? std::max(_mover.desc.arriveDistance, cornerDistance) : cornerDistance };
+	const float stopDistance{ GetStopDistance(_mover) }; // 目的地の手前で止まってよい距離 離着陸の点と道筋の途中では0になる
+	const float arriveDistance{ std::max(stopDistance, cornerDistance) };
 
 	// 済んだ点を飛ばして 今向かう点を決める 速いと1回の更新で2つ以上進むこともあるのでwhileで回す
 	Vector3 offset{ ToOffset(_mover, _mover.path.points[_mover.nextPoint]) }; // 体から今向かう点までの差
@@ -483,7 +491,8 @@ Vector3 NavMoverSystem::FollowPath(NavMoverData& _mover)
 
 	// 最後の点では止まれる速さまで落とす v * v = 2 * a * d を v について解いた形
 	float speed{ _mover.state.leg == NavMoverLeg::Walk ? _mover.desc.walkSpeed : _mover.desc.flySpeed };
-	if (_mover.nextPoint == lastPoint && !_mover.isRouteLoop) speed = std::min(speed, std::sqrt(2.0f * _mover.desc.acceleration * distance));
+	// 止まる所までの距離で決める 目的地までの距離で決めると 止まりきれずに相手へ重なる
+	if (_mover.nextPoint == lastPoint && !_mover.isRouteLoop) speed = std::min(speed, std::sqrt(2.0f * _mover.desc.acceleration * (distance - stopDistance)));
 	return offset * (speed / distance); // 差を距離で割ると長さ1の向きになるので それに速さを掛ける
 }
 
@@ -531,7 +540,7 @@ Vector3 NavMoverSystem::Avoid(const NavMoverData& _mover, int _index, const Vect
 	{
 		if (i == _index || !slots[i].isUsed) continue;
 		const NavMoverData& other{ slots[i].data };
-		AddNeighbor(_mover, NavObstacle{ other.position, other.velocity, other.desc.radius, other.desc.height }, !IsVerticalLeg(other.state.leg));
+		AddNeighbor(_mover, NavObstacle{ other.position, other.velocity, GetBodyRadius(other), other.desc.height }, !IsVerticalLeg(other.state.leg));
 	}
 	for (const NavObstacle& obstacle : _obstacles)
 	{
@@ -552,11 +561,6 @@ Vector3 NavMoverSystem::Avoid(const NavMoverData& _mover, int _index, const Vect
 	if (!desc.isFlying) desc.current.y = 0.0f;
 	desc.speed = desc.isFlying ? _mover.desc.flySpeed : _mover.desc.walkSpeed;
 	desc.horizon = AVOID_HORIZON;
-	// 目的地より先でぶつかる相手は避けなくてよい 相手のすぐ前まで近づけるようにする
-	if (_mover.state.status == NavMoverStatus::Moving && !_mover.path.points.empty())
-	{
-		desc.horizon = std::min(desc.horizon, ToOffset(_mover, _mover.path.points.back()).Length() / desc.speed);
-	}
 	NavAvoidance::RankVelocities(desc, neighbors, candidates);
 	if (candidates.size() == 1) return _desired;
 
@@ -576,13 +580,21 @@ Vector3 NavMoverSystem::Avoid(const NavMoverData& _mover, int _index, const Vect
 	return _desired; // 面の外に出ている時は経路へ戻ることを優先する
 }
 
+float NavMoverSystem::GetBodyRadius(const NavMoverData& _mover)
+{
+	// 飛んでいる時は翼を広げているので 経路を探す時と同じ半径で避ける
+	if (_mover.state.leg != NavMoverLeg::Fly) return _mover.desc.radius;
+	const NavAirData* air{ sky->Lookup(_mover.desc.airSpace) };
+	return air ? std::max(air->desc.radius, _mover.desc.radius) : _mover.desc.radius;
+}
+
 void NavMoverSystem::AddNeighbor(const NavMoverData& _mover, const NavObstacle& _other, bool _isReciprocal)
 {
 	const bool isFlying{ _mover.state.leg == NavMoverLeg::Fly };
 	NavNeighbor neighbor{};
 	neighbor.offset = _other.position - _mover.position;
 	neighbor.velocity = _other.velocity;
-	neighbor.radius = _mover.desc.radius + _other.radius;
+	neighbor.radius = GetBodyRadius(_mover) + _other.radius;
 	neighbor.isReciprocal = _isReciprocal;
 	if (isFlying)
 	{
@@ -599,5 +611,13 @@ void NavMoverSystem::AddNeighbor(const NavMoverData& _mover, const NavObstacle& 
 	const float speed{ (isFlying ? _mover.desc.flySpeed : _mover.desc.walkSpeed) + neighbor.velocity.Length() };
 	const float reach{ neighbor.radius + speed * AVOID_HORIZON };
 	if (neighbor.offset.LengthSquared() > reach * reach) return;
+	// 止まる所より先でぶつかる相手は避けなくてよい 追っているPlayerのすぐ前まで近づけるようにする
+	// 敵どうしは着いた後もすぐ次へ動き出すので 最後まで避け合う
+	neighbor.horizon = AVOID_HORIZON;
+	if (!_isReciprocal && _mover.state.status == NavMoverStatus::Moving && !_mover.path.points.empty())
+	{
+		const float remaining{ ToOffset(_mover, _mover.path.points.back()).Length() - GetStopDistance(_mover) };
+		neighbor.horizon = std::clamp(remaining / (isFlying ? _mover.desc.flySpeed : _mover.desc.walkSpeed), 0.0f, AVOID_HORIZON);
+	}
 	neighbors.push_back(neighbor);
 }

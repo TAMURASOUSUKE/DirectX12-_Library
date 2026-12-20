@@ -43,7 +43,8 @@ namespace
 			// 相手も同じように避けるなら 自分は半分だけ速度を変えればよい 変えた分を2倍にして調べると半分ずつになる RVOの考え方
 			// 相手が避けてくれないなら 自分だけで全部避ける
 			const Vector3 relative{ neighbor.isReciprocal ? _velocity * 2.0f - _desc.current - neighbor.velocity : _velocity - neighbor.velocity };
-			nearestTime = std::min(nearestTime, GetCollisionTime(neighbor.offset, relative, neighbor.radius));
+			const float collisionTime{ GetCollisionTime(neighbor.offset, relative, neighbor.radius) };
+			if (collisionTime < neighbor.horizon) nearestTime = std::min(nearestTime, collisionTime); // この相手を見る時間より後のぶつかりは起きないので数えない
 		}
 		return nearestTime;
 	}
