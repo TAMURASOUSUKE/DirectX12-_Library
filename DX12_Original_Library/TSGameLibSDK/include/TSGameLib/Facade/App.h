@@ -1,22 +1,9 @@
 #pragma once
-#include "../Math/Vector/Vector2Int.h"
+#include "../Window/WindowType.h"
 
 // OSやアプリケーション全体に関する機能を提供する
-namespace System
+namespace App
 {
-	enum class WindowMode
-	{
-		Windowed, // Windowモード
-		BorderlessFullscreen // ボーダーレスフルスクリーン
-	};
-
-	enum class CursorMode
-	{
-		Normal, // 表示・自由移動
-		Hidden, // 非表示・自由移動
-		Locked  // 非表示・ウィンドウ中央へ固定
-	};
-
 	// タイトルバーを除いた、実際に描画できる領域を取得する
 	Vector2Int GetClientSize();
 	// カーソルモードの変更

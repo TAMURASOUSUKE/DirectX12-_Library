@@ -86,7 +86,7 @@ struct RaycastResult
 	std::uint64_t userData{ 0 }; // 誰に当たったかを返す際に使うユーザーが定義する値(ID)
 };
 
-// Overlapが一回で返すBodyの上限(下の配列の大きさに使うのでユーザーに公開する 内部だけで使う定数はPhysicsConstant.hに置く)
+// Overlapが一回で返すBodyの上限(下の配列の大きさに使うのでユーザーに公開する 内部だけで使う定数はPhysicsInternalConstant.hに置く)
 constexpr int MAX_OVERLAP_RESULT_COUNT{ 32 };
 
 // Overlapの結果
@@ -103,6 +103,7 @@ struct CharacterMoveSetting
 	float slopeLimit{ 45.0f * Math::DEG_TO_RAD }; // 登れる坂の角度の上限(ラジアン) 接地の判定にも使う
 	bool isSlopeLimitEnabled{ true }; // 急な坂を壁として扱うか(falseなら少しでも上を向いた面を地面とみなす)
 	float skinWidth{ 0.02f }; // 面との間に空けておく隙間
+	float stepHeight{ 0.0f }; // 登れる段の高さ上限(0なら段を登る処理をしない)
 	float groundProbeDistance{ 0.05f }; // 接地を調べる時に下へ進める距離(skinWidthより大きくする)
 	float maxGroundProbeDistance{ 0.3f }; // 下る時に自動で伸ばす距離の上限(これを超える速さで下ると地面を離れて浮く)
 	std::uint32_t collisionMask{ 0xFFFFFFFF }; // 調べる相手のレイヤー
@@ -119,7 +120,7 @@ struct CharacterMoveResult
 };
 
 // 接触の通知の種類
-enum class ContactEventType
+enum class ContactEventKind
 {
 	Begin, // 触れ始めた
 	Stay, // 触れている
@@ -129,7 +130,7 @@ enum class ContactEventType
 // 接触一つ分の構造体
 struct ContactEvent
 {
-	ContactEventType type{ ContactEventType::Begin }; // 通知の種類
+	ContactEventKind type{ ContactEventKind::Begin }; // 通知の種類
 	BodyHandle bodyA{}; // 組の片方(Endの時は削除済みのことがある)
 	BodyHandle bodyB{}; // 組のもう一方(Endの時は削除済みのことがある)
 	std::uint64_t userDataA{}; // bodyAのuserData

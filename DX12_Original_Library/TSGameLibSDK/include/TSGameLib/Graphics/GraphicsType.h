@@ -209,7 +209,7 @@ struct TextureDesc
 };
 
 // Computeへ接続するリソースの種類
-enum class ComputeResourceType
+enum class ComputeResourceKind
 {
 	None, // 未設定
 	Buffer,
@@ -222,10 +222,10 @@ struct ComputeResourceBinding
 	ComputeResourceBinding() = default;
 
 	// 指定したリソースの種類によってタイプが自動的に決定されるコンストラクタ
-	ComputeResourceBinding(GPUBufferHandle _handle) : type{ ComputeResourceType::Buffer }, buffer{ _handle } {} // Buffer
-	ComputeResourceBinding(TexHandle _handle) : type{ ComputeResourceType::Texture }, texture{ _handle } {} // Texture
+	ComputeResourceBinding(GPUBufferHandle _handle) : type{ ComputeResourceKind::Buffer }, buffer{ _handle } {} // Buffer
+	ComputeResourceBinding(TexHandle _handle) : type{ ComputeResourceKind::Texture }, texture{ _handle } {} // Texture
 
-	ComputeResourceType type{ ComputeResourceType::None }; // 接続するリソースの種類
+	ComputeResourceKind type{ ComputeResourceKind::None }; // 接続するリソースの種類
 	GPUBufferHandle buffer{};
 	TexHandle texture{};
 };
@@ -304,7 +304,7 @@ struct VFXParticleDesc
 };
 
 // 再生管理で使うMeshの形状
-enum class VFXMeshKind
+enum class VFXMeshShape
 {
 	Quad, // 板
 	Trail, // 帯
@@ -314,7 +314,7 @@ enum class VFXMeshKind
 struct VFXMeshDesc
 {
 	MaterialHandle material; // 使用するmaterial
-	VFXMeshKind kind{ VFXMeshKind::Quad }; // 板か帯か
+	VFXMeshShape shape{ VFXMeshShape::Quad }; // 板か帯か
 	BillboardMode billboardMode{ BillboardMode::None }; // 板の向きの決め方(帯では使わない)
 	float width{ 1.0f }; // 板の幅
 	float height{ 1.0f }; // 板の高さ

@@ -4,7 +4,7 @@
 #include "../Core/Handle/GPUBufferHandle.h"
 #include "../Core/Handle/TexHandle.h"
 #include "../Core/Handle/ShaderHandle.h"
-#include "../Graphics/GfxType.h"
+#include "../Graphics/GraphicsType.h"
 
 // GPUによる汎用計算機能の提供
 namespace Compute

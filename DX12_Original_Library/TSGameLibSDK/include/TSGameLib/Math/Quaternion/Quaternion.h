@@ -58,6 +58,9 @@ public:
 	// 自身を正規化する
 	void Normalize();
 
+	// オイラー角に変換 FromEulerと同じYXZ順 単位はラジアン
+	Vector3 ToEuler() const;
+
 	// 四元数合成
 	Quaternion operator *(const Quaternion& _other) const;
 

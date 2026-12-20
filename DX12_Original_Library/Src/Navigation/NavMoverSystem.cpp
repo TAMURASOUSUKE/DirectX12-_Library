@@ -16,6 +16,7 @@ namespace
 	constexpr float LINK_RANGE_RATE{ 40.0f }; // 離着陸の点を探す範囲(体の半径の何倍か)
 	constexpr float AVOID_HORIZON{ 2.0f }; // 何秒先までのぶつかりを避けるか
 	constexpr float WALL_CHECK_TIME{ 0.3f }; // 避けた先に壁が無いかを見る秒数
+	constexpr float PASS_AHEAD_TIME{ 0.1f }; // 巡回の点を通り過ぎる時に何秒前から次の経路を探し始めるか
 	constexpr float SEARCH_BEGIN_COST{ 0.1f }; // 検索を1本始めるのに使う量(1回の更新で使える量に対する割合)
 }
 
@@ -56,6 +57,16 @@ namespace
 		// 離着陸の点と道筋の途中はぴったり合わせたいので 広い到着の距離は本当の目的地だけに使う
 		const bool isGoalLeg{ !_mover.isRoute && !IsVerticalLeg(_mover.state.leg) && (_mover.mode == NavMoveMode::Fly) == _mover.isFlying };
 		return isGoalLeg ? _mover.desc.arriveDistance : 0.0f;
+	}
+
+	// 今向かっている巡回の点を 止まらずに通り過ぎるかを返す
+	bool IsPassingWaypoint(const NavMoverData& _mover)
+	{
+		if (!_mover.isPatrolling) return false;
+		// 待つ点と 戻らない巡回の最後の点では止まる
+		const bool isLastWaypoint{ !_mover.isPatrolLoop && _mover.nextWaypoint + 1 == static_cast<int>(_mover.waypoints.size()) };
+		if (_mover.waypoints[_mover.nextWaypoint].waitTime > 0.0f || isLastWaypoint) return false;
+		return GetStopDistance(_mover) > 0.0f; // 離着陸の点へ向かう途中では止まる
 	}
 }
 
@@ -321,7 +332,11 @@ void NavMoverSystem::UpdateWaypoint(NavMoverData& _mover, float _deltaTime)
 	}
 	else
 	{
-		if (_mover.state.status != NavMoverStatus::Arrived) return; // まだ向かっている途中
+		// 通り過ぎる点は少し手前で着いたことにする 前の経路を進みながら次の経路を探すので止まらない
+		const float passDistance{ GetStopDistance(_mover) + _mover.velocity.Length() * PASS_AHEAD_TIME };
+		const bool isPassing{ isPathReady && IsPassingWaypoint(_mover) && _mover.nextPoint + 1 == static_cast<int>(_mover.path.points.size()) &&
+			ToOffset(_mover, _mover.path.points.back()).Length() <= passDistance };
+		if (_mover.state.status != NavMoverStatus::Arrived && !isPassing) return; // まだ向かっている途中
 		_mover.skippedCount = 0;
 		_mover.waitTimer += _deltaTime;
 		if (_mover.waitTimer < _mover.waypoints[_mover.nextWaypoint].waitTime) return; // 着いた点で待っている
@@ -491,8 +506,9 @@ Vector3 NavMoverSystem::FollowPath(NavMoverData& _mover)
 
 	// 最後の点では止まれる速さまで落とす v * v = 2 * a * d を v について解いた形
 	float speed{ _mover.state.leg == NavMoverLeg::Walk ? _mover.desc.walkSpeed : _mover.desc.flySpeed };
-	// 止まる所までの距離で決める 目的地までの距離で決めると 止まりきれずに相手へ重なる
-	if (_mover.nextPoint == lastPoint && !_mover.isRouteLoop) speed = std::min(speed, std::sqrt(2.0f * _mover.desc.acceleration * (distance - stopDistance)));
+	// 止まる所までの距離で決める 目的地までの距離で決めると 止まりきれずに相手へ重なる 巡回の点を通り過ぎる時と 通り過ぎながら次の経路を待っている間は落とさない
+	const bool isPassing{ IsPassingWaypoint(_mover) || (_mover.isPatrolling && (_mover.isPlanNeeded || _mover.isSearching)) };
+	if (_mover.nextPoint == lastPoint && !_mover.isRouteLoop && !isPassing) speed = std::min(speed, std::sqrt(2.0f * _mover.desc.acceleration * (distance - stopDistance)));
 	return offset * (speed / distance); // 差を距離で割ると長さ1の向きになるので それに速さを掛ける
 }
 

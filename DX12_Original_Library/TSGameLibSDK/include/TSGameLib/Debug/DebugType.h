@@ -88,6 +88,14 @@ enum class DebugMetricDisplayMode : std::uint8_t
 	WindowStatistics, // 一定時間の更新、平均、最大を表示
 };
 
+// ログの種類
+enum class DebugLogLevel : std::uint8_t
+{
+	Info, // 普通の記録
+	Warning, // 警告
+	Error, // 失敗
+};
+
 // 登録時から変わらない情報を持つ
 struct DebugMetricDescriptor
 {
