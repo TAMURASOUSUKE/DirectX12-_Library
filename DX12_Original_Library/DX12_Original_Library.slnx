@@ -32,6 +32,9 @@
   <Project Path="MathTest/MathTest.vcxproj" Id="89e6f130-5fbf-4caa-8763-de78e013c946">
     <BuildType Solution="Profile|*" Project="Release" />
   </Project>
+  <Project Path="NavigationTest/NavigationTest.vcxproj" Id="6cafe8d0-f4d9-4016-a558-38e070f1a9f1">
+    <BuildType Solution="Profile|*" Project="Release" />
+  </Project>
   <Project Path="PhysicsTest/PhysicsTest.vcxproj" Id="0b49df88-5f72-4db6-8c86-66059a711446">
     <BuildType Solution="Profile|*" Project="Release" />
   </Project>
