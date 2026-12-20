@@ -33,9 +33,29 @@ namespace Navigation
 	// 歩ける面の上をまっすぐ進めるかを調べる(進めない時は止まる点を返す)
 	bool IsStraightWalkable(NavMeshHandle _handle, const Vector3& _start, const Vector3& _goal, Vector3& _outPoint);
 
+	// 地形から体の種類に合わせた飛べる空間を作る(時間がかかるので先に作って保存しておく)
+	NavAirHandle CreateAirSpace(const NavGeometry& _geometry, const NavAirDesc& _desc);
+	// 保存したバイト列から飛べる空間を作る
+	NavAirHandle CreateAirSpace(const std::vector<std::uint8_t>& _bytes);
+	// 飛べる空間を保存できるバイト列へ直す
+	bool SaveAirSpace(NavAirHandle _handle, std::vector<std::uint8_t>& _outBytes);
+	// 飛べる空間を破棄する
+	bool DestroyAirSpace(NavAirHandle _handle);
+
+	// 一番近い空いている点を探す
+	bool FindNearestAirPoint(NavAirHandle _handle, const Vector3& _position, float _range, Vector3& _outPoint);
+	// まっすぐ飛べるかを調べる
+	bool IsStraightFlyable(NavAirHandle _handle, const Vector3& _start, const Vector3& _goal);
+	// 始点から目的地までの空の経路を探す
+	bool FindAirPath(NavAirHandle _handle, const Vector3& _start, const Vector3& _goal, NavPath& _outPath);
+
 	// 体が入る種類のうち一番小さい歩ける面を探す(無いなら無効なハンドル)
 	NavMeshHandle FindNavMeshForSize(float _radius, float _height);
+	// 体が入る種類のうち一番小さい飛べる空間を探す(無いなら無効なハンドル)
+	NavAirHandle FindAirSpaceForSize(float _radius);
 
 	// 中心の近くにある歩ける面の辺を集める(確認の表示用)
 	bool CollectNavMeshLines(NavMeshHandle _handle, const Vector3& _center, float _range, std::vector<NavLine>& _outLines);
+	// 中心の近くにある埋まったマスを集める(確認の表示用)
+	bool CollectAirSolidBoxes(NavAirHandle _handle, const Vector3& _center, float _range, std::vector<Box>& _outBoxes);
 }

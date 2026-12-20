@@ -228,6 +228,13 @@
     </FxCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="Src\Navigation\NavAirBuilder.h" />
+    <ClInclude Include="Src\Navigation\NavAirInternalType.h" />
+    <ClInclude Include="Src\Navigation\NavAirSearch.h" />
+    <ClInclude Include="Src\Navigation\NavAirSerializer.h" />
+    <ClInclude Include="Src\Navigation\NavAirSystem.h" />
+    <ClInclude Include="Src\Navigation\NavAirTree.h" />
+    <ClInclude Include="Src\Core\Handle\NavAirHandle.h" />
     <ClInclude Include="Src\Navigation\NavGeometryBuilder.h" />
     <ClInclude Include="Src\Navigation\NavMeshBuilder.h" />
     <ClInclude Include="Src\Navigation\NavMeshSerializer.h" />
@@ -443,6 +450,11 @@
     <ClInclude Include="Src\Window\WindowType.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Src\Navigation\NavAirBuilder.cpp" />
+    <ClCompile Include="Src\Navigation\NavAirSearch.cpp" />
+    <ClCompile Include="Src\Navigation\NavAirSerializer.cpp" />
+    <ClCompile Include="Src\Navigation\NavAirSystem.cpp" />
+    <ClCompile Include="Src\Navigation\NavAirTree.cpp" />
     <ClCompile Include="Src\Navigation\NavGeometryBuilder.cpp" />
     <ClCompile Include="Src\Navigation\NavMeshBuilder.cpp" />
     <ClCompile Include="Src\Navigation\NavMeshSerializer.cpp" />

@@ -9,6 +9,7 @@ class PhysicsSystem;
 class BlackboardSystem;
 class BehaviorTreeSystem;
 class NavigationSystem;
+class NavAirSystem;
 
 // 必要なものだけが生成できるアクセス用の鍵を作る
 class PassKey
@@ -25,4 +26,5 @@ private:
 	friend class BlackboardSystem;
 	friend class BehaviorTreeSystem;
 	friend class NavigationSystem;
+	friend class NavAirSystem;
 };

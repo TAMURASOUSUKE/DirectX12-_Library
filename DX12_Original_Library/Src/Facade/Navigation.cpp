@@ -1,3 +1,4 @@
+#include "../Navigation/NavAirSystem.h"
 #include "../Navigation/NavGeometryBuilder.h"
 #include "../Navigation/NavigationSystem.h"
 #include "NavigationInternal.h"
@@ -6,15 +7,19 @@
 namespace
 {
 	NavigationSystem navigationSystem{}; // 歩ける面と経路の検索の管理システム
+	NavAirSystem navAirSystem{}; // 飛べる空間と空の経路の検索の管理システム
 }
 
 void NavigationInternal::Initialize()
 {
 	navigationSystem.Setup();
+	navAirSystem.Setup();
 }
 
 void NavigationInternal::Finish()
 {
+	// 初期化と逆の順で終了する
+	navAirSystem.Shutdown();
 	navigationSystem.Shutdown();
 }
 
@@ -73,12 +78,57 @@ bool Navigation::IsStraightWalkable(NavMeshHandle _handle, const Vector3& _start
 	return navigationSystem.IsStraightWalkable(_handle, _start, _goal, _outPoint);
 }
 
+NavAirHandle Navigation::CreateAirSpace(const NavGeometry& _geometry, const NavAirDesc& _desc)
+{
+	return navAirSystem.Create(_geometry, _desc);
+}
+
+NavAirHandle Navigation::CreateAirSpace(const std::vector<std::uint8_t>& _bytes)
+{
+	return navAirSystem.Create(_bytes);
+}
+
+bool Navigation::SaveAirSpace(NavAirHandle _handle, std::vector<std::uint8_t>& _outBytes)
+{
+	return navAirSystem.Save(_handle, _outBytes);
+}
+
+bool Navigation::DestroyAirSpace(NavAirHandle _handle)
+{
+	return navAirSystem.Destroy(_handle);
+}
+
+bool Navigation::FindNearestAirPoint(NavAirHandle _handle, const Vector3& _position, float _range, Vector3& _outPoint)
+{
+	return navAirSystem.FindNearestPoint(_handle, _position, _range, _outPoint);
+}
+
+bool Navigation::IsStraightFlyable(NavAirHandle _handle, const Vector3& _start, const Vector3& _goal)
+{
+	return navAirSystem.IsLineClear(_handle, _start, _goal);
+}
+
+bool Navigation::FindAirPath(NavAirHandle _handle, const Vector3& _start, const Vector3& _goal, NavPath& _outPath)
+{
+	return navAirSystem.FindPath(_handle, _start, _goal, _outPath);
+}
+
 NavMeshHandle Navigation::FindNavMeshForSize(float _radius, float _height)
 {
 	return navigationSystem.FindBySize(_radius, _height);
 }
 
+NavAirHandle Navigation::FindAirSpaceForSize(float _radius)
+{
+	return navAirSystem.FindBySize(_radius);
+}
+
 bool Navigation::CollectNavMeshLines(NavMeshHandle _handle, const Vector3& _center, float _range, std::vector<NavLine>& _outLines)
 {
 	return navigationSystem.CollectEdges(_handle, _center, _range, _outLines);
+}
+
+bool Navigation::CollectAirSolidBoxes(NavAirHandle _handle, const Vector3& _center, float _range, std::vector<Box>& _outBoxes)
+{
+	return navAirSystem.CollectSolidBoxes(_handle, _center, _range, _outBoxes);
 }

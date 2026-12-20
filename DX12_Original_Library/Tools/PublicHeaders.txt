@@ -27,6 +27,7 @@ Core/Handle/BlackboardHandle.h
 Core/Handle/BehaviorTreeHandle.h
 Core/Handle/BehaviorAgentHandle.h
 Core/Handle/NavMeshHandle.h
+Core/Handle/NavAirHandle.h
 
 Debug/DebugLogs.h
 Debug/CPUTimingScope.h

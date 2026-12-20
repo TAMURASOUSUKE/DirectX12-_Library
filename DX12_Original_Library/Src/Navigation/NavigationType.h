@@ -3,6 +3,7 @@
 #include <vector>
 #include "../Math/TSMath.h"
 #include "../Core/Handle/NavMeshHandle.h"
+#include "../Core/Handle/NavAirHandle.h"
 
 // 経路探索の機能でユーザーに公開する型
 
@@ -13,6 +14,15 @@ struct NavAgentDesc
 	float height{ 2.0f }; // 体の高さ
 	float stepHeight{ 0.4f }; // 登れる段の高さ(CharacterMoveSettingのstepHeightと同じ値にする)
 	float slopeLimit{ 45.0f * Math::DEG_TO_RAD }; // 登れる坂の角度の上限(ラジアン CharacterMoveSettingのslopeLimitと同じ値にする)
+};
+
+// 飛ぶ側の体の種類と飛べる範囲 種類ごとに飛べる空間を1つ作る
+struct NavAirDesc
+{
+	Vector3 boundsMin{ Vector3::Zero }; // 飛べる範囲の小さい側の角
+	Vector3 boundsMax{ Vector3::Zero }; // 飛べる範囲の大きい側の角(Yが上空の上限)
+	float radius{ 1.0f }; // 体の半径
+	float cellSize{ 2.0f }; // 一番細かいマスの1辺
 };
 
 // 歩ける面を作る元になる地形の三角形
