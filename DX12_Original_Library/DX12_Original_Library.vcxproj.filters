@@ -93,6 +93,27 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Src\Navigation\NavAvoidance.h">
+      <Filter>Src\Navigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Navigation\NavLinkFinder.h">
+      <Filter>Src\Navigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Navigation\NavMoverInternalType.h">
+      <Filter>Src\Navigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Navigation\NavMoverSystem.h">
+      <Filter>Src\Navigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Navigation\NavPositionFinder.h">
+      <Filter>Src\Navigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Navigation\NavRouteBuilder.h">
+      <Filter>Src\Navigation</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Core\Handle\NavMoverHandle.h">
+      <Filter>Src\Core\Handle</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Navigation\NavAirBuilder.h">
       <Filter>Src\Navigation</Filter>
     </ClInclude>
@@ -740,6 +761,21 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Src\Navigation\NavAvoidance.cpp">
+      <Filter>Src\Navigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Navigation\NavLinkFinder.cpp">
+      <Filter>Src\Navigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Navigation\NavMoverSystem.cpp">
+      <Filter>Src\Navigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Navigation\NavPositionFinder.cpp">
+      <Filter>Src\Navigation</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Navigation\NavRouteBuilder.cpp">
+      <Filter>Src\Navigation</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Navigation\NavAirBuilder.cpp">
       <Filter>Src\Navigation</Filter>
     </ClCompile>

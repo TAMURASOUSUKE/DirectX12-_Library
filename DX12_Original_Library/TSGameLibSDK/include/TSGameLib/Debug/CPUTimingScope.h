@@ -1,6 +1,6 @@
 #pragma once
 #include <chrono>
-#include "FrameDebugType.h"
+#include "DebugType.h"
 
 
 class CPUTimingScope;

@@ -45,6 +45,23 @@ struct NavAirSlot
 	uint32_t generation{ 0 }; // 古いハンドルを見分ける世代
 };
 
+// 探している途中の箱
+struct NavAirSearchNode
+{
+	Vector3 position{ Vector3::Zero }; // この箱を通る点
+	NavAirCell cell{}; // 箱
+	float cost{ 0.0f }; // 始点からの長さ
+	int parent{ -1 }; // 1つ前の箱の番号
+	bool isClosed{ false }; // 調べ終えたか
+};
+
+// 次に調べる候補
+struct NavAirOpenNode
+{
+	float score{ 0.0f }; // 始点からの長さに目的地までの見積もりを足した値
+	int index{ 0 }; // 探している途中の箱の番号
+};
+
 // 保存したデータの先頭
 struct NavAirFileHeader
 {

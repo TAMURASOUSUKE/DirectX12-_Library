@@ -2,8 +2,7 @@
 #include  <type_traits>
 #include <utility>
 #include "../Math/TSMath.h"
-#include "../Input/AxisType.h"
-#include "../Input/InputName.h"
+#include "../Input/InputType.h"
 
 // 入力に関する機能をユーザーに提供する
 namespace Input

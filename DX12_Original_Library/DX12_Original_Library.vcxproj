@@ -228,6 +228,13 @@
     </FxCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="Src\Navigation\NavAvoidance.h" />
+    <ClInclude Include="Src\Navigation\NavLinkFinder.h" />
+    <ClInclude Include="Src\Navigation\NavMoverInternalType.h" />
+    <ClInclude Include="Src\Navigation\NavMoverSystem.h" />
+    <ClInclude Include="Src\Navigation\NavPositionFinder.h" />
+    <ClInclude Include="Src\Navigation\NavRouteBuilder.h" />
+    <ClInclude Include="Src\Core\Handle\NavMoverHandle.h" />
     <ClInclude Include="Src\Navigation\NavAirBuilder.h" />
     <ClInclude Include="Src\Navigation\NavAirInternalType.h" />
     <ClInclude Include="Src\Navigation\NavAirSearch.h" />
@@ -450,6 +457,11 @@
     <ClInclude Include="Src\Window\WindowType.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Src\Navigation\NavAvoidance.cpp" />
+    <ClCompile Include="Src\Navigation\NavLinkFinder.cpp" />
+    <ClCompile Include="Src\Navigation\NavMoverSystem.cpp" />
+    <ClCompile Include="Src\Navigation\NavPositionFinder.cpp" />
+    <ClCompile Include="Src\Navigation\NavRouteBuilder.cpp" />
     <ClCompile Include="Src\Navigation\NavAirBuilder.cpp" />
     <ClCompile Include="Src\Navigation\NavAirSearch.cpp" />
     <ClCompile Include="Src\Navigation\NavAirSerializer.cpp" />
