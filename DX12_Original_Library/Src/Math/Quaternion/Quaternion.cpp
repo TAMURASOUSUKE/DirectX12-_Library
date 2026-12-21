@@ -146,6 +146,68 @@ Quaternion Quaternion::Normalized(Quaternion _quaternion)
 	return _quaternion;
 }
 
+Quaternion FromRotationMatrix(const Mat4x4& _matrix)
+{
+	// 行列の上の3行は変換後のX軸 Y軸 Z軸で 拡縮が入るとその長さが倍率になる
+	// 長さで割って長さ1の軸に戻すと回転だけが残る
+	const float lengthX{ _matrix.rows[0].ToVec3().Length() };
+	const float lengthY{ _matrix.rows[1].ToVec3().Length() };
+	const float lengthZ{ _matrix.rows[2].ToVec3().Length() };
+
+	// 拡縮が0の軸は向きを持たないので回転を決められない
+	if (lengthX <= Math::EPSILON || lengthY <= Math::EPSILON || lengthZ <= Math::EPSILON) return Quaternion::Identity;
+
+	const Vector3 axisX{ _matrix.rows[0].ToVec3() / lengthX };
+	const Vector3 axisY{ _matrix.rows[1].ToVec3() / lengthY };
+	const Vector3 axisZ{ _matrix.rows[2].ToVec3() / lengthZ };
+
+	// ToMat4x4の式を逆にたどる 対角の和m00+m11+m22は4w^2-1になり 1+m00-m11-m22は4x^2になる yとzも同じ形
+	// 4つの成分のうち一番大きい物を平方根で先に出し 残りは対角の外の和と差をその4倍で割って出す
+	// 小さい成分から出すと0に近い数で割って誤差が大きくなるので一番大きい物を選ぶ
+	const float trace{ axisX.x + axisY.y + axisZ.z };
+	Quaternion result{};
+	if (trace > 0.0f)
+	{
+		// wが一番大きい 対角の和が0より大きいのはw^2が0.25より大きい時で 回す角度が120度より小さい時になる
+		const float s{ std::sqrtf(trace + 1.0f) * 2.0f }; // 4w
+		result.w = 0.25f * s;
+		result.x = (axisY.z - axisZ.y) / s;
+		result.y = (axisZ.x - axisX.z) / s;
+		result.z = (axisX.y - axisY.x) / s;
+	}
+	else if (axisX.x > axisY.y && axisX.x > axisZ.z)
+	{
+		// xが一番大きい 120度以上回っていて回す軸がX軸に一番近い
+		const float s{ std::sqrtf(1.0f + axisX.x - axisY.y - axisZ.z) * 2.0f }; // 4x
+		result.w = (axisY.z - axisZ.y) / s;
+		result.x = 0.25f * s;
+		result.y = (axisX.y + axisY.x) / s;
+		result.z = (axisZ.x + axisX.z) / s;
+	}
+	else if (axisY.y > axisZ.z)
+	{
+		// yが一番大きい 120度以上回っていて回す軸がY軸に一番近い
+		const float s{ std::sqrtf(1.0f - axisX.x + axisY.y - axisZ.z) * 2.0f }; // 4y
+		result.w = (axisZ.x - axisX.z) / s;
+		result.x = (axisX.y + axisY.x) / s;
+		result.y = 0.25f * s;
+		result.z = (axisY.z + axisZ.y) / s;
+	}
+	else
+	{
+		// zが一番大きい 120度以上回っていて回す軸がZ軸に一番近い
+		const float s{ std::sqrtf(1.0f - axisX.x - axisY.y + axisZ.z) * 2.0f }; // 4z
+		result.w = (axisX.y - axisY.x) / s;
+		result.x = (axisZ.x + axisX.z) / s;
+		result.y = (axisY.z + axisZ.y) / s;
+		result.z = 0.25f * s;
+	}
+
+	// 軸の長さを割った時の誤差で長さが1から少しずれるので整える
+	result.Normalize();
+	return result;
+}
+
 // 内積
 float Quaternion::Dot(const Quaternion& _a, const Quaternion& _b)
 {
