@@ -146,7 +146,7 @@ Quaternion Quaternion::Normalized(Quaternion _quaternion)
 	return _quaternion;
 }
 
-Quaternion FromRotationMatrix(const Mat4x4& _matrix)
+Quaternion Quaternion::FromRotationMatrix(const Mat4x4& _matrix)
 {
 	// 行列の上の3行は変換後のX軸 Y軸 Z軸で 拡縮が入るとその長さが倍率になる
 	// 長さで割って長さ1の軸に戻すと回転だけが残る
