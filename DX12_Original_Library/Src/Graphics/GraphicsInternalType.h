@@ -338,8 +338,7 @@ struct MaterialCB
 	float roughness{ 1.0f }; // 粗さ
 	float pad0{ 0.0f };
 	float pad1{ 0.0f };
-	Vector3 emissiveFactor{ 0.0f, 0.0f, 0.0f }; // 自己発光色
-	float pad2{ 0.0f }; 
+	Vector3 emissiveFactor{ 0.0f, 0.0f, 0.0f }; // 自己発光色 Vector3はalignas(16)で16byteになるので後ろの4byteがシェーダーのpad2に当たる
 	std::uint32_t alphaMode{ 0 }; // αモード設定
 	float alphaCutoff{ 0.5f }; // Maskにおいてどの値から切り捨てるか
 	float pad3{ 0.0f };
@@ -348,6 +347,12 @@ struct MaterialCB
 
 // materialCB検査
 static_assert(sizeof(MaterialCB) % 16 == 0, "MaterialCBは16byte境界に合わせる必要があります");
+// シェーダーのModelContract.hlsliのMaterialCBと同じ位置に並んでいるか 大きさだけでは並びのずれを止められないので欄ごとに確かめる
+static_assert(offsetof(MaterialCB, metallic) == 16, "MaterialCBのmetallicの位置がシェーダーとずれています");
+static_assert(offsetof(MaterialCB, emissiveFactor) == 32, "MaterialCBのemissiveFactorの位置がシェーダーとずれています");
+static_assert(offsetof(MaterialCB, alphaMode) == 48, "MaterialCBのalphaModeの位置がシェーダーとずれています");
+static_assert(offsetof(MaterialCB, alphaCutoff) == 52, "MaterialCBのalphaCutoffの位置がシェーダーとずれています");
+static_assert(sizeof(MaterialCB) == 64, "MaterialCBの大きさがシェーダーとずれています");
 
 // cgltfのデータを読み込み時にこのライブラリのMaterialAlphaモードへ変える
 enum class MaterialAlphaMode : std::uint32_t

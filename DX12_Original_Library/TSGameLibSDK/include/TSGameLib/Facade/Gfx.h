@@ -70,6 +70,14 @@ namespace Gfx
 	Mat4x4 GetSocketMatrix(AnimInstanceHandle _handle, int _socketIndex, const Transform& _transform);
 	// Socket番号からSocketの位置を取得する(失敗は0)
 	Vector3 GetSocketPosition(AnimInstanceHandle _handle, int _socketIndex, const Transform& _transform);
+	// 名前からアニメーションを線形探索してその番号を返す(失敗は-1)
+	int GetClipIndex(AnimInstanceHandle _handle, const std::string_view _clipName);
+	// モデルが持つアニメーションの数を返す(失敗は0)
+	int GetClipCount(AnimInstanceHandle _handle);
+	// アニメーション番号から名前を返す モデルを破棄するまで使える(失敗は空)
+	std::string_view GetClipName(AnimInstanceHandle _handle, int _clipIndex);
+	// アニメーション番号から長さを秒で返す(失敗は0)
+	float GetClipDuration(AnimInstanceHandle _handle, int _clipIndex);
 
 	// 矩形描画
 	void DrawBox(Vector2 _leftTop, Vector2 _rightBottom, float _radRotation = 0.0f, Vector4 _color = { 1.0f, 1.0f, 1.0f ,1.0f }, bool _isWireframe = false);

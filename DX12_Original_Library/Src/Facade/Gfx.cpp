@@ -363,6 +363,29 @@ namespace {
 			currentPostEffectMaterial = {};
 		}
 	}
+
+	// アニメーション個体が使っているモデルを探す 見つからなければログを出してnullptrを返す
+	const ModelData* FindAnimModel(AnimInstanceHandle _handle)
+	{
+		const AnimInstanceData* animData{ animSystem.Lookup(_handle) };
+		if (!animData)
+		{
+			DEBUG_LOG_ERROR("指定されたAnimHandleが不正です\n");
+			return nullptr;
+		}
+
+		const ModelData* modelData{ GraphicsResourceManager::Instance().Lookup(animData->modelHandle) };
+		if (!modelData) DEBUG_LOG_ERROR("中のModelHandleが不正です\n");
+		return modelData;
+	}
+
+	// アニメーション番号がモデルの持つ範囲に入っているか 外れていればログを出す
+	bool IsValidClipIndex(const ModelData& _modelData, int _clipIndex)
+	{
+		const bool isValid{ _clipIndex >= 0 && static_cast<std::size_t>(_clipIndex) < _modelData.animations.size() };
+		if (!isValid) DEBUG_LOG_ERROR("アニメーション番号{}はモデルの持つ範囲の外です\n", _clipIndex);
+		return isValid;
+	}
 }
 
 // 初期化処理(これを呼ぶだけで初期化処理が済むようにする)
@@ -1353,6 +1376,51 @@ Vector3 Gfx::GetSocketPosition(AnimInstanceHandle _handle, int _socketIndex, con
 {
 	Vector3 result{ GetSocketMatrix(_handle, _socketIndex, _transform).TransformPoint(Vector3::Zero) };
 	return result;
+}
+
+int Gfx::GetClipIndex(AnimInstanceHandle _handle, const std::string_view _clipName)
+{
+	if (_clipName.empty())
+	{
+		DEBUG_LOG_ERROR("アニメーションの名前が空です\n");
+		return -1;
+	}
+
+	const ModelData* modelData{ FindAnimModel(_handle) };
+	if (!modelData) return -1;
+
+	// 呼ぶのは個体を作る時の1回だけの想定なので 名前の表は作らずに前から順に比べる
+	for (std::size_t i = 0; i < modelData->animations.size(); i++)
+	{
+		if (modelData->animations[i].name == _clipName) return static_cast<int>(i);
+	}
+
+	// モデルを作り直してアニメーションの名前が変わった時に気付けるように 探した名前を出す
+	DEBUG_LOG_ERROR("アニメーション{}が見つかりません\n", _clipName);
+	return -1;
+}
+
+int Gfx::GetClipCount(AnimInstanceHandle _handle)
+{
+	const ModelData* modelData{ FindAnimModel(_handle) };
+	if (!modelData) return 0;
+	return static_cast<int>(modelData->animations.size());
+}
+
+std::string_view Gfx::GetClipName(AnimInstanceHandle _handle, int _clipIndex)
+{
+	const ModelData* modelData{ FindAnimModel(_handle) };
+	if (!modelData || !IsValidClipIndex(*modelData, _clipIndex)) return {};
+
+	// 名前はモデルが持ち続けるので写さずに見るだけの形で返す
+	return modelData->animations[_clipIndex].name;
+}
+
+float Gfx::GetClipDuration(AnimInstanceHandle _handle, int _clipIndex)
+{
+	const ModelData* modelData{ FindAnimModel(_handle) };
+	if (!modelData || !IsValidClipIndex(*modelData, _clipIndex)) return 0.0f;
+	return modelData->animations[_clipIndex].duration;
 }
 
 void Gfx::DrawBox(Vector2 _leftTop, Vector2 _rightBottom, float _radRotation, Vector4 _color, bool _isWireframe)
