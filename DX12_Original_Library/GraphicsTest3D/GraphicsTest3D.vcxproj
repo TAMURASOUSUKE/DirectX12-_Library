@@ -292,6 +292,7 @@
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="ClipLookupTest.h" />
     <ClInclude Include="CrossFadeTest.h" />
     <ClInclude Include="RootMotionTest.h" />
     <ClInclude Include="SocketTest.h" />

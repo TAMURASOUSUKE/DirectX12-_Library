@@ -7,6 +7,7 @@
 #include "SocketTest.h"
 #include "CrossFadeTest.h"
 #include "RootMotionTest.h"
+#include "ClipLookupTest.h"
 
 struct alignas(16) ThreeToneParameter
 {
@@ -76,6 +77,8 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	crossFadeTest.Setup(0);
 	RootMotionTest rootMotionTest{};
 	if (!rootMotionTest.Setup(gamePlayerInstance, gamePlayerTransform)) DEBUG_LOG_ERROR("RootMotionTestの初期化に失敗しました\n");
+	ClipLookupTest clipLookupTest{};
+	if (!clipLookupTest.Run(gamePlayerInstance)) DEBUG_LOG_ERROR("ClipLookupTestに不合格があります\n");
 
 	// Shader
 	ShaderHandle threeTonePS{ Gfx::LoadShader(L"ThreeToneModelPS.hlsl", ShaderUsage::Model, ShaderStage::Pixel) };
