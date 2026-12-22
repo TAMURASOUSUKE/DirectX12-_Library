@@ -37,6 +37,9 @@ public:
 	// 正規化されたコピーを返す
 	static Quaternion Normalized(Quaternion _quaternion);
 
+	// 回転行列からQuaternionを作る 拡縮が入っていても回転だけを取り出す 行の長さが0の時はIdentityを返す
+	static Quaternion FromRotationMatrix(const Mat4x4& _matrix);
+
 	// 内積
 	static float Dot(const Quaternion& _a, const Quaternion& _b);
 
