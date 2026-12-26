@@ -2311,11 +2311,11 @@ void GraphicsResourceManager::Unload(TexHandle _handle)
 		return;
 	}
 	int index{ UnpackIndex(_handle.GetRaw(PassKey{})) }; // indexの取り出し
-	// ComPtrとDescriptorHanldeを解放待ちへ移動する
+	// ComPtrとDescriptorHandleを解放待ちへ移動する
 	pendingRelease.textures.push_back(std::move(texSlots[index].data));
 	// CPU側のハンドルは無効化する
 	texSlots[index].data = TextureData{};
-	texSlots[index].generation++;
+	texSlots[index].generation = NextGeneration(texSlots[index].generation);
 	texFreeList.push(index);
 }
 
@@ -2342,9 +2342,9 @@ void GraphicsResourceManager::Unload(ModelHandle _handle)
 	}
 
 
-	pendingRelease.models.push_back(std::move(model)); // VB,IBも含めComPtrとDescriptorHanldeを解放待ちへ移動
+	pendingRelease.models.push_back(std::move(model)); // VB,IBも含めComPtrとDescriptorHandleを解放待ちへ移動
 	modelSlots[index].data = ModelData{}; // 空を入れてsubMeshごと破棄
-	modelSlots[index].generation++; // 世代を増やして既存を無効化
+	modelSlots[index].generation = NextGeneration(modelSlots[index].generation); // 世代を増やして既存を無効化
 	modelFreeList.push(index); // freelistへ返す
 
 }
@@ -2360,11 +2360,11 @@ void GraphicsResourceManager::Unload(RTHandle _handle)
 	}
 	int index{ UnpackIndex(_handle.GetRaw(PassKey{})) }; // indexを取り出す
 
-	// ComPtrとDescriptorHanldeを解放待ちへ移動する
+	// ComPtrとDescriptorHandleを解放待ちへ移動する
 	pendingRelease.renderTargets.push_back(std::move(rtSlots[index].data));
 	// CPU側のハンドルは無効化する
 	rtSlots[index].data = RenderTargetData{};
-	rtSlots[index].generation++;
+	rtSlots[index].generation = NextGeneration(rtSlots[index].generation);
 	renderTargetFreeList.push(index);
 }
 
@@ -2384,7 +2384,7 @@ void  GraphicsResourceManager::Unload(ShaderHandle _handle)
 	shaderSlots[index].data = ShaderData{};
 
 	// 古いハンドルを無効にしてスロットを再利用可能にする
-	shaderSlots[index].generation++;
+	shaderSlots[index].generation = NextGeneration(shaderSlots[index].generation);
 	shaderFreeList.push(index);
 }
 
@@ -2410,7 +2410,7 @@ void  GraphicsResourceManager::Unload(MaterialHandle _handle)
 	materialSlots[index].data = MaterialData{};
 
 	// 古いハンドルを無効にしてスロットを再利用可能にする
-	materialSlots[index].generation++;
+	materialSlots[index].generation = NextGeneration(materialSlots[index].generation);
 	materialFreeList.push(index);
 }
 
@@ -2433,7 +2433,7 @@ void GraphicsResourceManager::Unload(ComputePipelineHandle _handle)
 	computePipelineSlots[index].data = ComputePipelineData{};
 
 	// 古いハンドルを無効にしてスロットを再利用可能にする
-	computePipelineSlots[index].generation++;
+	computePipelineSlots[index].generation = NextGeneration(computePipelineSlots[index].generation);
 	computePipelineFreeList.push(index);
 }
 
@@ -2456,7 +2456,7 @@ void GraphicsResourceManager::Unload(GPUBufferHandle _handle)
 	gpuBufferSlots[index].data = GPUBufferData{};
 
 	// 古いハンドルを無効にしてスロットを再利用可能にする
-	gpuBufferSlots[index].generation++;
+	gpuBufferSlots[index].generation = NextGeneration(gpuBufferSlots[index].generation);
 
 	// Handleへ格納できる世代の間だけSlotを再利用する
 	constexpr uint32_t MAX_GENERATION{ static_cast<uint32_t>((std::numeric_limits<int>::max)() >> INDEX_BITS) };

@@ -213,7 +213,7 @@ struct DescriptorHandle
 struct TextureData
 {
 	ComPtr<ID3D12Resource> resource; // テクスチャリソース
-	DescriptorHandle srvHandle; // ShaderReosurceViewハンドル
+	DescriptorHandle srvHandle; // ShaderResourceViewハンドル
 	DescriptorHandle uavHandle; // Computeから出力する際に使う
 	int width{ 0 }; // 画像の横幅
 	int height{ 0 }; // 画像の縦幅
@@ -465,7 +465,7 @@ struct ModelData
 	std::vector<Bone> bones; // 構成するボーン
 	std::vector<Animation> animations; // 構成するアニメーション
 	Mat4x4 skeletonRoot{ Mat4x4::Identity }; // Armature変換用(ルートの親)
-	std::vector<TexHandle> ownedTextures; // モデル読み込み時にこのモデル用としてReosurceManagerが用意したTexture群
+	std::vector<TexHandle> ownedTextures; // モデル読み込み時にこのモデル用としてResourceManagerが用意したTexture群
 	std::vector<ModelSocket> sockets; // Boneに付いているnode
 };
 

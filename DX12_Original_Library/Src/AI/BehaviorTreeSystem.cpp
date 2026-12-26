@@ -134,7 +134,7 @@ bool BehaviorTreeSystem::DestroyTree(BehaviorTreeHandle _handle)
 	blackboardSystem->ReleaseLayout(data->layout);
 	const int index{ UnpackIndex(_handle.GetRaw(PassKey{})) };
 	treeSlots[index].data = BehaviorTreeData{};
-	treeSlots[index].generation++; // 世代を上げて破棄前のハンドルを使えなくする
+	treeSlots[index].generation = NextGeneration(treeSlots[index].generation); // 世代を上げて破棄前のハンドルを使えなくする
 	treeFreeList.push(index);
 	return true;
 }
@@ -212,7 +212,7 @@ bool BehaviorTreeSystem::DestroyAgent(BehaviorAgentHandle _handle)
 
 	const int index{ UnpackIndex(_handle.GetRaw(PassKey{})) };
 	agentSlots[index].data = BehaviorAgentData{};
-	agentSlots[index].generation++; // 世代を上げて破棄前のハンドルを使えなくする
+	agentSlots[index].generation = NextGeneration(agentSlots[index].generation); // 世代を上げて破棄前のハンドルを使えなくする
 	agentFreeList.push(index);
 	return true;
 }

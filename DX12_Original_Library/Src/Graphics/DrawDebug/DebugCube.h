@@ -16,7 +16,7 @@ public:
  
 private:
 	Transform transform; // Cubeの位置や回転、スケール等の情報を持ったコンポ―ネント
-	VertexBuffer vertexBuffer; // ReosurceManagerが返す構造体を保持する
+	VertexBuffer vertexBuffer; // ResourceManagerが返す構造体を保持する
 	IndexBuffer indexBuffer; // インデックスバッファを保持する
 
 };

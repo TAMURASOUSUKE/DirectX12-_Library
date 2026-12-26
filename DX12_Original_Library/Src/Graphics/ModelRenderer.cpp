@@ -154,7 +154,7 @@ bool ModelRenderer::BeginModelDraw(D3D12_GPU_VIRTUAL_ADDRESS _shadowFrameAddress
 
 	// RootParamの構成をGPUへ指定
 	cmd->SetGraphicsRootSignature(shaderSystem->GetRootSignature(RootSigID::Model));
-	DescriptorManager::Instance().SetDiscriptor(cmd); // DescriptorHealをCommandListへ設定
+	DescriptorManager::Instance().SetDiscriptor(cmd); // DescriptorHeapをCommandListへ設定
 	cmd->SetGraphicsRootConstantBufferView(0, frameAddress); // カメラ位置やVP(b0)
 	cmd->SetGraphicsRootConstantBufferView(4, lightAddress); // ライティング計算(b3)
 	cmd->SetGraphicsRootConstantBufferView(7, _shadowFrameAddress); // b5

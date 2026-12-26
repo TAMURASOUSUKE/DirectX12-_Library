@@ -230,7 +230,7 @@ bool PhysicsSystem::DestroyBody(BodyHandle _handle)
 	if (slots[index].data.motionType == MotionType::Dynamic) WakeIsland(index);
 	else WakeAllBodies();
 	slots[index].data = {};
-	slots[index].generation++;
+	slots[index].generation = NextGeneration(slots[index].generation);
 	slots[index].isAlive = false;
 	freeList.push(index); // この位置を使えるようにする
 	return true;
@@ -320,7 +320,7 @@ bool PhysicsSystem::DestroyTriangleMesh(TriangleMeshHandle _handle)
 
 	const int index{ UnpackIndex(_handle.GetRaw(PassKey{})) };
 	triangleMeshSlots[index].data = {};
-	triangleMeshSlots[index].generation++;
+	triangleMeshSlots[index].generation = NextGeneration(triangleMeshSlots[index].generation);
 	triangleMeshSlots[index].isAlive = false;
 	triangleMeshFreeList.push(index); // この位置を使えるようにする
 	return true;
@@ -402,7 +402,7 @@ bool PhysicsSystem::DestroyHeightField(HeightFieldHandle _handle)
 
 	const int index{ UnpackIndex(_handle.GetRaw(PassKey{})) };
 	heightFieldSlots[index].data = {};
-	heightFieldSlots[index].generation++;
+	heightFieldSlots[index].generation = NextGeneration(heightFieldSlots[index].generation);
 	heightFieldSlots[index].isAlive = false;
 	heightFieldFreeList.push(index); // この位置を使えるようにする
 	return true;
@@ -1397,7 +1397,6 @@ bool PhysicsSystem::MoveCharacter(const Capsule& _capsule, Vector3 _move, const 
 		DEBUG_LOG_ERROR("MoveCharacterに渡す形状が不正です\n");
 		return false;
 	}
-	// if (_setting.skinWidth < 0.0f || _setting.groundProbeDistance <= 0.0f || _setting.upDirection.LengthSquared() <= Math::EPSILON * Math::EPSILON)
 	if (_setting.skinWidth < 0.0f || _setting.stepHeight < 0.0f ||  _setting.groundProbeDistance <= 0.0f || _setting.upDirection.LengthSquared() <= Math::EPSILON * Math::EPSILON)
 	{
 		DEBUG_LOG_ERROR("MoveCharacterに渡す設定が不正です\n");
@@ -1987,9 +1986,6 @@ Vector3 PhysicsSystem::SlideCharacter(const Capsule& _capsule, Vector3 _move, co
 		moved += direction * hit.distance;
 		Vector3 rest{ direction * (remainingLength - hit.distance) }; // 当たった後に残った動き
 		const float normalUp{ Vector3::Dot(hit.normal, up) }; // 法線が上へ向いている量
-
-		// 下を向いた面に当たったことを覚える
-		if (normalUp <= -groundNormalUp) _isCeilingHit = true;
 
 		// 下を向いた面に当たったことを覚える
 		if (normalUp <= -groundNormalUp) _isCeilingHit = true;

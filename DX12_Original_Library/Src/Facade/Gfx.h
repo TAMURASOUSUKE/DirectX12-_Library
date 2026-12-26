@@ -219,7 +219,7 @@ namespace Gfx
 	/// </summary>
 	/// <param name="_levels">Level設定構造体の配列</param>
 	/// <param name="_state">内部のLOD状態を保持する構造体</param>
-	/// <param name="_transform">描画位置、回転、サイズ等を保持したTranform</param>
+	/// <param name="_transform">描画位置、回転、サイズ等を保持したTransform</param>
 	/// <param name="_hysteresisDistance">境界の幅(Level構造体により設定された閾値に加えてこの値がデッドゾーン幅になります)</param>
 	void DrawLODModel(std::span<const ModelLODLevel> _levels, ModelLODState& _state, const Transform& _transform, float _hysteresisDistance);
 
@@ -253,7 +253,7 @@ namespace Gfx
 		// vector,stringなどmemcpyだけでは複製できない型を禁止する
 		static_assert(std::is_trivially_copyable_v<ParameterType>, "MaterialParameterには単純コピー可能な型を使用してください");
 		// 不規則なオブジェクトレイアウトを避ける
-		static_assert(std::is_standard_layout_v<ParameterType>, "MaterialParamterには標準レイアウト型を渡してください\n");
+		static_assert(std::is_standard_layout_v<ParameterType>, "MaterialParameterには標準レイアウト型を渡してください\n");
 		// float*などのポインタそのものを渡す誤用を防ぐ
 		static_assert(!std::is_pointer_v<ParameterType>, "MaterialParameterにポインタは使用できません\n");
 		// RingConstantBufferの1スライスに収まるかコンパイル時に確認する

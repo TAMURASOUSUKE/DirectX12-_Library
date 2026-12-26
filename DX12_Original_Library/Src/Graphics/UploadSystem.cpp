@@ -1101,7 +1101,7 @@ void UploadSystem::RecycleBatch(std::size_t _batchIndex)
 	// UploadSystemが保持している転送先Resourceの参照を離す
 	batch.requests.clear();
 
-	// 前の転送情報をを消す
+	// 前の転送情報を消す
 	batch.bufferCopies.clear();
 	batch.textureCopies.clear();
 	batch.pageIndices.clear();

@@ -461,7 +461,7 @@ UINT64 GraphicsDevice::GetTimestampFrequency() const
 	const HRESULT result{ cmdQueue->GetTimestampFrequency(&frequency) };
 	if (FAILED(result) || frequency == 0)
 	{
-		DEBUG_LOG_ERROR("GPUTimestanp周波数の取得に失敗ししました\n");
+		DEBUG_LOG_ERROR("GPUTimestamp周波数の取得に失敗しました\n");
 		return 0;
 	}
 	return frequency;

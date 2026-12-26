@@ -40,7 +40,7 @@ Mat4x4 Transform::GetWorldMatrix() const
 	if (isDirty)
 	{
 		Mat4x4 S{ Mat4x4::MakeScaling(scale) }; // Scaleを行列に変換
-		Mat4x4 R{ rotation.ToMat4x4() }; // Rotaionを行列に変換
+		Mat4x4 R{ rotation.ToMat4x4() }; // Rotationを行列に変換
 		Mat4x4 T{ Mat4x4::MakeTranslation(position) }; // positionをTranslation行列に変換
 
 		cachedWorldMat = S * R * T;

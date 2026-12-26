@@ -62,7 +62,7 @@ bool NavAirSystem::Destroy(NavAirHandle _handle)
 	if (!Lookup(_handle)) return false;
 	const int index{ UnpackIndex(_handle.GetRaw(PassKey{})) };
 	slots[index].data = NavAirData{};
-	slots[index].generation++; // 世代を上げて破棄前のハンドルを使えなくする
+	slots[index].generation = NextGeneration(slots[index].generation); // 世代を上げて破棄前のハンドルを使えなくする
 	freeList.push(index);
 	return true;
 }

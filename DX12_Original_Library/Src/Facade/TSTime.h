@@ -7,7 +7,7 @@ namespace Time
 	float DeltaTime();
 	// TimeScale適用前の実時間を取得する
 	float UnscaledDeltaTime();
-	// 固定更新1回文の時間を単位で取得する
+	// 固定更新1回分の時間を秒単位で取得する
 	float FixedDeltaTime();
 	// ゲーム時間の進行倍率を設定する
 	void SetTimeScale(float _timeScale);

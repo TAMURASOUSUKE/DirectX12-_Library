@@ -12,11 +12,6 @@
 #include "VFXMeshSystem.h"
 #include "VFXPlaySystem.h"
 
-namespace
-{
-	constexpr std::uint32_t GENERATION_MASK{ 0x7FFF }; // 世代は15bit Packで上位へ置いても符号bitに届かない
-}
-
 bool VFXPlaySystem::Setup(VFXMeshSystem& _meshSystem, const CameraSystem& _cameraSystem)
 {
 	if (isInitialized)
@@ -405,7 +400,7 @@ void VFXPlaySystem::Release(VFXHandle _handle)
 {
 	VFXPlaySlot& slot{ slots[UnpackIndex(_handle.GetRaw(PassKey{}))] };
 	slot.data.isPlaying = false;
-	slot.generation = (slot.generation + 1) & GENERATION_MASK;
+	slot.generation = NextGeneration(slot.generation);
 }
 
 void VFXPlaySystem::ReleaseResources(VFXPlayData& _data)

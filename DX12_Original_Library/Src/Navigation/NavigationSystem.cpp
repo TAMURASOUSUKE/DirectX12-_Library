@@ -79,7 +79,7 @@ bool NavigationSystem::Destroy(NavMeshHandle _handle)
 	if (!Lookup(_handle)) return false;
 	const int index{ UnpackIndex(_handle.GetRaw(PassKey{})) };
 	slots[index].data = NavMeshData{};
-	slots[index].generation++; // 世代を上げて破棄前のハンドルを使えなくする
+	slots[index].generation = NextGeneration(slots[index].generation); // 世代を上げて破棄前のハンドルを使えなくする
 	freeList.push(index);
 	return true;
 }
