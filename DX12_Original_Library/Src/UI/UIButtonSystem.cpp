@@ -170,7 +170,7 @@ bool UIButtonSystem::Destroy(UIButtonHandle _handle)
 	const int index{ UnpackIndex(_handle.GetRaw(PassKey{})) };
 	slots[index].data = UIButton{};
 	slots[index].targetQuery = {};
-	slots[index].generation++; // 世代を上げて破棄前のハンドルを再利用できなくする
+	slots[index].generation = NextGeneration(slots[index].generation); // 世代を上げて破棄前のハンドルを再利用できなくする
 	slots[index].isAlive = false;
 	freeList.push(index); // この位置を使えるようにする
 	return true;

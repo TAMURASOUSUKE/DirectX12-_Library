@@ -134,7 +134,7 @@ bool NavMoverSystem::Destroy(NavMoverHandle _handle)
 	if (searchIndex == index) searchIndex = -1; // 探している途中の経路を捨てる
 	slots[index].data = NavMoverData{};
 	slots[index].isUsed = false;
-	slots[index].generation++; // 世代を上げて破棄前のハンドルを使えなくする
+	slots[index].generation = NextGeneration(slots[index].generation); // 世代を上げて破棄前のハンドルを使えなくする
 	freeList.push(index);
 	return true;
 }

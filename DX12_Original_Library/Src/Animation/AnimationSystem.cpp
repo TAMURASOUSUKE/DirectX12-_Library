@@ -620,7 +620,7 @@ bool AnimationSystem::Destroy(AnimInstanceHandle _handle)
 
 	const int index{ UnpackIndex(_handle.GetRaw(PassKey{}))};
 	slots[index].data = AnimInstanceData{};
-	slots[index].generation++; // 世代を上げて破棄前のハンドルを再利用できなくする
+	slots[index].generation = NextGeneration(slots[index].generation); // 世代を上げて破棄前のハンドルを再利用できなくする
 	freeList.push(index); // この位置を使えるようにする
 	return true;
 }

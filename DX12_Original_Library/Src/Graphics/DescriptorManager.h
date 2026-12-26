@@ -8,7 +8,7 @@ using Microsoft::WRL::ComPtr;
 
 #pragma comment(lib, "d3d12.lib")
 
-// 用意するDiscriptorHeapのデータをまとめた構造体
+// 用意するDescriptorHeapのデータをまとめた構造体
 struct HeapData
 {
 	ComPtr<ID3D12DescriptorHeap> heap; // ヒープ本体

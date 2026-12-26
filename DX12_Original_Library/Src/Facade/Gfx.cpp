@@ -499,7 +499,7 @@ bool GfxInternal::Initialize(HWND _hwnd, int _clientWidth, int _clientHeight, in
 	zeroMaterialParameterBuffer = GraphicsResourceManager::Instance().CreateDynamicBuffer(static_cast<UINT>(MAX_MATERIAL_PARAMETER_SIZE));
 	if (!zeroMaterialParameterBuffer.resource || !zeroMaterialParameterBuffer.mappedPtr)
 	{
-		DEBUG_LOG_ERROR("MaterialParamter用ゼロダミーCBの作成に失敗しました\n");
+		DEBUG_LOG_ERROR("MaterialParameter用ゼロダミーCBの作成に失敗しました\n");
 		return false;
 	}
 	//CreateDynamicBufferした後の未定義の中身に対して明示的に0クリアを入れる

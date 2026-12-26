@@ -134,7 +134,7 @@ bool BlackboardSystem::Destroy(BlackboardHandle _handle)
 	ReleaseLayout(blackboard->layout);
 	const int index{ UnpackIndex(_handle.GetRaw(PassKey{})) };
 	slots[index].data = BlackboardData{};
-	slots[index].generation++; // 世代を上げて破棄前のハンドルを使えなくする
+	slots[index].generation = NextGeneration(slots[index].generation); // 世代を上げて破棄前のハンドルを使えなくする
 	freeList.push(index);
 	return true;
 }

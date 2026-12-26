@@ -181,7 +181,7 @@ bool ComputeSystem::Setup(ID3D12Device* _device)
 	}
 	catch (std::bad_alloc&)
 	{
-		DEBUG_LOG_ERROR("ComputeのTexture遷移Barreir配列メモリ確保に失敗しました\n");
+		DEBUG_LOG_ERROR("ComputeのTexture遷移Barrier配列メモリ確保に失敗しました\n");
 		Shutdown();
 		return false;
 	}

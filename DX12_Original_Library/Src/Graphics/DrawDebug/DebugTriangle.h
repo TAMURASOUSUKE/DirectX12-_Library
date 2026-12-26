@@ -12,5 +12,5 @@ public:
 	void Draw(ID3D12GraphicsCommandList* _commandList); // 描画命令
 
 private:
-	VertexBuffer vertexBuffer; // ReosurceManagerが返す構造体を保持する
+	VertexBuffer vertexBuffer; // ResourceManagerが返す構造体を保持する
 };
