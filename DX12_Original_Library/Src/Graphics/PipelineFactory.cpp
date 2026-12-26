@@ -1,5 +1,6 @@
 #include <d3dcompiler.h>
 #include <vector>
+#include <array>
 #include "GraphicsInternalType.h"
 #include "../Debug/DebugLogs.h"
 #include "../Core/TextEncoding.h"
@@ -361,15 +362,22 @@ namespace
 	struct ColorTargetEntry
 	{
 		UINT count;
-		DXGI_FORMAT format;
+		std::array<DXGI_FORMAT, D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT> formats; 
 	};
 
 	constexpr ColorTargetEntry COLOR_TARGET_TABLE[]
 	{
 		// SceneColor
-		{ 1, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB },
+		{ 1, { DXGI_FORMAT_R8G8B8A8_UNORM_SRGB } },
 		// None
-		{ 0, DXGI_FORMAT_UNKNOWN }, // ShadowPassは色を描画せず、DSVだけを使用する
+		{ 0, { DXGI_FORMAT_UNKNOWN } }, // ShadowPassは色を描画せず、DSVだけを使用する
+		// GBuffer
+		{ 2,
+			{
+				DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, // RT0 : BaseColor(RGB) + Metallic(A)
+				DXGI_FORMAT_R10G10B10A2_UNORM,   // RT1 : 法線Octahedral(RG) + Roughness(B) + ShadingModelID(A)
+			}
+		},
 	};
 
 	static_assert(_countof(COLOR_TARGET_TABLE) == static_cast<size_t>(ColorTargetParam::Count), "ColorTargetParamのID数と実値の総数が合いません\n");
@@ -585,7 +593,11 @@ ComPtr<ID3D12PipelineState> PipelineFactory::BuildGraphicsPipeline(ID3D12Device*
 	// RenderTarget関連
 	const ColorTargetEntry& colorTarget{ COLOR_TARGET_TABLE[colorTargetID] };
 	nativeDesc.NumRenderTargets = colorTarget.count;
-	nativeDesc.RTVFormats[0] = colorTarget.format;
+	// 描画先の枚数分だけ、同じ添え字でformatを渡す(使わない添え字はUNKNOWNのまま)
+	for (UINT i = 0; i < colorTarget.count; i++)
+	{
+		nativeDesc.RTVFormats[i] = colorTarget.formats[i];
+	}
 
 	// MSAAなし
 	nativeDesc.SampleDesc.Count = 1;
