@@ -84,7 +84,7 @@ public:
 	ModelHandle LoadModel(const char* _filePath);
 
 	// 指定サイズのオフスクリーン描画先を作成する
-	RTHandle CreateRenderTarget(UINT _width, UINT _height);
+	RTHandle CreateRenderTarget(UINT _width, UINT _height, DXGI_FORMAT _format);
 
 	// StructuredBufferを作成して台帳へ記録する(初期データ無しならnullptrと0にする)
 	GPUBufferHandle CreateGPUBuffer(const GPUBufferDesc& _desc, const void* _initialData = nullptr, std::size_t _initialDataSize = 0);

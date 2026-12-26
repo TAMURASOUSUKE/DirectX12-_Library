@@ -25,7 +25,7 @@ bool GraphicsSystem::Setup(GraphicsDevice* _device, GraphicsResourceManager* _re
 	}
 
 	// ポインタ、サイズ設定済み、SceneRTHandle作成失敗という中途半端な状態を作らないように一時変数を使って対応
-	const RTHandle temporarySceneRT{ _resourceManager->CreateRenderTarget(static_cast<UINT>(_clientWidth), static_cast<UINT>(_clientHeight)) };
+	const RTHandle temporarySceneRT{ _resourceManager->CreateRenderTarget(static_cast<UINT>(_clientWidth), static_cast<UINT>(_clientHeight), DXGI_FORMAT_R8G8B8A8_UNORM_SRGB) };
 	if (!temporarySceneRT.IsValid())
 	{
 		DEBUG_LOG_ERROR("GraphicsSystem用SceneRTの作成に失敗しました\n");
@@ -124,7 +124,7 @@ bool GraphicsSystem::Resize(int _width, int _height)
 	if (screenSize.x == _width && screenSize.y == _height) return true;
 
 	// 旧SceneRTを残したまま、新しいSceneRTを作成する
-	const RTHandle temporarySceneRT{ resourceManager->CreateRenderTarget(static_cast<UINT>(_width), static_cast<UINT>(_height)) };
+	const RTHandle temporarySceneRT{ resourceManager->CreateRenderTarget(static_cast<UINT>(_width), static_cast<UINT>(_height), DXGI_FORMAT_R8G8B8A8_UNORM_SRGB) };
 	if (!temporarySceneRT.IsValid())
 	{
 		DEBUG_LOG_ERROR("リサイズ用SceneRTの作成に失敗しました\n");

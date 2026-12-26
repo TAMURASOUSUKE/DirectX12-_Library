@@ -1486,7 +1486,7 @@ ModelHandle GraphicsResourceManager::LoadModel(const char* _filePath)
 }
 
 
-RTHandle GraphicsResourceManager::CreateRenderTarget(UINT _width, UINT _height)
+RTHandle GraphicsResourceManager::CreateRenderTarget(UINT _width, UINT _height, DXGI_FORMAT _format)
 {
 	// 満杯ガードを入れる
 	if (renderTargetFreeList.empty() && rtSlots.size() >= MAX_RENDER_TARGET_COUNT)
@@ -1502,6 +1502,12 @@ RTHandle GraphicsResourceManager::CreateRenderTarget(UINT _width, UINT _height)
 		return RTHandle{};
 	}
 
+	if (_format == DXGI_FORMAT_UNKNOWN)
+	{
+		DEBUG_LOG_ERROR("UNKNOWNがformatとして渡されました\n");
+		return RTHandle{};
+	}
+
 	D3D12_HEAP_PROPERTIES heapProperties{};
 	heapProperties.Type = D3D12_HEAP_TYPE_DEFAULT;
 
@@ -1511,7 +1517,7 @@ RTHandle GraphicsResourceManager::CreateRenderTarget(UINT _width, UINT _height)
 	resourceDesc.Height = _height; // 縦幅
 	resourceDesc.DepthOrArraySize = 1; // 深度または配列数
 	resourceDesc.MipLevels = 1; // ミップマップのレベル数
-	resourceDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; // 画素フォーマット
+	resourceDesc.Format = _format; // 画素フォーマット
 	resourceDesc.SampleDesc.Count = 1; // マルチサンプル数いったんMSAAを使用しない
 	resourceDesc.SampleDesc.Quality = 0; // マルチサンプルの品質MSAAが無効なので0
 	resourceDesc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN; // メモリ上のデータ配列pattern
@@ -1523,7 +1529,7 @@ RTHandle GraphicsResourceManager::CreateRenderTarget(UINT _width, UINT _height)
 
 	// 最適化クリア値を指定する
 	D3D12_CLEAR_VALUE optimizedClearValue{};
-	optimizedClearValue.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; // 作成するresourceとRTVのformatに合わせsる
+	optimizedClearValue.Format = _format; // 作成するresourceとRTVのformatに合わせsる
 	// 普段ClearRenderTargetViewへ渡す色(黒をデフォルトとする)
 	optimizedClearValue.Color[0] = 0.0f;
 	optimizedClearValue.Color[1] = 0.0f;
@@ -1554,7 +1560,7 @@ RTHandle GraphicsResourceManager::CreateRenderTarget(UINT _width, UINT _height)
 
 	// RTVの作成
 	D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
-	rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+	rtvDesc.Format = _format;
 	rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
 	rtvDesc.Texture2D.MipSlice = 0;
 	rtvDesc.Texture2D.PlaneSlice = 0;
@@ -1562,7 +1568,7 @@ RTHandle GraphicsResourceManager::CreateRenderTarget(UINT _width, UINT _height)
 
 	// SRVの作成
 	D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
-	srvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+	srvDesc.Format = _format;
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
 	srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 	srvDesc.Texture2D.MipLevels = 1;
