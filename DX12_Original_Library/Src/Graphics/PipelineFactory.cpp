@@ -352,9 +352,9 @@ namespace
 		// None
 		{DEPTH_NONE, DXGI_FORMAT_UNKNOWN},
 		// ReadWrite
-		{DEPTH_READ_WRITE, DXGI_FORMAT_D24_UNORM_S8_UINT},
+		{ DEPTH_READ_WRITE, DXGI_FORMAT_D32_FLOAT },
 		// ReadOnly
-		{DEPTH_READ_ONLY, DXGI_FORMAT_D24_UNORM_S8_UINT},
+		{DEPTH_READ_ONLY, DXGI_FORMAT_D32_FLOAT },
 		// ShadowWrite
 		{DEPTH_READ_WRITE, DXGI_FORMAT_D32_FLOAT},
 	};
@@ -592,7 +592,6 @@ ComPtr<ID3D12PipelineState> PipelineFactory::BuildGraphicsPipeline(ID3D12Device*
 	nativeDesc.HS = _hs;
 	nativeDesc.DS = _ds;
 	nativeDesc.GS = _gs;
-
 
 	// InputLayoutはTableを使う
 	const LayoutEntry& layout{ LAYOUT_TABLE[layoutID] };

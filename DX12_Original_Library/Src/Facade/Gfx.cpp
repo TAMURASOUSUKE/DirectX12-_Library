@@ -597,10 +597,10 @@ void GfxInternal::BeginFrame()
 		currentRTV = GetFinalOutputRTV();
 	}
 
-	// 深度バッファとステンシルバッファをクリアする
+	// 深度バッファをクリアする
 	cmdList->ClearDepthStencilView(
 		dsv, // DSVハンドル
-		D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, // 深度バッファとステンシルバッファ両方クリア
+		D3D12_CLEAR_FLAG_DEPTH, // 深度バッファクリア
 		1.0f, // 深度クリア値(最も遠くから)
 		0, // 全体クリア
 		0, // 全体クリア

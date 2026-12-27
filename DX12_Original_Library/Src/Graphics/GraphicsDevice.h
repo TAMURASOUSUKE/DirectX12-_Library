@@ -75,7 +75,7 @@ private:
 	// SwapChainからBackBufferを取得してRTVを作成する
 	bool CreateBackBufferView();
 	//　指定サイズの深度バッファを作る
-	bool CreateDepthStencilBuffer(UINT _width, UINT _height);
+	bool CreateDepthStencilBuffer(UINT _width, UINT _height, DXGI_FORMAT _format);
 
 private:
 	bool isVSyncEnabled{ true }; // デフォルトは垂直同期を有効にする

@@ -93,7 +93,7 @@ void GraphicsDevice::Setup(HWND _hwnd, int _width, int _height)
 	// backbuffer取得からRTVの作成
 	if (!CreateBackBufferView()) return;
 	// 深度バッファの作成
-	if (!CreateDepthStencilBuffer(static_cast<UINT>(_width), static_cast<UINT>(_height))) return;
+	if (!CreateDepthStencilBuffer(static_cast<UINT>(_width), static_cast<UINT>(_height), DXGI_FORMAT_D32_FLOAT)) return;
 
 	// コマンドアロケーターとコマンドリストを作る
 	for (int i = 0; i < FRAME_BUFFER_COUNT; i++)
@@ -322,7 +322,7 @@ bool GraphicsDevice::Resize(UINT _width, UINT _height)
 
 	currentFrameIndex = swapChain->GetCurrentBackBufferIndex();
 	if (!CreateBackBufferView()) return false; // BackBufferViewの作成
-	if (!CreateDepthStencilBuffer(_width, _height)) return false; // 深度バッファの作成
+	if (!CreateDepthStencilBuffer(_width, _height, DXGI_FORMAT_D32_FLOAT)) return false; // 深度バッファの作成
 	return true;
 }
 
@@ -563,7 +563,7 @@ bool GraphicsDevice::CreateBackBufferView()
 	return true;
 }
 
-bool GraphicsDevice::CreateDepthStencilBuffer(UINT _width, UINT _height)
+bool GraphicsDevice::CreateDepthStencilBuffer(UINT _width, UINT _height, DXGI_FORMAT _format)
 {
 	HRESULT result{};
 	if (!dsvHeap) // Resize時に作り直さなくていいようにする
@@ -588,7 +588,7 @@ bool GraphicsDevice::CreateDepthStencilBuffer(UINT _width, UINT _height)
 	dsvResourceDesc.Width = _width;
 	dsvResourceDesc.Height = _height;
 	dsvResourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-	dsvResourceDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT; // 深度24bitステンシル8bit
+	dsvResourceDesc.Format = DXGI_FORMAT_R32_TYPELESS; // リソースは指定しない
 	dsvResourceDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL; // 深度バッファとして使う
 	dsvResourceDesc.DepthOrArraySize = 1;
 	dsvResourceDesc.MipLevels = 1;
@@ -596,7 +596,7 @@ bool GraphicsDevice::CreateDepthStencilBuffer(UINT _width, UINT _height)
 
 	// 深度クリアのための設定
 	D3D12_CLEAR_VALUE dsvClearValue{};
-	dsvClearValue.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+	dsvClearValue.Format = _format;
 	dsvClearValue.DepthStencil.Depth = 1.0f;
 	dsvClearValue.DepthStencil.Stencil = 0;
 
@@ -606,7 +606,12 @@ bool GraphicsDevice::CreateDepthStencilBuffer(UINT _width, UINT _height)
 
 	// 深度バッファ用ヒープの先頭ハンドルを取得
 	D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle{ dsvHeap->GetCPUDescriptorHandleForHeapStart() };
-	device->CreateDepthStencilView(dsvResource.Get(), nullptr, dsvHandle);
+	D3D12_DEPTH_STENCIL_VIEW_DESC depthStencilViewDesc{};
+	depthStencilViewDesc.Format = _format;
+	depthStencilViewDesc.Flags = D3D12_DSV_FLAG_NONE;
+	depthStencilViewDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
+	depthStencilViewDesc.Texture2D.MipSlice = 0;
+	device->CreateDepthStencilView(dsvResource.Get(), &depthStencilViewDesc, dsvHandle);
 
 	return true;
 }
