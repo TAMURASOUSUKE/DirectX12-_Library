@@ -48,7 +48,7 @@ bool DebugTexturePreview::Draw(ID3D12GraphicsCommandList* _cmd, const ShaderSyst
 
 	_cmd->OMSetRenderTargets(1, &_rtv, false, nullptr);
 
-	D3D12_VIEWPORT viewport{ static_cast<float>(_rect.left), static_cast<float>(_rect.top), static_cast<float>(width), static_cast<float>(height) };
+	D3D12_VIEWPORT viewport{ static_cast<float>(_rect.left), static_cast<float>(_rect.top), static_cast<float>(width), static_cast<float>(height), 0.0f, 1.0f };
 	_cmd->RSSetViewports(1, &viewport);
 	_cmd->RSSetScissorRects(1, &_rect);
 
