@@ -1,6 +1,7 @@
 #pragma once
 #include "../Core/Handle/RTHandle.h"
 #include "../Math/Vector/Vector2Int.h"
+#include "SceneDepth.h"
 
 // ポインタとして保持するだけなので前方宣言
 class GraphicsDevice;
@@ -35,6 +36,8 @@ public:
 	Vector2Int GetVirtualSize() const { return virtualSize; }
 	// Scene全体を描く内部RenderTarget
 	RTHandle GetSceneRenderTarget() const { return sceneRenderTarget; }
+	// Scene全体で使う深度
+	SceneDepth& GetSceneDepth() { return sceneDepth; }
 
 private:
 	// Backbuffer・Depth・SceneRT・Cameraをまとめて変更する
@@ -47,6 +50,7 @@ private:
 	CameraSystem* cameraSystem{ nullptr }; // カメラを制御するシステム
 
 	RTHandle sceneRenderTarget{}; // GraphicsSystemが所有するサイズ依存リソース
+	SceneDepth sceneDepth{}; // SceneRTと同じサイズの深度
 
 	Vector2Int screenSize{ Vector2Int::Zero }; // 実際のスクリーンサイズ
 	Vector2Int virtualSize{ Vector2Int::Zero }; // 仮想サイズ

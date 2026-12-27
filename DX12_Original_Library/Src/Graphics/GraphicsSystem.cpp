@@ -39,6 +39,14 @@ bool GraphicsSystem::Setup(GraphicsDevice* _device, GraphicsResourceManager* _re
 		return false;
 	}
 
+	// SceneRTと同じサイズの深度を作る
+	if (!sceneDepth.Setup(_device->GetDevice(), static_cast<UINT>(_clientWidth), static_cast<UINT>(_clientHeight)))
+	{
+		DEBUG_LOG_ERROR("GraphicsSystem用の深度の作成に失敗しました\n");
+		_resourceManager->Unload(temporarySceneRT);
+		return false;
+	}
+
 	// 全処理が成功しているので状態を確定する
 	device = _device;
 	resourceManager = _resourceManager;
@@ -58,6 +66,7 @@ void GraphicsSystem::Shutdown()
 	// ResourceManagerがまだ生存している内に返却する
 	if (resourceManager && sceneRenderTarget.IsValid()) resourceManager->Unload(sceneRenderTarget);
 
+	sceneDepth.Shutdown();
 	sceneRenderTarget = {};
 	screenSize = Vector2Int::Zero;
 	virtualSize = Vector2Int::Zero;
@@ -148,10 +157,20 @@ bool GraphicsSystem::Resize(int _width, int _height)
 		return false;
 	}
 
-	// SwapChain・BackBuffer・DepthBufferを更新
+	// SwapChain・BackBufferを更新(この中でGPUの使用完了を待つ)
 	if (!device->Resize(static_cast<UINT>(_width), static_cast<UINT>(_height)))
 	{
 		DEBUG_LOG_ERROR("GraphicsDeviceのリサイズに失敗しました\n");
+		// カメラの比率を戻す
+		if (!cameraSystem->SetAspectRatio(prevAspectRatio)) DEBUG_LOG_ERROR("カメラのアスペクト比を元に戻せませんでした\n");
+		resourceManager->Unload(temporarySceneRT);
+		return false;
+	}
+
+	// GPUの使用が終わっているので、同じDescriptorを新しい深度へ書き直せる
+	if (!sceneDepth.Resize(static_cast<UINT>(_width), static_cast<UINT>(_height)))
+	{
+		DEBUG_LOG_ERROR("深度のリサイズに失敗しました\n");
 		// カメラの比率を戻す
 		if (!cameraSystem->SetAspectRatio(prevAspectRatio)) DEBUG_LOG_ERROR("カメラのアスペクト比を元に戻せませんでした\n");
 		resourceManager->Unload(temporarySceneRT);

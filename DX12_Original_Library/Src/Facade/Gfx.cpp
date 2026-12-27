@@ -269,7 +269,7 @@ namespace {
 				return false;
 			}
 
-			const D3D12_CPU_DESCRIPTOR_HANDLE dsv{ GraphicsDevice::Instance().GetDSV() };
+			const D3D12_CPU_DESCRIPTOR_HANDLE dsv{ graphicsSystem.GetSceneDepth().GetDSV() };
 
 			// 通常描画では色と深度の両方を使用する
 			cmd->OMSetRenderTargets(1, &currentRTV, FALSE, &dsv);
@@ -582,7 +582,6 @@ void GfxInternal::BeginFrame()
 	vfxPlaySystem.ClearDispatchRequests();
 
 	auto cmdList{ GraphicsDevice::Instance().GetCommandList() }; // コマンドリスト
-	auto dsv{ GraphicsDevice::Instance().GetDSV() };
 	RenderTargetData* sceneRT{ GraphicsResourceManager::Instance().Lookup(graphicsSystem.GetSceneRenderTarget()) }; // 内部ハンドルを分解した時のデータ
 	isSceneRenderTargetActive = false; // BeginFrameごとに使用状態を決め直す
 	if (sceneRT)
@@ -598,14 +597,7 @@ void GfxInternal::BeginFrame()
 	}
 
 	// 深度バッファをクリアする
-	cmdList->ClearDepthStencilView(
-		dsv, // DSVハンドル
-		D3D12_CLEAR_FLAG_DEPTH, // 深度バッファクリア
-		1.0f, // 深度クリア値(最も遠くから)
-		0, // 全体クリア
-		0, // 全体クリア
-		nullptr // 全体クリア
-	);
+	if (!graphicsSystem.GetSceneDepth().Clear(cmdList)) DEBUG_LOG_ERROR("深度のクリアに失敗しました\n");
 
 	if (!BindMainRenderState())
 	{
