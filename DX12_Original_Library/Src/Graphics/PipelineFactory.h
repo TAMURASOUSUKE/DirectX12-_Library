@@ -8,7 +8,7 @@ using Microsoft::WRL::ComPtr;
 namespace PipelineFactory
 {
 	// HLSLシェーダーをコンパイルする(ファイル名は日本語が含まれる可能性を考慮しワイド文字)
-	ComPtr<ID3DBlob> Compile(const wchar_t* _filePath, const char* _entryPoint, const char* _target);
+	ComPtr<ID3DBlob> Compile(const wchar_t* _filePath, const wchar_t* _entryPoint, const wchar_t* _target);
 
 	// コンパイル済みShaderとPSO設定からGraphicsPipelineを組み立てる
 	ComPtr<ID3D12PipelineState> BuildGraphicsPipeline(ID3D12Device* _device, ID3D12RootSignature* _rootSig, const GraphicsPipelineDesc& _desc,

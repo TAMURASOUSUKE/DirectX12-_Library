@@ -77,7 +77,7 @@ ShaderHandle Compute::LoadShader(const wchar_t* _filePath)
 		return ShaderHandle{};
 	}
 
-	ComPtr<ID3DBlob> blob{ PipelineFactory::Compile(_filePath, "main", "cs_5_1") };
+	ComPtr<ID3DBlob> blob{ PipelineFactory::Compile(_filePath, L"main", L"cs_6_0") };
 	if (!blob)
 	{
 		DEBUG_LOG_ERROR("Shaderのコンパイルに失敗しました\n");

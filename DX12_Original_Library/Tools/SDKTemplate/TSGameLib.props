@@ -62,4 +62,19 @@
 
   </Target>
 
+  <!--
+    実行時にHLSLをコンパイルするDXCのDLLを、リンク前に出力先へコピーする。
+    exeと同じフォルダに無いとゲームが起動しないため、配布時もexeと一緒に渡す。
+  -->
+  <Target Name="TSGameLibCopyDxcDll"
+          BeforeTargets="Link"
+          Condition="'$(Platform)' == 'x64'">
+
+    <Copy
+      SourceFiles="$(TSGameLibRoot)bin\x64\dxcompiler.dll;$(TSGameLibRoot)bin\x64\dxil.dll"
+      DestinationFolder="$(OutDir)"
+      SkipUnchangedFiles="true" />
+
+  </Target>
+
 </Project>

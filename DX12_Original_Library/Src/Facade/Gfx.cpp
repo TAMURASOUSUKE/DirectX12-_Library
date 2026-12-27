@@ -1151,27 +1151,27 @@ ShaderHandle Gfx::LoadShader(const wchar_t* _filePath, ShaderUsage _usage, Shade
 		return ShaderHandle{};
 	}
 
-	const char* target{ nullptr };
+	const wchar_t* target{ nullptr };
 	switch (_stage)
 	{
-		// registerSpaceを使用するためShaderModelは5_1にする
+		// DXCでコンパイルするためShaderModelは6_0にする
 	case ShaderStage::Vertex:
-		target = "vs_5_1";
+		target = L"vs_6_0";
 		break;
 	case ShaderStage::Pixel:
-		target = "ps_5_1";
+		target = L"ps_6_0";
 		break;
 	case ShaderStage::Hull:
-		target = "hs_5_1";
+		target = L"hs_6_0";
 		break;
 	case ShaderStage::Domain:
-		target = "ds_5_1";
+		target = L"ds_6_0";
 		break;
 	case ShaderStage::Geometry:
-		target = "gs_5_1";
+		target = L"gs_6_0";
 		break;
 	case ShaderStage::Compute:
-		target = "cs_5_1";
+		target = L"cs_6_0";
 		break;
 	default:
 		DEBUG_LOG_ERROR("不正なShaderカテゴリが渡されました\n");
@@ -1180,7 +1180,7 @@ ShaderHandle Gfx::LoadShader(const wchar_t* _filePath, ShaderUsage _usage, Shade
 	}
 	if (!target) return ShaderHandle{};
 
-	ComPtr<ID3DBlob> shaderBlob{ PipelineFactory::Compile(_filePath, "main", target) }; // Shaderに対応するtargetでコンパイルする
+	ComPtr<ID3DBlob> shaderBlob{ PipelineFactory::Compile(_filePath, L"main", target) }; // Shaderに対応するtargetでコンパイルする
 	if (!shaderBlob)
 	{
 		DEBUG_LOG_ERROR("Shaderの読み込みに失敗しました\n");

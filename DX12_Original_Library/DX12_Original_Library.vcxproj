@@ -219,7 +219,7 @@
   <ItemDefinitionGroup>
     <FxCompile>
       <!-- 全内蔵Shader共通設定 -->
-      <ShaderModel>5.0</ShaderModel>
+      <ShaderModel>6.0</ShaderModel>
       <EntryPointName>main</EntryPointName>
       <!-- HLSL名から生成ファイル名と変数名を自動生成する -->
       <HeaderFileOutput>$(IntDir)%(Filename)Bytecode.h</HeaderFileOutput>
@@ -703,4 +703,8 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <!-- テスト用プロジェクトのexeと同じ出力先へ、実行時に使うDXCのDLLをコピーする -->
+  <Target Name="CopyDxcDll" AfterTargets="Build" Condition="'$(Platform)' == 'x64'">
+    <Copy SourceFiles="$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxcompiler.dll;$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

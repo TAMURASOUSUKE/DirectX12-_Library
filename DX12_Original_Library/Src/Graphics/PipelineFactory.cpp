@@ -1,11 +1,12 @@
-#include <d3dcompiler.h>
+#include <Unknwn.h> // dxcapi.hがIUnknownを使うため先に読み込む
+#include <dxcapi.h>
 #include <vector>
 #include <array>
 #include "GraphicsInternalType.h"
 #include "../Debug/DebugLogs.h"
 #include "../Core/TextEncoding.h"
 #include "PipelineFactory.h"
-#pragma comment(lib, "d3dcompiler.lib")
+#pragma comment(lib, "dxcompiler.lib")
 
 // GraphicsInternalTypeに設定されているenumを実の値へと変換する
 namespace
@@ -383,63 +384,100 @@ namespace
 	static_assert(_countof(COLOR_TARGET_TABLE) == static_cast<size_t>(ColorTargetParam::Count), "ColorTargetParamのID数と実値の総数が合いません\n");
 }
 
-ComPtr<ID3DBlob> PipelineFactory::Compile(const wchar_t* _filePath, const char* _entryPoint, const char* _target)
+ComPtr<ID3DBlob> PipelineFactory::Compile(const wchar_t* _filePath, const wchar_t* _entryPoint, const wchar_t* _target)
 {
-	HRESULT result{}; // 作成結果を格納するオブジェクト
-	ComPtr<ID3DBlob> compiledShader{ nullptr }; // コンパイルされたシェーダーが格納される
-	ComPtr<ID3DBlob> errorBlob{ nullptr }; // エラーが起こった時の対処用
+	if (!_filePath || !_entryPoint || !_target)
+	{
+		DEBUG_LOG_ERROR("Shaderのファイルパス、エントリーポイント、ターゲットのいずれかがnullです\n");
+		return nullptr;
+	}
 
-	UINT compileFlags{ 0 }; // コンパイルする際のオプション
+	// ファイルの読み込みとincludeを担当するオブジェクト
+	ComPtr<IDxcUtils> utils{ nullptr };
+	HRESULT result{ DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&utils)) };
+	if (FAILED(result))
+	{
+		DEBUG_LOG_ERROR("DxcUtilsの作成に失敗しました\n");
+		return nullptr;
+	}
+
+	// コンパイラ本体
+	ComPtr<IDxcCompiler3> compiler{ nullptr };
+	result = DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&compiler));
+	if (FAILED(result))
+	{
+		DEBUG_LOG_ERROR("DxcCompilerの作成に失敗しました\n");
+		return nullptr;
+	}
+
+	// #includeを、書いたファイルからの相対パスで探せるようにする
+	ComPtr<IDxcIncludeHandler> includeHandler{ nullptr };
+	result = utils->CreateDefaultIncludeHandler(&includeHandler);
+	if (FAILED(result))
+	{
+		DEBUG_LOG_ERROR("DxcのIncludeHandlerの作成に失敗しました\n");
+		return nullptr;
+	}
+
+	// HLSLファイルを読み込む(文字コードはBOMから判定し、無ければUTF-8として扱う)
+	ComPtr<IDxcBlobEncoding> source{ nullptr };
+	result = utils->LoadFile(_filePath, nullptr, &source); // 文字コードを指定するとBOM付きファイルでヒープが壊れるため判定に任せる
+	if (FAILED(result))
+	{
+		DEBUG_LOG_ERROR("Shaderファイルを読み込めません : filePath = {}\n", TextEncoding::ToUtf8(_filePath));
+		return nullptr;
+	}
+
+	BOOL isEncodingKnown{ FALSE };
+	UINT32 codePage{ DXC_CP_UTF8 };
+	result = source->GetEncoding(&isEncodingKnown, &codePage);
+	if (FAILED(result) || !isEncodingKnown) codePage = DXC_CP_UTF8;
+
+	const DxcBuffer sourceBuffer{ source->GetBufferPointer(), source->GetBufferSize(), codePage };
+
+	// コンパイルする際のオプション(先頭のファイル名はエラー表示とincludeの基準に使われる)
+	std::vector<LPCWSTR> arguments{ _filePath, L"-E", _entryPoint, L"-T", _target };
 
 	// デバッグ時はデバッグ用のオプションにする
 #ifdef _DEBUG
-	compileFlags |= D3DCOMPILE_DEBUG; // デバッグ用のフラグ
-	compileFlags |= D3DCOMPILE_SKIP_OPTIMIZATION; // シェーダーの最適化を行わない
+	arguments.push_back(DXC_ARG_DEBUG); // デバッグ情報を作る
+	arguments.push_back(L"-Qembed_debug"); // デバッグ情報をShaderの中に埋め込む
+	arguments.push_back(DXC_ARG_SKIP_OPTIMIZATIONS); // シェーダーの最適化を行わない
 #endif // _DEBUG
 
 	// コンパイル処理
-	result = D3DCompileFromFile(
-		_filePath, // ファイルパス
-		nullptr, // マクロオブジェクト
-		D3D_COMPILE_STANDARD_FILE_INCLUDE, // インクルードオブジェクト(includeを使えるようにする)
-		_entryPoint, // エントリーポイント
-		_target, // ターゲット(vs,psなど)
-		compileFlags, // コンパイルオプション
-		0, // エフェクトコンパイルオプション
-		&compiledShader, // 格納するためのポインタのアドレス
-		&errorBlob // エラー用のポインタのアドレス
-	);
-
-	// 失敗したときの処理
+	ComPtr<IDxcResult> compileResult{ nullptr };
+	result = compiler->Compile(&sourceBuffer, arguments.data(), static_cast<UINT32>(arguments.size()), includeHandler.Get(), IID_PPV_ARGS(&compileResult));
 	if (FAILED(result))
 	{
-		// ファイル名が見当たらない時の処理
-		if (result == HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND))
-		{
-			if (!_filePath)
-			{
-				DEBUG_LOG_ERROR("Shaderのファイルパスがnullです\n");
-				return nullptr;
-			}
-			DEBUG_LOG_ERROR("ファイルが見つかりません : filePath = {}\n", TextEncoding::ToUtf8(_filePath));
-			return nullptr;
-		}
+		DEBUG_LOG_ERROR("Shaderのコンパイル処理を呼び出せませんでした\n");
+		return nullptr;
+	}
 
-		// エラー時はerrorBolbにメッセージが入るため取り出す
-		if (errorBlob)
+	// Compileの戻り値は呼び出しの成否だけなので、HLSLの成否は結果から取り出す
+	HRESULT status{ E_FAIL };
+	result = compileResult->GetStatus(&status);
+	if (FAILED(result) || FAILED(status))
+	{
+		ComPtr<IDxcBlobUtf8> errors{ nullptr };
+		if (SUCCEEDED(compileResult->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&errors), nullptr)) && errors && errors->GetStringLength() > 0)
 		{
-			const char* errorMessage{ static_cast<const char*>(errorBlob->GetBufferPointer()) }; // バッファの先頭アドレスを取得し文字列に変換する
-			std::string errorStr{}; // エラー文字列格納用
-			errorStr.assign(errorMessage, errorBlob->GetBufferSize()); // 先頭から文字列のサイズ分だけ再代入する
-			errorStr += "\n"; // 改行
-			DEBUG_LOG_ERROR("{}", errorStr.c_str()); // char型を取り出し出力
+			DEBUG_LOG_ERROR("{}\n", errors->GetStringPointer());
 		}
 		else
 		{
-			// コンパイルに失敗したメッセージを出力
 			DEBUG_LOG_ERROR("Shaderをコンパイルできませんでした\n");
 		}
-		return nullptr; // 失敗ならnullを返す
+		return nullptr;
+	}
+
+	// IDxcBlobとID3DBlobは同じIIDを持つため、呼び出し側の型を変えずに受け取れる
+	ComPtr<ID3DBlob> compiledShader{ nullptr };
+	result = compileResult->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&compiledShader), nullptr);
+	if (FAILED(result) || !compiledShader)
+	{
+		DEBUG_LOG_ERROR("コンパイル済みShaderを取り出せませんでした\n");
+		return nullptr;
 	}
 
 	return compiledShader; // コンパイルされたShaderのオブジェクトを返す
