@@ -91,6 +91,9 @@
     <Filter Include="Src\Param">
       <UniqueIdentifier>{7ac28853-7ac4-4a44-93ae-b54b0cbd444f}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Src\Graphics\DrawDebug">
+      <UniqueIdentifier>{3e6efd2a-fe26-46e7-b751-08def8129635}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Src\Navigation\NavAvoidance.h">
@@ -762,6 +765,9 @@
     <ClInclude Include="Src\Graphics\SceneDepth.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Graphics\DrawDebug\DebugTexturePreview.h">
+      <Filter>Src\Graphics\DrawDebug</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Navigation\NavAvoidance.cpp">
@@ -1177,6 +1183,9 @@
     </ClCompile>
     <ClCompile Include="Src\Graphics\SceneDepth.cpp">
       <Filter>Src\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Graphics\DrawDebug\DebugTexturePreview.cpp">
+      <Filter>Src\Graphics\DrawDebug</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
