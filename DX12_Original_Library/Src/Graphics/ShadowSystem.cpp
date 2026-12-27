@@ -340,7 +340,7 @@ bool ShadowSystem::TransitionResource(ID3D12GraphicsCommandList* _commandList, D
 {
 	if (!_commandList || !shadowMap)
 	{
-		DEBUG_LOG_ERROR("ShadowMapのResourceStateを変更できません CommandListまたはShadowMapが向こうです\n");
+		DEBUG_LOG_ERROR("ShadowMapのResourceStateを変更できません CommandListまたはShadowMapが無効です\n");
 		return false;
 	}
 	// すでに目的のStateならBarrierを発行しない

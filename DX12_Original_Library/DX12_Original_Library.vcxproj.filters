@@ -759,6 +759,9 @@
     <ClInclude Include="Src\Debug\FrameDebugProfiler.h">
       <Filter>Src\Debug</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Graphics\SceneDepth.h">
+      <Filter>Src\Graphics</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Navigation\NavAvoidance.cpp">
@@ -1171,6 +1174,9 @@
     </ClCompile>
     <ClCompile Include="Src\Debug\FrameDebugProfiler.cpp">
       <Filter>Src\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Graphics\SceneDepth.cpp">
+      <Filter>Src\Graphics</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
