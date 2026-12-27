@@ -8,6 +8,7 @@
 #include "../External/cgltf.h"
 #include "../Debug/DebugLogs.h"
 #include "../Graphics/GraphicsMetrics.h"
+#include "../Graphics/DrawDebug/DebugTexturePreview.h"
 #include "../Graphics/GraphicsDevice.h"
 #include "../Graphics/DescriptorManager.h"
 #include "../Graphics/ShaderSystem.h"
@@ -146,6 +147,8 @@ namespace {
 #ifdef _DEBUG
 	// ShadowMapの画面表示を切り替える デバッグ用フラグ
 	constexpr bool ENABLE_SHADOW_MAP_DEBUG_PREVIEW{ false };
+	// 画面用の深度の表示を切り替える デバッグ用フラグ
+	constexpr bool ENABLE_SCENE_DEPTH_DEBUG_PREVIEW{ false };
 #endif
 
 	namespace 
@@ -285,52 +288,6 @@ namespace {
 
 			return true;
 		}
-
-#ifdef _DEBUG
-
-		// ShadowMapのR成分を画面左上へ表示する確認用描画
-		bool DrawShadowMapDebug()
-		{
-			if (!shadowSystem.IsReady()) return false;
-
-			auto* cmd{ GraphicsDevice::Instance().GetCommandList() };
-			if (!cmd) return false;
-
-			ID3D12PipelineState* pipeline{ shaderSystem.GetPipeline(PipelineID::PostEffect) };
-			ID3D12RootSignature* rootSignature{ shaderSystem.GetRootSignature(RootSigID::PostEffect) };
-
-			if (!pipeline || !rootSignature) return false;
-
-			const Vector2Int screenSize{ graphicsSystem.GetScreenSize() };
-
-			// 画面の約30%を確認領域として使用する
-			const float previewSize{ static_cast<float>((std::min)(screenSize.x, screenSize.y)) * 0.3f };
-			constexpr float PREVIEW_MARGIN{ 16.0f };
-			const D3D12_VIEWPORT viewport{ PREVIEW_MARGIN, PREVIEW_MARGIN, previewSize, previewSize, 0.0f, 1.0f };
-
-			const D3D12_RECT scissorRect{ static_cast<LONG>(PREVIEW_MARGIN), static_cast<LONG>(PREVIEW_MARGIN), static_cast<LONG>(PREVIEW_MARGIN + previewSize), static_cast<LONG>(PREVIEW_MARGIN + previewSize) };
-
-			cmd->RSSetViewports(1, &viewport);
-			cmd->RSSetScissorRects(1, &scissorRect);
-
-			cmd->SetGraphicsRootSignature(rootSignature);
-			cmd->SetPipelineState(pipeline);
-
-			// ShadowMapはSRVなのでGPU可視DescriptorHeapが必要
-			DescriptorManager::Instance().SetDiscriptor(cmd);
-
-			// PostEffectのRootParameter[0]はt0
-			cmd->SetGraphicsRootDescriptorTable(0, shadowSystem.GetSRV());
-			cmd->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-			// PostEffectVSがSV_VertexIDからフルスクリーン三角形を作る
-			GraphicsMetrics::RecordDrawCall(GraphicsPass::DebugPreview);
-			cmd->DrawInstanced(3, 1, 0, 0);
-
-			// Debug表示で変更したViewportとScissorを通常サイズへ戻す
-			return BindMainRenderState();
-		}
-
-#endif
 
 		// Gfx内のメンバの掃除
 		void ShutdownGfxOwnedResources()
@@ -719,21 +676,6 @@ void GfxInternal::EndFrame()
 		EndGPUTimingPass(GraphicsPass::Shape2D, gpuTimingStarted); // 計測終了
 	}
 
-#ifdef  _DEBUG
-	{
-		if (ENABLE_SHADOW_MAP_DEBUG_PREVIEW)
-		{
-			const bool gpuTimingStarted{ BeginGPUTimingPass(GraphicsPass::DebugPreview) };
-			{
-				GPU_MARKER("ShadowMap Debug Preview");
-				if (!DrawShadowMapDebug()) DEBUG_LOG_ERROR("ShadowMapのDebug表示に失敗しました\n");
-			}
-			EndGPUTimingPass(GraphicsPass::DebugPreview,gpuTimingStarted);
-		}
-	}
-#endif //  _DEBUG
-
-
 	auto* cmd{ GraphicsDevice::Instance().GetCommandList() };
 
 	// このフレームでオフスクリーンが使われていたら
@@ -841,6 +783,37 @@ void GfxInternal::EndFrame()
 			DEBUG_LOG_ERROR("EndFrameでシーンRTを取得できないためポストエフェクトをスキップします\n");
 		}
 	}
+
+#ifdef _DEBUG
+	// 加工前の値を見るためPostEffectの後に映す
+	if constexpr (ENABLE_SHADOW_MAP_DEBUG_PREVIEW || ENABLE_SCENE_DEPTH_DEBUG_PREVIEW)
+	{
+		GPU_MARKER("Debug Preview");
+		const bool gpuTimingStarted{ BeginGPUTimingPass(GraphicsPass::DebugPreview) };
+		const D3D12_CPU_DESCRIPTOR_HANDLE previewRTV{ GetFinalOutputRTV() };
+		const Vector2Int screenSize{ graphicsSystem.GetScreenSize() };
+		constexpr LONG PREVIEW_MARGIN{ 16 };
+		const LONG previewHeight{ static_cast<LONG>((std::min)(screenSize.x, screenSize.y)) * 3 / 10 }; // 画面の約30%を使う
+		LONG left{ PREVIEW_MARGIN }; // 左から順に並べる
+
+		if (ENABLE_SHADOW_MAP_DEBUG_PREVIEW && shadowSystem.IsReady())
+		{
+			const D3D12_RECT area{ left, PREVIEW_MARGIN, left + previewHeight, PREVIEW_MARGIN + previewHeight };
+			if (!DebugTexturePreview::Draw(cmd, shaderSystem, previewRTV, shadowSystem.GetSRV(), area)) DEBUG_LOG_ERROR("ShadowMapのDebug表示に失敗しました\n");
+			left = area.right + PREVIEW_MARGIN;
+		}
+		if (ENABLE_SCENE_DEPTH_DEBUG_PREVIEW)
+		{
+			// DSVが付いたままだと読めないので外してから遷移する
+			cmd->OMSetRenderTargets(1, &previewRTV, FALSE, nullptr);
+			SceneDepth& sceneDepth{ graphicsSystem.GetSceneDepth() };
+			const LONG previewWidth{ previewHeight * screenSize.x / screenSize.y }; // 画面と同じ縦横比にする
+			const D3D12_RECT area{ left, PREVIEW_MARGIN, left + previewWidth, PREVIEW_MARGIN + previewHeight };
+			if (!sceneDepth.TransitionToRead(cmd) || !DebugTexturePreview::Draw(cmd, shaderSystem, previewRTV, sceneDepth.GetSRV(), area)) DEBUG_LOG_ERROR("深度のDebug表示に失敗しました\n");
+		}
+		EndGPUTimingPass(GraphicsPass::DebugPreview, gpuTimingStarted);
+	}
+#endif
 
 	// 開発用の画面はポストエフェクトがかからないように最後に描く
 	if (onOverlayDraw) onOverlayDraw();
