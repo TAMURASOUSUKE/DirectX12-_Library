@@ -1222,6 +1222,8 @@ ModelHandle GraphicsResourceManager::LoadModel(const char* _filePath)
 		Mat4x4 zFlip{ Mat4x4::MakeScaling(Vector3{1.0f, 1.0f, -1.0f}) };
 		Mat4x4 finalMat{ nodeMat * zFlip };
 
+		const Mat4x4 normalMat{ Mat4x4::MakeTransposed(finalMat.MakeAffineInverse()) }; // 法線用の逆転置行列(非均一スケールでも面に垂直なまま移せる)
+
 		// このnodeがさすmeshのprimitiveを処理する
 		const cgltf_mesh& mesh{ *node->mesh };
 		for (cgltf_size j = 0; j < mesh.primitives_count; j++)
@@ -1285,10 +1287,11 @@ ModelHandle GraphicsResourceManager::LoadModel(const char* _filePath)
 				// とりあえずnormalは今は生のまま読む
 				cgltf_accessor_read_float(normalAccessor, k, verticesData[k].normal, 3);
 
-				// Boneへ付けるmeshは位置と同じ変換で法線の向きも移す
-				if (isAttachedToBone)
+				// 頂点を焼き込むmeshは位置に合わせて法線の向きも移す スキンのmeshはVSでBoneの行列を掛けるのでそのまま残す
+				if (isAttachedToBone || data->skins_count == 0)
 				{
-					Vector3 normal{ attachMatrix.TransformDirection(Vector3{ verticesData[k].normal[0], verticesData[k].normal[1], verticesData[k].normal[2] }) };
+					const Mat4x4& directionMat{ isAttachedToBone ? attachMatrix : normalMat }; // Boneへ付けるmeshは位置と同じ変換を使う
+					Vector3 normal{ directionMat.TransformDirection(Vector3{ verticesData[k].normal[0], verticesData[k].normal[1], verticesData[k].normal[2] }) };
 					normal.Normalize();
 					verticesData[k].normal[0] = normal.x;
 					verticesData[k].normal[1] = normal.y;
