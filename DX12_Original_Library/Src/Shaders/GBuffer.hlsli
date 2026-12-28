@@ -11,6 +11,7 @@ struct GBufferOutput
 {
 	float4 baseColorMetallic : SV_Target0; // 一枚目 : 色とmetallic
 	float4 normalRoughness : SV_Target1; // 二枚目 : 法線とラフネス
+	float4 emissive : SV_Target2; // 画面の色へ直接書く発光色
 };
 
 // 下半分の折り返し オクタヘドラルのエンコードとデコード関数で同じ式を使うので抜き出す
@@ -48,11 +49,12 @@ float3 DecodeOctahedral(float2 _encoded)
 }
 
 // 要素を出力構造体につめて返す関数
-GBufferOutput PackGBuffer(float3 _baseColor, float _metallic, float3 _normal, float _roughness, uint _shaderModelID)
+GBufferOutput PackGBuffer(float3 _baseColor, float _metallic, float3 _normal, float _roughness, uint _shaderModelID, float3 _emissive = 0.0f)
 {
 	GBufferOutput output;
 	output.baseColorMetallic = float4(_baseColor, _metallic);
 	output.normalRoughness = float4(EncodeOctahedral(_normal), _roughness, _shaderModelID * rcp(3.0f)); // 2bitなので0~3を0~1へ
+	output.emissive = float4(_emissive, 1.0f); // 光らない物は0で背景を消し、後のライティングで足す
 	return output;
 }
 
