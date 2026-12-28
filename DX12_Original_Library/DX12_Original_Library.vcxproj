@@ -229,6 +229,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Src\Graphics\DrawDebug\DebugTexturePreview.h" />
+    <ClInclude Include="Src\Graphics\GBuffer.h" />
     <ClInclude Include="Src\Graphics\SceneDepth.h" />
     <ClInclude Include="Src\Navigation\NavAvoidance.h" />
     <ClInclude Include="Src\Navigation\NavLinkFinder.h" />
@@ -460,6 +461,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Graphics\DrawDebug\DebugTexturePreview.cpp" />
+    <ClCompile Include="Src\Graphics\GBuffer.cpp" />
     <ClCompile Include="Src\Graphics\SceneDepth.cpp" />
     <ClCompile Include="Src\Navigation\NavAvoidance.cpp" />
     <ClCompile Include="Src\Navigation\NavLinkFinder.cpp" />

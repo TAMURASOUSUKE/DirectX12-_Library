@@ -47,6 +47,6 @@ private:
 	ComPtr<ID3D12Resource> resource{ nullptr }; // 深度作成に使うリソース
 	DescriptorHandle srvHandle{}; // SRV用ハンドル
 	DescriptorHandle dsvHandle{}; // SDV用ハンドル
-	D3D12_RESOURCE_STATES currentState{ D3D12_RESOURCE_STATES::D3D12_RESOURCE_STATE_DEPTH_WRITE }; // 現在のリソースの状態
+	D3D12_RESOURCE_STATES currentState{ D3D12_RESOURCE_STATE_DEPTH_WRITE }; // 現在のリソースの状態
 	bool isInitialized{ false }; // 初期化されているか
 };
