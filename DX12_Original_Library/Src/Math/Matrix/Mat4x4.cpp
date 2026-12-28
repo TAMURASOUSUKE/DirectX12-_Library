@@ -234,6 +234,21 @@ Mat4x4 Mat4x4::MakeAffineInverse() const
 	};
 }
 
+// 透視投影行列の逆行列を作成
+Mat4x4 Mat4x4::MakePerspectiveInverse() const
+{
+	const float depthScale{ rows[2].z }; // 深度に掛かっている倍率
+	const float depthOffset{ rows[3].z }; // 深度に足されている値
+
+	return Mat4x4
+	{
+		Vector4{1.0f / rows[0].x, 0.0f, 0.0f, 0.0f},
+		Vector4{0.0f, 1.0f / rows[1].y, 0.0f, 0.0f},
+		Vector4{0.0f, 0.0f, 0.0f, 1.0f / depthOffset},
+		Vector4{0.0f, 0.0f, 1.0f, -depthScale / depthOffset},
+	};
+}
+
 // 行列同士の乗算
 Mat4x4 Mat4x4::operator *(const Mat4x4& _other) const
 {
