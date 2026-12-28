@@ -25,6 +25,10 @@ public:
 	Vector3 GetCameraPosition() const { return currentCamera.transform.GetPosition(); }
 	// 現在設定されているカメラの向きの取得(Billboardでカメラの右・上の向きを作るために使う)
 	Quaternion GetCameraRotation() const { return currentCamera.transform.GetRotation(); }
+	// 現在設定されているカメラに映る一番近い距離の取得
+	float GetNearClip() const { return currentCamera.nearClip; }
+	// 現在設定されているカメラに映る一番遠い距離の取得
+	float GetFarClip() const { return currentCamera.farClip; }
 
 private:
 	// 現在のカメラ設定から行列を再計算する

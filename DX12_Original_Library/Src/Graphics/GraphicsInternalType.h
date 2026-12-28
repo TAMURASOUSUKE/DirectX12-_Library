@@ -47,6 +47,7 @@ enum class BuiltinShaderID : size_t
 	TerrainGBufferDS,
 	TerrainGBufferPS,
 	DeferredLightingPS,
+	RenderDebugPS,
 
 	Count,
 
@@ -82,6 +83,7 @@ enum class PipelineID
 	ModelGBufferDoubleSided, // モデルをGBufferへ両面描画
 	TerrainGBuffer, // TerrainをGBufferへ描画
 	DeferredLighting, // GBufferと深度から画面全体を照らす
+	RenderDebug, // 描画の途中の画像を見やすい色に変える
 	Count,
 };
 

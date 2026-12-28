@@ -34,6 +34,7 @@
 #include "TerrainGBufferDSBytecode.h"
 #include "TerrainGBufferPSBytecode.h"
 #include "DeferredLightingPSBytecode.h"
+#include "RenderDebugPSBytecode.h"
 
 namespace {
 	// 共通部品作成ヘルパー関数
@@ -150,6 +151,7 @@ namespace {
 		MakeShaderBytecode(g_TerrainGBufferDS, sizeof(g_TerrainGBufferDS)),
 		MakeShaderBytecode(g_TerrainGBufferPS, sizeof(g_TerrainGBufferPS)),
 		MakeShaderBytecode(g_DeferredLightingPS, sizeof(g_DeferredLightingPS)),
+		MakeShaderBytecode(g_RenderDebugPS, sizeof(g_RenderDebugPS)),
 	};
 
 	// ID追加時にバイトコード表の追加忘れを検出する

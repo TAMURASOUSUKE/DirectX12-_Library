@@ -768,6 +768,9 @@
     <ClInclude Include="Src\Graphics\DrawDebug\DebugTexturePreview.h">
       <Filter>Src\Graphics\DrawDebug</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Graphics\DrawDebug\RenderDebugSystem.h">
+      <Filter>Src\Graphics\DrawDebug</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Graphics\GBuffer.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
@@ -1190,6 +1193,9 @@
     <ClCompile Include="Src\Graphics\DrawDebug\DebugTexturePreview.cpp">
       <Filter>Src\Graphics\DrawDebug</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Graphics\DrawDebug\RenderDebugSystem.cpp">
+      <Filter>Src\Graphics\DrawDebug</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Graphics\GBuffer.cpp">
       <Filter>Src\Graphics</Filter>
     </ClCompile>
@@ -1247,6 +1253,9 @@
       <Filter>Src\Shaders</Filter>
     </FxCompile>
     <FxCompile Include="Src\Shaders\ModelGBufferPS.hlsl">
+      <Filter>Src\Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\RenderDebugPS.hlsl">
       <Filter>Src\Shaders</Filter>
     </FxCompile>
     <FxCompile Include="Src\Shaders\DeferredLightingPS.hlsl">

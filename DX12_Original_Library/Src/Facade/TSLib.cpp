@@ -360,6 +360,8 @@ void TSLib::BeginFrame()
 	DebugUIInternal::DrawLog(); // ログのWindowを出す
 	DebugUIInternal::DrawBehaviorTree(AIInternal::GetBehaviorTreeSystem()); // 木とBBのWindowを出す
 	DebugUIInternal::DrawProfiler(DebugInternal::GetProfiler()); // 計測を見るWindowを出す
+	RenderPath renderPath{ Gfx::GetRenderPath() };
+	if (DebugUIInternal::DrawRenderDebug(GfxInternal::GetRenderDebugSystem(), clientSize, renderPath)) Gfx::SetRenderPath(renderPath); // 描画の途中の画像を見るWindowを出す
 	InputInternal::SetCaptured(DebugUIInternal::IsMouseCaptured(), DebugUIInternal::IsKeyboardCaptured());
 	InputInternal::SetMouseView(DebugUIInternal::GetGameViewPosition(), DebugUIInternal::GetGameViewSize(), clientSize);
 	GfxInternal::SetFinalOutput(DebugUIInternal::GetGameViewRTV()); // ゲームの最後の絵をGameのwindowへ渡す

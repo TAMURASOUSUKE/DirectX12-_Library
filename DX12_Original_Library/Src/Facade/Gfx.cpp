@@ -9,7 +9,7 @@
 #include "../External/cgltf.h"
 #include "../Debug/DebugLogs.h"
 #include "../Graphics/GraphicsMetrics.h"
-#include "../Graphics/DrawDebug/DebugTexturePreview.h"
+#include "../Graphics/DrawDebug/RenderDebugSystem.h"
 #include "../Graphics/GraphicsDevice.h"
 #include "../Graphics/DescriptorManager.h"
 #include "../Graphics/ShaderSystem.h"
@@ -59,6 +59,7 @@ namespace {
 	ShadowSystem shadowSystem{}; // 平行光源ShadowMapを管理
 	VFXMeshSystem vfxMeshSystem{}; // VFXのシステム
 	VFXPlaySystem vfxPlaySystem{}; // VFXの再生管理
+	RenderDebugSystem renderDebugSystem{}; // 描画の途中の画像を見るためのシステム
 	BitmapFont defaultFont; // デフォルト用の文字列
 	D3D12_CPU_DESCRIPTOR_HANDLE finalOutputRTV{}; // ゲームの最後の描き先
 	std::function<void()> onOverlayDraw{}; // 画面の一番上へ描く処理
@@ -166,17 +167,15 @@ namespace {
 		{.rootSignatureID = RootSigID::DeferredLighting, .pipelineID = PipelineID::DeferredLighting,
 		 .vs = BuiltinShaderID::PostEffectVS, .ps = BuiltinShaderID::DeferredLightingPS,
 		 .layout = InputLayout::None, .blend = BlendMode::Opaque, .depth = DepthParam::None, // 深度はSRVとして読むので深度テストはしない
-		 .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE}
-	};
-
-#ifdef _DEBUG
-	// ShadowMapの画面表示を切り替える デバッグ用フラグ
-	constexpr bool ENABLE_SHADOW_MAP_DEBUG_PREVIEW{ false };
-	// 画面用の深度の表示を切り替える デバッグ用フラグ
-	constexpr bool ENABLE_SCENE_DEPTH_DEBUG_PREVIEW{ true };
-	// Deferredで描いたGBufferの2枚の表示を切り替える デバッグ用フラグ
-	constexpr bool ENABLE_GBUFFER_DEBUG_PREVIEW{ false };
+		 .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE},
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+		// 描画の途中の画像を見やすい色に変える
+		{.rootSignatureID = RootSigID::PostEffect, .pipelineID = PipelineID::RenderDebug,
+		 .vs = BuiltinShaderID::PostEffectVS, .ps = BuiltinShaderID::RenderDebugPS,
+		 .layout = InputLayout::None, .blend = BlendMode::Opaque, .depth = DepthParam::None,
+		 .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE},
 #endif
+	};
 
 	namespace 
 	{
@@ -387,6 +386,7 @@ namespace {
 		// Gfx内のメンバの掃除
 		void ShutdownGfxOwnedResources()
 		{
+			renderDebugSystem.Shutdown();
 			shadowSystem.Shutdown();
 			modelRenderSystem.Shutdown();
 			animSystem.Shutdown();
@@ -551,6 +551,11 @@ bool GfxInternal::Initialize(HWND _hwnd, int _clientWidth, int _clientHeight, in
 	if (!deferredLightingFrameRingCBV.Setup(static_cast<UINT>(sizeof(DeferredLightingFrameCB)), 1)) // 1フレームに一回更新なので指定する
 	{
 		DEBUG_LOG_ERROR("ライティングPass用の定数バッファの作成に失敗しました\n");
+		return false;
+	}
+	if (!renderDebugSystem.Setup(&shaderSystem, &graphicsSystem, &shadowSystem, &cameraSystem))
+	{
+		DEBUG_LOG_ERROR("RenderDebugSystemの初期化に失敗しました\n");
 		return false;
 	}
 
@@ -917,50 +922,14 @@ void GfxInternal::EndFrame()
 		}
 	}
 
-#ifdef _DEBUG
-	// 加工前の値を見るためPostEffectの後に映す
-	if constexpr (ENABLE_SHADOW_MAP_DEBUG_PREVIEW || ENABLE_SCENE_DEPTH_DEBUG_PREVIEW || ENABLE_GBUFFER_DEBUG_PREVIEW)
+	// 加工前の値を見るためPostEffectの後に描く 何も選んでいなければ何もしない
+	if (renderDebugSystem.IsRenderNeeded(renderPath))
 	{
-		GPU_MARKER("Debug Preview");
-		const bool gpuTimingStarted{ BeginGPUTimingPass(GraphicsPass::DebugPreview) };
-		const D3D12_CPU_DESCRIPTOR_HANDLE previewRTV{ GetFinalOutputRTV() };
-		const Vector2Int screenSize{ graphicsSystem.GetScreenSize() };
-		constexpr LONG PREVIEW_MARGIN{ 16 };
-		const LONG previewHeight{ static_cast<LONG>((std::min)(screenSize.x, screenSize.y)) * 3 / 10 }; // 画面の約30%を使う
-		LONG left{ PREVIEW_MARGIN }; // 左から順に並べる
-
-		if (ENABLE_SHADOW_MAP_DEBUG_PREVIEW && shadowSystem.IsReady())
-		{
-			const D3D12_RECT area{ left, PREVIEW_MARGIN, left + previewHeight, PREVIEW_MARGIN + previewHeight };
-			if (!DebugTexturePreview::Draw(cmd, shaderSystem, previewRTV, shadowSystem.GetSRV(), area)) DEBUG_LOG_ERROR("ShadowMapのDebug表示に失敗しました\n");
-			left = area.right + PREVIEW_MARGIN;
-		}
-		if (ENABLE_SCENE_DEPTH_DEBUG_PREVIEW)
-		{
-			// DSVが付いたままだと読めないので外してから遷移する
-			cmd->OMSetRenderTargets(1, &previewRTV, FALSE, nullptr);
-			SceneDepth& sceneDepth{ graphicsSystem.GetSceneDepth() };
-			const LONG previewWidth{ previewHeight * screenSize.x / screenSize.y }; // 画面と同じ縦横比にする
-			const D3D12_RECT area{ left, PREVIEW_MARGIN, left + previewWidth, PREVIEW_MARGIN + previewHeight };
-			if (!sceneDepth.TransitionToRead(cmd) || !DebugTexturePreview::Draw(cmd, shaderSystem, previewRTV, sceneDepth.GetSRV(), area)) DEBUG_LOG_ERROR("深度のDebug表示に失敗しました\n");
-			left = area.right + PREVIEW_MARGIN;
-		}
-		// ForwardではGBufferへ描かないので表示しない
-		if (ENABLE_GBUFFER_DEBUG_PREVIEW && isDeferred)
-		{
-			GBuffer& gbuffer{ graphicsSystem.GetGBuffer() };
-			const LONG previewWidth{ previewHeight * screenSize.x / screenSize.y }; // 画面と同じ縦横比にする
-			const bool isReadable{ gbuffer.TransitionToRead(cmd) };
-			for (const D3D12_GPU_DESCRIPTOR_HANDLE& srv : gbuffer.GetSRVHandles())
-			{
-				const D3D12_RECT area{ left, PREVIEW_MARGIN, left + previewWidth, PREVIEW_MARGIN + previewHeight };
-				if (!isReadable || !DebugTexturePreview::Draw(cmd, shaderSystem, previewRTV, srv, area)) DEBUG_LOG_ERROR("GBufferのDebug表示に失敗しました\n");
-				left = area.right + PREVIEW_MARGIN;
-			}
-		}
-		EndGPUTimingPass(GraphicsPass::DebugPreview, gpuTimingStarted);
+		const bool gpuTimingStarted{ BeginGPUTimingPass(GraphicsPass::DebugPreview) }; // 計測開始
+		GPU_MARKER("Render Debug");
+		if (!renderDebugSystem.Render(cmd, GetFinalOutputRTV())) DEBUG_LOG_ERROR("描画の途中の画像の表示に失敗しました\n");
+		EndGPUTimingPass(GraphicsPass::DebugPreview, gpuTimingStarted); // 計測終了
 	}
-#endif
 
 	// 開発用の画面はポストエフェクトがかからないように最後に描く
 	if (onOverlayDraw) onOverlayDraw();
@@ -1104,6 +1073,11 @@ void GfxInternal::EndGPUTimingPass(GraphicsPass _pass, bool _isStarted)
 double GfxInternal::GetLastVFXFlushCpuMilliseconds()
 {
 	return lastVFXFlushCpuMilliseconds;
+}
+
+RenderDebugSystem& GfxInternal::GetRenderDebugSystem()
+{
+	return renderDebugSystem;
 }
 
 bool Gfx::Detail::SetMaterialParameterRaw(MaterialHandle _handle, std::size_t _slot, const void* _data, size_t _dataSize)
