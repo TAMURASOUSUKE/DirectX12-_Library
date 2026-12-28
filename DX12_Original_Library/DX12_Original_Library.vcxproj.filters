@@ -1266,5 +1266,8 @@
     <None Include="Src\Shaders\VFXContract.hlsli">
       <Filter>Src\Shaders</Filter>
     </None>
+    <None Include="Src\Shaders\DepthReconstruction.hlsli">
+      <Filter>Src\Shaders</Filter>
+    </None>
   </ItemGroup>
 </Project>
