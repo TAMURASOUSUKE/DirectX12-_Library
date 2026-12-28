@@ -43,6 +43,11 @@ enum class BuiltinShaderID : size_t
 
 	VFXVS,
 
+	ModelGBufferPS,
+	TerrainGBufferDS,
+	TerrainGBufferPS,
+	DeferredLightingPS,
+
 	Count,
 
 	// Shaderを使用しない場合用

@@ -144,7 +144,29 @@ namespace {
 		.vs = BuiltinShaderID::Primitive3DVS, .ps = BuiltinShaderID::Primitive3DUnlitPS,
 		.layout = InputLayout::Primitive3D, .blend = BlendMode::Opaque,
 		.depth = DepthParam::ReadOnly, .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE,
-		.fillMode = D3D12_FILL_MODE_SOLID}
+		.fillMode = D3D12_FILL_MODE_SOLID},
+		// モデルをGBufferへ描画
+		{.rootSignatureID = RootSigID::Model, .pipelineID = PipelineID::ModelGBuffer,
+		 .vs = BuiltinShaderID::ModelVS, .ps = BuiltinShaderID::ModelGBufferPS,
+		 .layout = InputLayout::Model, .blend = BlendMode::Opaque, .depth = DepthParam::ReadWrite,
+		 .colorTarget = ColorTargetParam::GBuffer, .cullMode = D3D12_CULL_MODE_BACK},
+		// モデルをGBufferへ両面描画
+		{.rootSignatureID = RootSigID::Model, .pipelineID = PipelineID::ModelGBufferDoubleSided,
+		 .vs = BuiltinShaderID::ModelVS, .ps = BuiltinShaderID::ModelGBufferPS,
+		 .layout = InputLayout::Model, .blend = BlendMode::Opaque, .depth = DepthParam::ReadWrite,
+		 .colorTarget = ColorTargetParam::GBuffer, .cullMode = D3D12_CULL_MODE_NONE}, // 両面なのでNONE
+		// TerrainをGBufferへ描画
+		{.rootSignatureID = RootSigID::Terrain, .pipelineID = PipelineID::TerrainGBuffer,
+		 .vs = BuiltinShaderID::TerrainVS, .ps = BuiltinShaderID::TerrainGBufferPS,
+		 .hs = BuiltinShaderID::TerrainHS, .ds = BuiltinShaderID::TerrainGBufferDS, // DSで法線も求める
+		 .layout = InputLayout::Texture, .blend = BlendMode::Opaque, .depth = DepthParam::ReadWrite,
+		 .colorTarget = ColorTargetParam::GBuffer, .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_PATCH,
+		 .fillMode = D3D12_FILL_MODE_SOLID}, // 照らした結果を見るため塗りつぶす
+		// GBufferと深度を読んで画面全体を照らす
+		{.rootSignatureID = RootSigID::DeferredLighting, .pipelineID = PipelineID::DeferredLighting,
+		 .vs = BuiltinShaderID::PostEffectVS, .ps = BuiltinShaderID::DeferredLightingPS,
+		 .layout = InputLayout::None, .blend = BlendMode::Opaque, .depth = DepthParam::None, // 深度はSRVとして読むので深度テストはしない
+		 .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE}
 	};
 
 #ifdef _DEBUG

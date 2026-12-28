@@ -602,7 +602,12 @@
     <ClCompile Include="Src\Window\Window.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <FxCompile Include="Src\Shaders\ModelGBufferPS.hlsl" />
+    <FxCompile Include="Src\Shaders\DeferredLightingPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\ModelGBufferPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FxCompile>
     <FxCompile Include="Src\Shaders\ModelPS.hlsl">
       <ShaderType>Pixel</ShaderType>
     </FxCompile>
@@ -635,6 +640,12 @@
     </FxCompile>
     <FxCompile Include="Src\Shaders\TerrainDS.hlsl">
       <ShaderType>Domain</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\TerrainGBufferDS.hlsl">
+      <ShaderType>Domain</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\TerrainGBufferPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
     </FxCompile>
     <FxCompile Include="Src\Shaders\TerrainHS.hlsl">
       <ShaderType>Hull</ShaderType>

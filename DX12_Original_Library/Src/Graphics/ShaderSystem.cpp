@@ -30,6 +30,11 @@
 
 #include "VFXVSBytecode.h"
 
+#include "ModelGBufferPSBytecode.h"
+#include "TerrainGBufferDSBytecode.h"
+#include "TerrainGBufferPSBytecode.h"
+#include "DeferredLightingPSBytecode.h"
+
 namespace {
 	// 共通部品作成ヘルパー関数
 	// CBV作成
@@ -140,6 +145,11 @@ namespace {
 		MakeShaderBytecode(g_PostEffectPS, sizeof(g_PostEffectPS)),
 
 		MakeShaderBytecode(g_VFXVS, sizeof(g_VFXVS)),
+
+		MakeShaderBytecode(g_ModelGBufferPS, sizeof(g_ModelGBufferPS)),
+		MakeShaderBytecode(g_TerrainGBufferDS, sizeof(g_TerrainGBufferDS)),
+		MakeShaderBytecode(g_TerrainGBufferPS, sizeof(g_TerrainGBufferPS)),
+		MakeShaderBytecode(g_DeferredLightingPS, sizeof(g_DeferredLightingPS)),
 	};
 
 	// ID追加時にバイトコード表の追加忘れを検出する
