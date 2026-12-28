@@ -19,6 +19,8 @@ public:
 	const Mat4x4& GetProjectionMatrix() const { return projectionMatrix; }
 	// VP行列の取得
 	const Mat4x4& GetViewProjectionMatrix() const { return viewProjectionMatrix; }
+	// VP行列の逆行列の取得(深度からワールド座標を復元するために使う)
+	const Mat4x4& GetInverseViewProjectionMatrix() const { return inverseViewProjectionMatrix; }
 	// 現在設定されているカメラの現在位置の取得
 	Vector3 GetCameraPosition() const { return currentCamera.transform.GetPosition(); }
 	// 現在設定されているカメラの向きの取得(Billboardでカメラの右・上の向きを作るために使う)
@@ -36,4 +38,5 @@ private:
 	Mat4x4 viewMatrix{ Mat4x4::Identity };
 	Mat4x4 projectionMatrix{ Mat4x4::Identity };
 	Mat4x4 viewProjectionMatrix{ Mat4x4::Identity };
+	Mat4x4 inverseViewProjectionMatrix{ Mat4x4::Identity };
 };

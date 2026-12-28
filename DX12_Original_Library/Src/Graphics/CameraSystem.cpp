@@ -85,5 +85,8 @@ bool CameraSystem::RecalculateMatrix()
 
 	// 行ベクトル規約のライブラリなのでView * Projectionの順
 	viewProjectionMatrix = viewMatrix * projectionMatrix;
+
+	// 逆行列は掛けた順と逆に外すのでProjectionの逆 * Viewの逆の順
+	inverseViewProjectionMatrix = projectionMatrix.MakePerspectiveInverse() * viewMatrix.MakeAffineInverse();
 	return true;
 }
