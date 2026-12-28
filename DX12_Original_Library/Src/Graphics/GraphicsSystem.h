@@ -1,6 +1,7 @@
 #pragma once
 #include "../Core/Handle/RTHandle.h"
 #include "../Math/Vector/Vector2Int.h"
+#include "GBuffer.h"
 #include "SceneDepth.h"
 
 // ポインタとして保持するだけなので前方宣言
@@ -38,6 +39,8 @@ public:
 	RTHandle GetSceneRenderTarget() const { return sceneRenderTarget; }
 	// Scene全体で使う深度
 	SceneDepth& GetSceneDepth() { return sceneDepth; }
+	// Deferredで使う2枚の描画先
+	GBuffer& GetGBuffer() { return gbuffer; }
 
 private:
 	// Backbuffer・Depth・SceneRT・Cameraをまとめて変更する
@@ -51,6 +54,7 @@ private:
 
 	RTHandle sceneRenderTarget{}; // GraphicsSystemが所有するサイズ依存リソース
 	SceneDepth sceneDepth{}; // SceneRTと同じサイズの深度
+	GBuffer gbuffer{}; // SceneRTと同じサイズのGBuffer
 
 	Vector2Int screenSize{ Vector2Int::Zero }; // 実際のスクリーンサイズ
 	Vector2Int virtualSize{ Vector2Int::Zero }; // 仮想サイズ

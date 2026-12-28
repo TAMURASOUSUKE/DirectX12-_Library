@@ -47,6 +47,15 @@ bool GraphicsSystem::Setup(GraphicsDevice* _device, GraphicsResourceManager* _re
 		return false;
 	}
 
+	// SceneRTと同じサイズのGBufferを作る
+	if (!gbuffer.Setup(_device->GetDevice(), static_cast<UINT>(_clientWidth), static_cast<UINT>(_clientHeight)))
+	{
+		DEBUG_LOG_ERROR("GraphicsSystem用のGBufferの作成に失敗しました\n");
+		sceneDepth.Shutdown();
+		_resourceManager->Unload(temporarySceneRT);
+		return false;
+	}
+
 	// 全処理が成功しているので状態を確定する
 	device = _device;
 	resourceManager = _resourceManager;
@@ -66,6 +75,7 @@ void GraphicsSystem::Shutdown()
 	// ResourceManagerがまだ生存している内に返却する
 	if (resourceManager && sceneRenderTarget.IsValid()) resourceManager->Unload(sceneRenderTarget);
 
+	gbuffer.Shutdown();
 	sceneDepth.Shutdown();
 	sceneRenderTarget = {};
 	screenSize = Vector2Int::Zero;
@@ -171,6 +181,16 @@ bool GraphicsSystem::Resize(int _width, int _height)
 	if (!sceneDepth.Resize(static_cast<UINT>(_width), static_cast<UINT>(_height)))
 	{
 		DEBUG_LOG_ERROR("深度のリサイズに失敗しました\n");
+		// カメラの比率を戻す
+		if (!cameraSystem->SetAspectRatio(prevAspectRatio)) DEBUG_LOG_ERROR("カメラのアスペクト比を元に戻せませんでした\n");
+		resourceManager->Unload(temporarySceneRT);
+		return false;
+	}
+
+	// GBufferも同じサイズへ作り直す
+	if (!gbuffer.Resize(static_cast<UINT>(_width), static_cast<UINT>(_height)))
+	{
+		DEBUG_LOG_ERROR("GBufferのリサイズに失敗しました\n");
 		// カメラの比率を戻す
 		if (!cameraSystem->SetAspectRatio(prevAspectRatio)) DEBUG_LOG_ERROR("カメラのアスペクト比を元に戻せませんでした\n");
 		resourceManager->Unload(temporarySceneRT);
