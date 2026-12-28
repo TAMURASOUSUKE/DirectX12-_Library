@@ -362,7 +362,7 @@ bool ShaderSystem::RegisterBuiltinPipeline(const GraphicsPipelineDesc& _desc)
 	return true;
 }
 
-ComPtr<ID3D12PipelineState> ShaderSystem::CreateMaterialPipeline(ShaderUsage _usage, ID3DBlob* _vertexShader, ID3DBlob* _pixelShader, const MaterialRenderState& _renderState)
+ComPtr<ID3D12PipelineState> ShaderSystem::CreateMaterialPipeline(ShaderUsage _usage, ID3DBlob* _vertexShader, ID3DBlob* _pixelShader, const MaterialRenderState& _renderState, ColorTargetParam _colorTarget)
 {
 	if (!device)
 	{
@@ -379,6 +379,7 @@ ComPtr<ID3D12PipelineState> ShaderSystem::CreateMaterialPipeline(ShaderUsage _us
 	// 頂点シェーダーが入力されいていない場合は内蔵のものを使う
 	BuiltinShaderID defaultVertexShader{ BuiltinShaderID::None };
 	GraphicsPipelineDesc desc{};
+	desc.colorTarget = _colorTarget;
 	// 指定されたAlphaModeからBlendとDepthを設定する(Spriteは深度を持たせないので引数で指定)
 	const auto choosBlendAndDepth
 	{

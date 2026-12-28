@@ -138,7 +138,7 @@ enum class ColorTargetParam
 {
 	SceneColor, // 通常の画面色へ出力する
 	None,       // ShadowPassなど、色を出力せず深度だけ書き込む
-	GBuffer, // Deferred用のGBuffer(BaseColor+Metallic、法線+Roughness)の2枚へ出力する
+	GBuffer, // Deferred用のGBuffer(BaseColor+Metallic、法線+Roughness)の2枚と、発光を書く画面の色へ出力する
 	Count,
 };
 
@@ -644,6 +644,7 @@ struct MaterialData
 {
 	ShaderUsage usage{ ShaderUsage::PostEffect }; // Shaderがどの描画カテゴリだったか
 	ComPtr<ID3D12PipelineState> pipelineState{}; // Shaderと用途ごとのPSO設定から生成したもの(内蔵PSOならShaderSystemでIDから生成するが外部はそのIDに登録できないのでmaterialが直接持つ)
+	ComPtr<ID3D12PipelineState> gbufferPipelineState{}; // DeferredでGBufferへ書くPSO 空ならライティングの後にpipelineStateで描く
 	MaterialPipelineSource pipelineSource{ MaterialPipelineSource::Builtin }; // PSOの状態
 	MaterialParameterSet parameters{}; // slot0-3のユーザーパラメータ
 	MaterialResourceSet resourceSlots{}; // ユーザーが定義するリソースのスロット

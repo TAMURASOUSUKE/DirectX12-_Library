@@ -7,6 +7,7 @@
 #include "../Core/Handle/TexHandle.h"
 #include "../Core/Handle/ComputePipelineHandle.h"
 #include "../Core/Handle/ModelHandle.h"
+#include "../Core/Handle/ShaderHandle.h"
 
 // MaterialParameterの1スロットへ保存できる最大サイズ
 inline constexpr std::size_t MAX_MATERIAL_PARAMETER_SIZE{ 256 };
@@ -250,6 +251,14 @@ struct ComputeDispatchDesc
 	std::uint32_t groupCountX{ 1 };
 	std::uint32_t groupCountY{ 1 };
 	std::uint32_t groupCountZ{ 1 };
+};
+
+// Materialが使うShaderの組
+struct MaterialShaderDesc
+{
+	ShaderHandle vertex{}; // 空なら内蔵VSを使う ForwardとGBufferで共通
+	ShaderHandle pixel{}; // 画面の色へ描くPS Forwardの時と、gbufferPixelが空の時に使う
+	ShaderHandle gbufferPixel{}; // DeferredでGBufferへ書くPS(Model用のOpaqueとMaskだけ) 空ならDeferredでもpixelで描く
 };
 
 // PSO作成時に使われるMaterialの設定

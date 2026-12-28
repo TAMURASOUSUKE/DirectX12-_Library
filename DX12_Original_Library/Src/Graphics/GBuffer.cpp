@@ -1,6 +1,7 @@
 #include "../Debug/DebugLogs.h"
 #include "DescriptorManager.h"
 #include "GBuffer.h"
+#include "../External/Common/d3dx12.h"
 
 namespace
 {
@@ -107,6 +108,16 @@ bool GBuffer::TransitionToWrite(ID3D12GraphicsCommandList* _cmd)
 	return Transition(_cmd, D3D12_RESOURCE_STATE_RENDER_TARGET); // PSから読める状態へ
 }
 
+void GBuffer::Clear(ID3D12GraphicsCommandList* _cmd)
+{
+	if (!_cmd || !isInitialized)
+	{
+		DEBUG_LOG_ERROR("GBufferを消す準備ができていません\n");
+		return;
+	}
+	for (const DescriptorHandle& rtvHandle : rtvHandles) _cmd->ClearRenderTargetView(rtvHandle.cpu, GBUFFER_CLEAR_COLOR, 0, nullptr);
+}
+
 bool GBuffer::TransitionToRead(ID3D12GraphicsCommandList* _cmd)
 {
 	if (!_cmd)
@@ -129,13 +140,17 @@ bool GBuffer::Create(UINT _width, UINT _height)
 	D3D12_RESOURCE_DESC baseColorMetallicDesc{ GetResourceDesc(DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, _width, _height) }; // 1枚目用の設定
 	D3D12_RESOURCE_DESC normalRoughnessDesc{ GetResourceDesc(DXGI_FORMAT_R10G10B10A2_UNORM, _width, _height) }; // 2枚目用の設定
 
+	// 毎フレーム同じ値で消すので、GPUが速く消せるように作る時に値を伝えておく
+	const CD3DX12_CLEAR_VALUE baseColorMetallicClear{ baseColorMetallicDesc.Format, GBUFFER_CLEAR_COLOR };
+	const CD3DX12_CLEAR_VALUE normalRoughnessClear{ normalRoughnessDesc.Format, GBUFFER_CLEAR_COLOR };
+
 	// 書き込める状態で作る
 	// 1枚目
-	result = device->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &baseColorMetallicDesc, D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr, IID_PPV_ARGS(&baseColorMetallicResource));
+	result = device->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &baseColorMetallicDesc, D3D12_RESOURCE_STATE_RENDER_TARGET, &baseColorMetallicClear, IID_PPV_ARGS(&baseColorMetallicResource));
 	DEBUG_ASSERT(SUCCEEDED(result)); // デバッグ時失敗したら場所を知らせる
 	if (FAILED(result)) return false;
 	// 2枚目
-	result = device->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &normalRoughnessDesc, D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr, IID_PPV_ARGS(&normalRoughnessResource));
+	result = device->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &normalRoughnessDesc, D3D12_RESOURCE_STATE_RENDER_TARGET, &normalRoughnessClear, IID_PPV_ARGS(&normalRoughnessResource));
 	DEBUG_ASSERT(SUCCEEDED(result)); // デバッグ時失敗したら場所を知らせる
 	if (FAILED(result)) return false; // 一枚目のローカル変数も捨てられる
 

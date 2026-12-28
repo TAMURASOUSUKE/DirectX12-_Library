@@ -380,17 +380,20 @@ namespace
 		std::array<DXGI_FORMAT, D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT> formats; 
 	};
 
+	constexpr DXGI_FORMAT SCENE_COLOR_FORMAT{ DXGI_FORMAT_R8G8B8A8_UNORM_SRGB }; // 画面の色の形式
+
 	constexpr ColorTargetEntry COLOR_TARGET_TABLE[]
 	{
 		// SceneColor
-		{ 1, { DXGI_FORMAT_R8G8B8A8_UNORM_SRGB } },
+		{ 1, { SCENE_COLOR_FORMAT } },
 		// None
 		{ 0, { DXGI_FORMAT_UNKNOWN } }, // ShadowPassは色を描画せず、DSVだけを使用する
 		// GBuffer
-		{ 2,
+		{ 3,
 			{
 				DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, // RT0 : BaseColor(RGB) + Metallic(A)
 				DXGI_FORMAT_R10G10B10A2_UNORM,   // RT1 : 法線Octahedral(RG) + Roughness(B) + ShadingModelID(A)
+				SCENE_COLOR_FORMAT,              // RT2 : 画面の色へ直接書く発光
 			}
 		},
 	};

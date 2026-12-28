@@ -59,6 +59,8 @@ namespace Gfx
 	MaterialHandle CreateMaterial(ShaderHandle _pixel, const MaterialRenderDesc& _materialRenderDesc = {});
 	// material読み込み(VSも指定する版)
 	MaterialHandle CreateMaterial(ShaderHandle _vertexShader, ShaderHandle _pixelShader, const MaterialRenderDesc& _materialRenderDesc = {});
+	// material読み込み(DeferredでGBufferへ書くPSも指定する版)
+	MaterialHandle CreateMaterial(const MaterialShaderDesc& _shaderDesc, const MaterialRenderDesc& _materialRenderDesc = {});
 	// モデルをもとにアニメーション個体の作成
 	AnimInstanceHandle CreateAnimInstance(ModelHandle _handle);
 

@@ -28,9 +28,9 @@ public:
 	bool FlushShadow(D3D12_GPU_VIRTUAL_ADDRESS _shadowFrameAddress);
 	// 不透明・マスクモデルを描画する
 	void FlushOpaque(D3D12_GPU_VIRTUAL_ADDRESS _shadowFrameAddress, D3D12_GPU_DESCRIPTOR_HANDLE _shadowMapSRV);
-	// 内蔵materialの不透明・マスクモデルをGBufferへ描画する
+	// 内蔵materialと、GBuffer用のPSを持つ自作materialの不透明・マスクモデルをGBufferへ描画する
 	void FlushGBuffer(D3D12_GPU_VIRTUAL_ADDRESS _shadowFrameAddress, D3D12_GPU_DESCRIPTOR_HANDLE _shadowMapSRV);
-	// GBufferへ描けない自作materialの不透明・マスクモデルだけを描画する
+	// GBuffer用のPSを持たない自作materialの不透明・マスクモデルだけを描画する
 	void FlushOpaqueCustomMaterial(D3D12_GPU_VIRTUAL_ADDRESS _shadowFrameAddress, D3D12_GPU_DESCRIPTOR_HANDLE _shadowMapSRV);
 	// 半透明モデルを奥から手前に描画する
 	void FlushBlend(D3D12_GPU_VIRTUAL_ADDRESS _shadowFrameAddress, D3D12_GPU_DESCRIPTOR_HANDLE _shadowMapSRV);

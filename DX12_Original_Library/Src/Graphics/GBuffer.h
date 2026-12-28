@@ -27,6 +27,8 @@ public:
 
 	// 描く状態に遷移する
 	bool TransitionToWrite(ID3D12GraphicsCommandList* _cmd);
+	// 前のフレームの値を消す 描く状態に遷移してから呼ぶ
+	void Clear(ID3D12GraphicsCommandList* _cmd);
 	// Shaderから読める状態に遷移する
 	bool TransitionToRead(ID3D12GraphicsCommandList* _cmd);
 

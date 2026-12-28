@@ -9,6 +9,7 @@ constexpr size_t SHADERVISIBLE_SLOT_COUNT{ 2048 }; // GPU可視のスロット�
 constexpr size_t RTV_SLOT_COUNT{ 32 }; // GPU非可視のスロット数(RenderTargetView)
 constexpr size_t DSV_SLOT_COUNT{ 16 }; // GPU非可視のスロット数(DepthStencilView)
 constexpr size_t GBUFFER_RESOURCE_COUNT{ 2 }; // GBufferが持つリソースの枚数
+constexpr float GBUFFER_CLEAR_COLOR[4]{ 0.0f, 0.0f, 0.0f, 0.0f }; // GBufferを消す時の値
 constexpr size_t QUAD_VERT_INDEXES{ 6 }; // Quadを描画するときの頂点インデックス数
 constexpr size_t CUBE_VERT_INDEXES{ 36 }; // cubeを描画するときの頂点インデックス数
 constexpr size_t MAX_SPRITE_COUNT{ 1024 }; // 登録できる最大のスプライト数

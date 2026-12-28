@@ -381,6 +381,7 @@ try
         "Lighting.hlsli"
         "PBRLighting.hlsli"
         "ShadowSampling.hlsli"
+        "GBuffer.hlsli"
     )
 
     foreach ($shaderContractFile in $shaderContractFiles)
@@ -445,6 +446,7 @@ try
         (Join-Path -Path $stagingDirectory -ChildPath "shaders/include/Lighting.hlsli")
         (Join-Path -Path $stagingDirectory -ChildPath "shaders/include/PBRLighting.hlsli")
         (Join-Path -Path $stagingDirectory -ChildPath "shaders/include/ShadowSampling.hlsli")
+        (Join-Path -Path $stagingDirectory -ChildPath "shaders/include/GBuffer.hlsli")
         (Join-Path -Path $stagingDirectory -ChildPath "bin/x64/dxcompiler.dll")
         (Join-Path -Path $stagingDirectory -ChildPath "bin/x64/dxil.dll")
     )

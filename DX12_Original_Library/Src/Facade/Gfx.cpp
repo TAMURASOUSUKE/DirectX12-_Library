@@ -166,7 +166,7 @@ namespace {
 		// GBufferと深度を読んで画面全体を照らす
 		{.rootSignatureID = RootSigID::DeferredLighting, .pipelineID = PipelineID::DeferredLighting,
 		 .vs = BuiltinShaderID::PostEffectVS, .ps = BuiltinShaderID::DeferredLightingPS,
-		 .layout = InputLayout::None, .blend = BlendMode::Opaque, .depth = DepthParam::None, // 深度はSRVとして読むので深度テストはしない
+		 .layout = InputLayout::None, .blend = BlendMode::Additive, .depth = DepthParam::None, // 発光の上へ足す 深度はSRVとして読むので深度テストはしない
 		 .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE},
 #if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
 		// 描画の途中の画像を見やすい色に変える
@@ -323,14 +323,16 @@ namespace {
 		};
 		static_assert(sizeof(DeferredLightingFrameCB) == 80, "DeferredLightingFrameCBのサイズがHLSLと一致しません");
 
-		// 描画先をGBufferの2枚へ切り替える ViewportとScissorは通常描画と同じなので変更しない
+		// 描画先をGBufferの2枚と画面の色へ切り替える ViewportとScissorは通常描画と同じなので変更しない
 		bool BindGBufferRenderState()
 		{
 			auto* cmd{ GraphicsDevice::Instance().GetCommandList() };
 			GBuffer& gbuffer{ graphicsSystem.GetGBuffer() };
 			if (!gbuffer.TransitionToWrite(cmd)) return false; // ログは関数内で出す
+			gbuffer.Clear(cmd); // 何も描かれない所に前のフレームの値を残さない
 
-			const std::array<D3D12_CPU_DESCRIPTOR_HANDLE, GBUFFER_RESOURCE_COUNT> rtvs{ gbuffer.GetRTVHandles() };
+			const std::array<D3D12_CPU_DESCRIPTOR_HANDLE, GBUFFER_RESOURCE_COUNT> gbufferRTVs{ gbuffer.GetRTVHandles() };
+			const std::array<D3D12_CPU_DESCRIPTOR_HANDLE, GBUFFER_RESOURCE_COUNT + 1> rtvs{ gbufferRTVs[0], gbufferRTVs[1], currentRTV }; // 3枚目は発光を書く画面の色
 			const D3D12_CPU_DESCRIPTOR_HANDLE dsv{ graphicsSystem.GetSceneDepth().GetDSV() };
 			cmd->OMSetRenderTargets(static_cast<UINT>(rtvs.size()), rtvs.data(), FALSE, &dsv);
 			return true;
@@ -752,7 +754,7 @@ void GfxInternal::EndFrame()
 		}
 	}
 
-	// 不透明モデル描画 DeferredではGBufferへ描けない自作materialだけを描く
+	// 不透明モデル描画 DeferredではGBuffer用のPSを持たない自作materialだけを描く
 	{
 		const bool gpuTimingStarted{ BeginGPUTimingPass(GraphicsPass::OpaqueModel) }; // 計測開始
 		GPU_MARKER("Opaque・MaskModel");
@@ -1379,6 +1381,44 @@ MaterialHandle Gfx::CreateMaterial(ShaderHandle _vertexShader, ShaderHandle _pix
 	}
 
 	return resourceManager.RegisterMaterial(_pixelShader, std::move(pipeline), renderState);
+}
+
+MaterialHandle Gfx::CreateMaterial(const MaterialShaderDesc& _shaderDesc, const MaterialRenderDesc& _materialRenderDesc)
+{
+	// GBuffer用が無ければ今まで通りForwardだけのmaterialになる
+	if (!_shaderDesc.gbufferPixel.IsValid()) return CreateMaterial(_shaderDesc.vertex, _shaderDesc.pixel, _materialRenderDesc);
+
+	GraphicsResourceManager& resourceManager{ GraphicsResourceManager::Instance() };
+	const ShaderData* gbufferPixelData{ resourceManager.Lookup(_shaderDesc.gbufferPixel) };
+	if (!gbufferPixelData || gbufferPixelData->stage != ShaderStage::Pixel || gbufferPixelData->usage != ShaderUsage::Model)
+	{
+		DEBUG_LOG_ERROR("GBuffer用のShaderにはModel用のPixelShaderを渡してください\n");
+		return MaterialHandle{};
+	}
+	// GBufferは1ピクセルに表面を1つしか持てないので、背景と混ぜる描き方はできない
+	if (_materialRenderDesc.blendMode != MaterialBlendMode::Opaque && _materialRenderDesc.blendMode != MaterialBlendMode::Mask)
+	{
+		DEBUG_LOG_ERROR("GBuffer用のShaderを渡せるのはOpaqueとMaskだけです BlendMode : {}\n", static_cast<std::size_t>(_materialRenderDesc.blendMode));
+		return MaterialHandle{};
+	}
+
+	// VSとForward用PSの検証とPSOの作成は既存の関数に任せる
+	const MaterialHandle handle{ CreateMaterial(_shaderDesc.vertex, _shaderDesc.pixel, _materialRenderDesc) };
+	if (!handle.IsValid()) return MaterialHandle{}; // ログは関数内で出す
+
+	MaterialData* material{ resourceManager.Lookup(handle) };
+	const ShaderData* vertexData{ _shaderDesc.vertex.IsValid() ? resourceManager.Lookup(_shaderDesc.vertex) : nullptr };
+	if (material->usage == ShaderUsage::Model)
+	{
+		material->gbufferPipelineState = shaderSystem.CreateMaterialPipeline(ShaderUsage::Model, vertexData ? vertexData->blob.Get() : nullptr, gbufferPixelData->blob.Get(), material->renderState, ColorTargetParam::GBuffer);
+	}
+	if (!material->gbufferPipelineState)
+	{
+		DEBUG_LOG_ERROR("GBuffer用PSOの作成に失敗しました Forward用のShaderもModel用か確認してください\n");
+		resourceManager.Unload(handle);
+		return MaterialHandle{};
+	}
+	return handle;
 }
 
 AnimInstanceHandle Gfx::CreateAnimInstance(ModelHandle _handle)

@@ -192,7 +192,8 @@ bool ModelRenderer::DrawSubMesh(const ModelDrawPacket& _packet, GraphicsPass _pa
 	// ユーザーが適用したmaterialが有効か
 	if (_packet.material) 
 	{
-		pipeline = _packet.material->pipelineState.Get(); // カスタムしたPSOを持ってくる
+		// カスタムしたPSOを持ってくる
+		pipeline = _pass == GraphicsPass::GBuffer ? _packet.material->gbufferPipelineState.Get() : _packet.material->pipelineState.Get();
 		activeMaterial = _packet.material;
 	}
 
