@@ -1246,6 +1246,9 @@
     <FxCompile Include="Src\Shaders\VFXVS.hlsl">
       <Filter>Src\Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="Src\Shaders\ModelGBufferPS.hlsl">
+      <Filter>Src\Shaders</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="Src\Shaders\Terrain.hlsli">
@@ -1273,6 +1276,12 @@
       <Filter>Src\Shaders</Filter>
     </None>
     <None Include="Src\Shaders\DepthReconstruction.hlsli">
+      <Filter>Src\Shaders</Filter>
+    </None>
+    <None Include="Src\Shaders\GBuffer.hlsli">
+      <Filter>Src\Shaders</Filter>
+    </None>
+    <None Include="Src\Shaders\ShadowSampling.hlsli">
       <Filter>Src\Shaders</Filter>
     </None>
   </ItemGroup>
