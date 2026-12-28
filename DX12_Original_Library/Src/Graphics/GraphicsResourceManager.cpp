@@ -1284,7 +1284,7 @@ ModelHandle GraphicsResourceManager::LoadModel(const char* _filePath)
 				verticesData[k].position[1] = worldPos.y;
 				verticesData[k].position[2] = worldPos.z;
 
-				// とりあえずnormalは今は生のまま読む
+				// 法線を読む(ローカル空間の向き)
 				cgltf_accessor_read_float(normalAccessor, k, verticesData[k].normal, 3);
 
 				// 頂点を焼き込むmeshは位置に合わせて法線の向きも移す スキンのmeshはVSでBoneの行列を掛けるのでそのまま残す
