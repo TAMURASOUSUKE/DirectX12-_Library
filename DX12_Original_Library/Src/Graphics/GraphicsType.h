@@ -156,6 +156,13 @@ enum class TextureUsage
 	Data, // ハイトマップやノーマルマップなどの数値データ,Linerとして読み込む	
 };
 
+// 不透明モデルとTerrainをどの方法で照らすか
+enum class RenderPath
+{
+	Forward, // 描きながら照らす
+	Deferred, // GBufferへ描いた後に画面単位で1回だけ照らす
+};
+
 // 3Dの基本図形の描画方法を設定する
 enum class Primitive3DStyle
 {

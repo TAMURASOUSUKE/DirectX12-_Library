@@ -63,6 +63,8 @@ namespace {
 		std::string_view{ "Terrain" },
 		std::string_view{ "VFX Mesh" },
 		std::string_view{ "Compute" },
+		std::string_view{ "GBuffer" },
+		std::string_view{ "Deferred Lighting" },
 	};
 	std::array<DebugMetricID, PASS_COUNT> passDrawCallID{};
 	static_assert(passName.size() == PASS_COUNT, "表示名がパスの数とあっていません");

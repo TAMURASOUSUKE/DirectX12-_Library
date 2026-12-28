@@ -26,5 +26,6 @@ cbuffer TerrainCB : register(b0)
 	float4 color;
 	float heightScale;
 	float tessFactor;
-	float2 padding;
+	float horizontalScale; // 地形1枚の横幅(法線の傾きを求めるのに使う)
+	float padding;
 }

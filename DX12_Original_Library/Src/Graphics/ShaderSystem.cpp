@@ -583,6 +583,21 @@ std::vector<RootSignatureDesc> ShaderSystem::MakeRootSignatureDescs() const
 	}
 	vfxDesc.staticSamplers.push_back(MakeLinearWrapSampler(0, D3D12_SHADER_VISIBILITY_PIXEL)); // staticSampler0番目(s0)
 	descs.push_back(std::move(vfxDesc));
+
+	// DeferredLighting
+	RootSignatureDesc deferredLightingDesc{};
+	deferredLightingDesc.rootSignatureID = RootSigID::DeferredLighting;
+	deferredLightingDesc.parameters.push_back(MakeRootCBV(0, D3D12_SHADER_VISIBILITY_PIXEL)); // RootParameter[0] : b0 逆ViewProjectionとカメラ位置
+	deferredLightingDesc.parameters.push_back(MakeRootCBV(3, D3D12_SHADER_VISIBILITY_PIXEL)); // RootParameter[1] : b3 シーンライト
+	deferredLightingDesc.parameters.push_back(MakeRootCBV(5, D3D12_SHADER_VISIBILITY_PIXEL)); // RootParameter[2] : b5 影の光源ViewProjection
+	// Descriptorが連続して並ぶ保証がないため1枚ずつ別のTableにする
+	deferredLightingDesc.parameters.push_back(MakeSRVTable(0, D3D12_SHADER_VISIBILITY_PIXEL)); // RootParameter[3] : t0 BaseColor + Metallic
+	deferredLightingDesc.parameters.push_back(MakeSRVTable(1, D3D12_SHADER_VISIBILITY_PIXEL)); // RootParameter[4] : t1 法線 + Roughness
+	deferredLightingDesc.parameters.push_back(MakeSRVTable(2, D3D12_SHADER_VISIBILITY_PIXEL)); // RootParameter[5] : t2 ShadowMap
+	deferredLightingDesc.parameters.push_back(MakeSRVTable(3, D3D12_SHADER_VISIBILITY_PIXEL)); // RootParameter[6] : t3 深度
+	deferredLightingDesc.staticSamplers.push_back(MakeShadowComparisonSampler(1, D3D12_SHADER_VISIBILITY_PIXEL)); // s1 GBufferと深度はLoadで読むのでSampler不要
+	deferredLightingDesc.flags = D3D12_ROOT_SIGNATURE_FLAG_NONE; // SV_VertexIDから三角形を作るので頂点入力はない
+	descs.push_back(std::move(deferredLightingDesc));
 	return descs;
 }
 

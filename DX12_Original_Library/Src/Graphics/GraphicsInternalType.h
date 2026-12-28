@@ -73,6 +73,10 @@ enum class PipelineID
 	Primitive3DDebugLine, // あたり判定可視化用のLineList
 	TerrainWire, // テッセレーションデモ
 	PostEffect, // シーンRTを画面へ描画するPSO
+	ModelGBuffer, // モデルをGBufferへ描画
+	ModelGBufferDoubleSided, // モデルをGBufferへ両面描画
+	TerrainGBuffer, // TerrainをGBufferへ描画
+	DeferredLighting, // GBufferと深度から画面全体を照らす
 	Count,
 };
 
@@ -87,6 +91,7 @@ enum class RootSigID
 	PostEffect, // シーンRTのSRVのPSから読むためのルートシグネチャ
 	Compute, // Compute計算を行う
 	VFX, // VFX用
+	DeferredLighting, // GBufferと深度を読むライティング用
 	Count,
 };
 
@@ -548,7 +553,8 @@ struct TerrainCB
 	Vector4 color{ 1.0f, 1.0f, 1.0f, 1.0f }; // 色
 	float heightScale{ 1.0f }; // 高さ具合
 	float tessFactor{ 4.0f }; // 分割係数
-	float padding[2]{};
+	float horizontalScale{ 1.0f }; // XZ方向の大きさ(HeightMapの傾きから法線を求めるために使う)
+	float padding{};
 };
 
 // VFX描画に必要なCB

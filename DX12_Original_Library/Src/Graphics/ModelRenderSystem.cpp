@@ -122,6 +122,28 @@ void ModelRenderSystem::FlushOpaque(D3D12_GPU_VIRTUAL_ADDRESS _shadowFrameAddres
 	}
 }
 
+void ModelRenderSystem::FlushGBuffer(D3D12_GPU_VIRTUAL_ADDRESS _shadowFrameAddress, D3D12_GPU_DESCRIPTOR_HANDLE _shadowMapSRV)
+{
+	if (opaqueModels.empty()) return;
+	if (!renderer.BeginModelDraw(_shadowFrameAddress, _shadowMapSRV)) return; // Forwardと同じRootSignatureを使う
+	for (const ModelDrawPacket& packet : opaqueModels)
+	{
+		if (packet.material) continue; // 自作materialのPSOは色を1枚へ出すのでGBufferへ描けない
+		renderer.DrawSubMesh(packet, GraphicsPass::GBuffer);
+	}
+}
+
+void ModelRenderSystem::FlushOpaqueCustomMaterial(D3D12_GPU_VIRTUAL_ADDRESS _shadowFrameAddress, D3D12_GPU_DESCRIPTOR_HANDLE _shadowMapSRV)
+{
+	if (opaqueModels.empty()) return;
+	if (!renderer.BeginModelDraw(_shadowFrameAddress, _shadowMapSRV)) return; // ライティングPassでRootSignatureが変わっているので設定し直す
+	for (const ModelDrawPacket& packet : opaqueModels)
+	{
+		if (!packet.material) continue; // 内蔵materialはGBufferへ描画済み
+		renderer.DrawSubMesh(packet, GraphicsPass::OpaqueModel);
+	}
+}
+
 void ModelRenderSystem::FlushBlend(D3D12_GPU_VIRTUAL_ADDRESS _shadowFrameAddress, D3D12_GPU_DESCRIPTOR_HANDLE _shadowMapSRV)
 {
 	if (blendModels.empty()) return;

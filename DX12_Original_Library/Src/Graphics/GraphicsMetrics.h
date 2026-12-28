@@ -18,6 +18,8 @@ enum class GraphicsPass : std::uint8_t
 	Terrain,
 	VFXMesh, // ワールド空間のVFXメッシュ(板・帯)
 	Compute, // ComputeShaderの実行(描画ではないが時間と回数を同じ仕組みで計測する)
+	GBuffer, // Deferred用の材質と法線の書き込み
+	DeferredLighting, // GBufferと深度を読む画面単位のライティング
 	Count
 };
 
