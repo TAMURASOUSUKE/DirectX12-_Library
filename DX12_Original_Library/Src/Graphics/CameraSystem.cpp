@@ -79,7 +79,9 @@ bool CameraSystem::RecalculateMatrix()
 	const Vector3 up{ normalizedRotation.RotateVector(Vector3::Up) };
 
 	viewMatrix = Mat4x4::MakeLookAt(position, position + forward, up);
-	projectionMatrix = Mat4x4::MakePerspective(currentCamera.fieldOfViewY, aspectRatio, currentCamera.nearClip, currentCamera.farClip);
+
+	// z-fighting防止のためにnear1-far0の状態に入れ替える
+	projectionMatrix = Mat4x4::MakePerspective(currentCamera.fieldOfViewY, aspectRatio, currentCamera.farClip, currentCamera.nearClip);
 
 	// 行ベクトル規約のライブラリなのでView * Projectionの順
 	viewProjectionMatrix = viewMatrix * projectionMatrix;

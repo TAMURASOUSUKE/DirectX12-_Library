@@ -317,7 +317,7 @@ namespace
 	{
 		true, // 有効
 		D3D12_DEPTH_WRITE_MASK_ALL, // 奥行情報を深度バッファに保存する
-		D3D12_COMPARISON_FUNC_LESS, // DepthFunc(深度比較関数) : 手前(数値が小さい)にあれば成功
+		D3D12_COMPARISON_FUNC_GREATER, // DepthFunc(深度比較関数) : 手前(数値が大きい)にあれば成功 : Reversed-Z
 		false, // stencil比較しない
 		static_cast<UINT8>(D3D12_DEFAULT_STENCIL_READ_MASK), // 全てのビット対象
 		static_cast<UINT8>(D3D12_DEFAULT_STENCIL_WRITE_MASK), // 全てのビット対象
@@ -331,7 +331,21 @@ namespace
 	{
 		true, // 有効
 		D3D12_DEPTH_WRITE_MASK_ZERO, // 奥行情報を深度バッファに保存しない
-		D3D12_COMPARISON_FUNC_LESS, // DepthFunc(深度比較関数) : 手前(数値が小さい)にあれば成功
+		D3D12_COMPARISON_FUNC_GREATER, // DepthFunc(深度比較関数) : 手前(数値が大きい)にあれば成功 Reversed-Z
+		false, // stencil比較しない
+		static_cast<UINT8>(D3D12_DEFAULT_STENCIL_READ_MASK), // 全てのビット対象
+		static_cast<UINT8>(D3D12_DEFAULT_STENCIL_WRITE_MASK), // 全てのビット対象
+		// 表側と裏側の操作
+		STENCIL_DISABLED_OP, // FrontFace
+		STENCIL_DISABLED_OP  // BackFace
+	};
+
+	// 影の書き込み
+	constexpr D3D12_DEPTH_STENCIL_DESC SHADOW_WRITE
+	{
+		true, // 有効
+		D3D12_DEPTH_WRITE_MASK_ALL, // 奥行情報を深度バッファに保存する
+		D3D12_COMPARISON_FUNC_LESS, // DepthFunc(深度比較関数) : 手前(数値が小さい)にあれば成功 平行投影で作るため距離で割らず1が遠くに集まらないためLESS比較
 		false, // stencil比較しない
 		static_cast<UINT8>(D3D12_DEFAULT_STENCIL_READ_MASK), // 全てのビット対象
 		static_cast<UINT8>(D3D12_DEFAULT_STENCIL_WRITE_MASK), // 全てのビット対象
@@ -356,7 +370,7 @@ namespace
 		// ReadOnly
 		{DEPTH_READ_ONLY, DXGI_FORMAT_D32_FLOAT },
 		// ShadowWrite
-		{DEPTH_READ_WRITE, DXGI_FORMAT_D32_FLOAT},
+		{SHADOW_WRITE, DXGI_FORMAT_D32_FLOAT},
 	};
 	static_assert(_countof(DEPTH_TABLE) == static_cast<size_t>(DepthParam::Count), "DepthParamのID数と実値の総数が合いません\n");
 

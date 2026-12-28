@@ -4,7 +4,7 @@
 
 namespace 
 {
-	constexpr float CLEAR_DEPTH{ 1.0f }; // 深度のクリア値(最も遠い値)
+	constexpr float CLEAR_DEPTH{ 0.0f }; // 深度のクリア値 最も遠い値を入れるがReversed-zを導入するので0
 }
 
 bool SceneDepth::Setup(ID3D12Device* _device, UINT _width, UINT _height)
