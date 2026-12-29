@@ -1,5 +1,6 @@
 #pragma once
 #include <windows.h>
+#include <dxgiformat.h>
 #include "GraphicsType.h"
 
 // DX12の初期化や描画に関する定数を作成する
@@ -30,6 +31,8 @@ constexpr size_t MAX_MODEL_DRAW_PACKET_COUNT{ 2048 }; // 全サブメッシュ�
 constexpr UINT SHADOW_MAP_RESOLUTION{ 2048 }; // 影の解像度
 constexpr UINT INVALID_INDEX{ UINT_MAX }; // Descriptorハンドルのindex無効値
 constexpr size_t MAX_RENDER_TARGET_COUNT{ 16 }; // 登録できるRenderTargetの最大数
+constexpr DXGI_FORMAT SCENE_COLOR_FORMAT{ DXGI_FORMAT_R16G16B16A16_FLOAT }; // sceneRTとそこへ描くPSOのformat
+constexpr DXGI_FORMAT FINAL_OUTPUT_FORMAT{ DXGI_FORMAT_R8G8B8A8_UNORM_SRGB }; // 最後の描き先としてのformat
 constexpr size_t MAX_CUSTOM_SHADER_COUNT{ 128 }; // 登録できるShaderの最大数
 constexpr size_t MAX_MATERIAL_COUNT{ 256 }; // 登録できるmaterialの最大数
 constexpr size_t MAX_COMPUTE_PIPELINE_COUNT{ 64 }; // 登録できるComputePipelineの最大数

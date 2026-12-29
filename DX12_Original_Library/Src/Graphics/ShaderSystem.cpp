@@ -425,6 +425,7 @@ ComPtr<ID3D12PipelineState> ShaderSystem::CreateMaterialPipeline(ShaderUsage _us
 		desc.blend = BlendMode::Opaque;
 		// 画面全体への後処理なので深度は使用しない
 		desc.depth = DepthParam::None;
+		desc.colorTarget = ColorTargetParam::FinalOutput;
 		desc.topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 		desc.fillMode = D3D12_FILL_MODE_SOLID;
 		break;

@@ -139,6 +139,7 @@ enum class ColorTargetParam
 	SceneColor, // 通常の画面色へ出力する
 	None,       // ShadowPassなど、色を出力せず深度だけ書き込む
 	GBuffer, // Deferred用のGBuffer(BaseColor+Metallic、法線+Roughness)の2枚と、発光を書く画面の色へ出力する
+	FinalOutput, // 最終的な出力先
 	Count,
 };
 
