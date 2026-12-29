@@ -86,6 +86,7 @@ enum class PipelineID
 	DeferredLighting, // GBufferと深度から画面全体を照らす
 	RenderDebug, // 描画の途中の画像を見やすい色に変える
 	ToneMapping, // HDRのシーンRTを画面に出せる0～1の範囲へ収める
+	SpriteFinalOutput, // ToneMappingの後の画面へ描画する前面の画像
 	Count,
 };
 
@@ -648,6 +649,7 @@ struct MaterialData
 	ShaderUsage usage{ ShaderUsage::PostEffect }; // Shaderがどの描画カテゴリだったか
 	ComPtr<ID3D12PipelineState> pipelineState{}; // Shaderと用途ごとのPSO設定から生成したもの(内蔵PSOならShaderSystemでIDから生成するが外部はそのIDに登録できないのでmaterialが直接持つ)
 	ComPtr<ID3D12PipelineState> gbufferPipelineState{}; // DeferredでGBufferへ書くPSO 空ならライティングの後にpipelineStateで描く
+	ComPtr<ID3D12PipelineState> finalOutputPipelineState{}; // 前面SpriteをToneMappingの後の画面へ描くPSO Sprite以外は空
 	MaterialPipelineSource pipelineSource{ MaterialPipelineSource::Builtin }; // PSOの状態
 	MaterialParameterSet parameters{}; // slot0-3のユーザーパラメータ
 	MaterialResourceSet resourceSlots{}; // ユーザーが定義するリソースのスロット

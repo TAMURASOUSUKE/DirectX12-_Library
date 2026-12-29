@@ -2418,6 +2418,10 @@ void  GraphicsResourceManager::Unload(MaterialHandle _handle)
 	{
 		pendingRelease.pipelineStates.push_back(std::move(materialSlots[index].data.gbufferPipelineState));
 	}
+	if (materialSlots[index].data.finalOutputPipelineState)
+	{
+		pendingRelease.pipelineStates.push_back(std::move(materialSlots[index].data.finalOutputPipelineState));
+	}
 
 	// CPU側のMaterial情報を破棄する
 	materialSlots[index].data = MaterialData{};

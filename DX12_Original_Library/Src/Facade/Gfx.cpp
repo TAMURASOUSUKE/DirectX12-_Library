@@ -75,12 +75,13 @@ namespace {
 		// 図形塗りつぶし
 		{ .rootSignatureID = RootSigID::Shape, .pipelineID = PipelineID::ShapeFill,
 		  .vs = BuiltinShaderID::ShapeVS, .ps = BuiltinShaderID::ShapePS,
-		  .layout = InputLayout::Shape, .blend = BlendMode::Alpha, .depth = DepthParam::None },
+		  .layout = InputLayout::Shape, .blend = BlendMode::Alpha, .depth = DepthParam::None,
+		  .colorTarget = ColorTargetParam::FinalOutput },
 		  // 図形ワイヤー
 		{ .rootSignatureID = RootSigID::Shape, .pipelineID = PipelineID::ShapeWire,
 		  .vs = BuiltinShaderID::ShapeVS, .ps = BuiltinShaderID::ShapePS,
 		  .layout = InputLayout::Shape, .blend = BlendMode::Alpha, .depth = DepthParam::None,
-		  .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE },
+		  .colorTarget = ColorTargetParam::FinalOutput, .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE },
 		  // 3Dモデル
 		{ .rootSignatureID = RootSigID::Model, .pipelineID = PipelineID::Model,
 		 .vs = BuiltinShaderID::ModelVS, .ps = BuiltinShaderID::ModelPS,
@@ -117,6 +118,11 @@ namespace {
 		{ .rootSignatureID = RootSigID::Texture, .pipelineID = PipelineID::Sprite,
 		 .vs = BuiltinShaderID::TextureVS, .ps = BuiltinShaderID::TexturePS,
 		 .layout = InputLayout::Sprite, .blend = BlendMode::Alpha, .depth = DepthParam::None },
+		// ToneMappingの後の画面へ描くテクスチャ
+		{ .rootSignatureID = RootSigID::Texture, .pipelineID = PipelineID::SpriteFinalOutput,
+		 .vs = BuiltinShaderID::TextureVS, .ps = BuiltinShaderID::TexturePS,
+		 .layout = InputLayout::Sprite, .blend = BlendMode::Alpha, .depth = DepthParam::None,
+		 .colorTarget = ColorTargetParam::FinalOutput },
 		// Terrain
 	  { .rootSignatureID = RootSigID::Terrain, .pipelineID = PipelineID::TerrainWire,
 	  .vs = BuiltinShaderID::TerrainVS, .ps = BuiltinShaderID::TerrainPS,
@@ -586,7 +592,7 @@ bool GfxInternal::Initialize(HWND _hwnd, int _clientWidth, int _clientHeight, in
 		return false;
 	}
 	// スプライトバッチ処理初期化
-	fgBatch.Setup(shaderSystem.GetRootSignature(RootSigID::Texture), shaderSystem.GetPipeline(PipelineID::Sprite), orthConstantBufferData.resource.Get());
+	fgBatch.Setup(shaderSystem.GetRootSignature(RootSigID::Texture), shaderSystem.GetPipeline(PipelineID::SpriteFinalOutput), orthConstantBufferData.resource.Get());
 	bgBatch.Setup(shaderSystem.GetRootSignature(RootSigID::Texture), shaderSystem.GetPipeline(PipelineID::Sprite), orthConstantBufferData.resource.Get());
 	shapeBatch.Setup(shaderSystem.GetRootSignature(RootSigID::Shape), shaderSystem.GetPipeline(PipelineID::ShapeFill), shaderSystem.GetPipeline(PipelineID::ShapeWire), orthConstantBufferData.resource.Get());
 	if (!primitive3DSystem.Setup(shaderSystem.GetRootSignature(RootSigID::Primitive3D), shaderSystem.GetPipeline(PipelineID::Primitive3DFill), shaderSystem.GetPipeline(PipelineID::Primitive3DMeshWire), shaderSystem.GetPipeline(PipelineID::Primitive3DDebugLine)))
@@ -805,22 +811,6 @@ void GfxInternal::EndFrame()
 			lastVFXFlushCpuMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - vfxFlushStart).count();
 			EndGPUTimingPass(GraphicsPass::VFXMesh, gpuTimingStarted); // 計測終了
 		}
-
-		// 前面2DSprite
-		{
-			const bool gpuTimingStarted{ BeginGPUTimingPass(GraphicsPass::ForegroundSprite) }; // 計測開始
-			GPU_MARKER("foreGround");
-			fgBatch.Flush(userMaterialParameterRingCBV, zeroMaterialParameterBuffer.resource.Get(), GraphicsPass::ForegroundSprite);
-			EndGPUTimingPass(GraphicsPass::ForegroundSprite, gpuTimingStarted); // 計測終了
-		}
-
-		// ShapeBatch描画
-		{
-			const bool gpuTimingStarted{ BeginGPUTimingPass(GraphicsPass::Shape2D) }; // 計測開始
-			GPU_MARKER("ShapeDraw");
-			shapeBatch.Flush();
-			EndGPUTimingPass(GraphicsPass::Shape2D, gpuTimingStarted); // 計測終了
-		}
 	}
 
 	auto* cmd{ GraphicsDevice::Instance().GetCommandList() };
@@ -923,6 +913,23 @@ void GfxInternal::EndFrame()
 			cmd->ResourceBarrier(1, &toRenderTarget);
 
 			EndGPUTimingPass(GraphicsPass::PostEffect, gpuTimingStarted);
+
+			// UIは画面用の色で作られているので、HDRの範囲を収めた後の画面へ直接描く
+			// 前面2DSprite
+			{
+				const bool spriteTimingStarted{ BeginGPUTimingPass(GraphicsPass::ForegroundSprite) }; // 計測開始
+				GPU_MARKER("foreGround");
+				fgBatch.Flush(userMaterialParameterRingCBV, zeroMaterialParameterBuffer.resource.Get(), GraphicsPass::ForegroundSprite);
+				EndGPUTimingPass(GraphicsPass::ForegroundSprite, spriteTimingStarted); // 計測終了
+			}
+
+			// ShapeBatch描画
+			{
+				const bool shapeTimingStarted{ BeginGPUTimingPass(GraphicsPass::Shape2D) }; // 計測開始
+				GPU_MARKER("ShapeDraw");
+				shapeBatch.Flush();
+				EndGPUTimingPass(GraphicsPass::Shape2D, shapeTimingStarted); // 計測終了
+			}
 		}
 		else
 		{
@@ -1387,7 +1394,23 @@ MaterialHandle Gfx::CreateMaterial(ShaderHandle _vertexShader, ShaderHandle _pix
 		return MaterialHandle{};
 	}
 
-	return resourceManager.RegisterMaterial(_pixelShader, std::move(pipeline), renderState);
+	// Spriteは描く層で描き先の形式が変わるので、前面用のPSOも作っておく
+	ComPtr<ID3D12PipelineState> finalOutputPipeline{};
+	if (pixelData->usage == ShaderUsage::Sprite)
+	{
+		finalOutputPipeline = shaderSystem.CreateMaterialPipeline(ShaderUsage::Sprite, vertexBlob, pixelData->blob.Get(), renderState, ColorTargetParam::FinalOutput);
+		if (!finalOutputPipeline)
+		{
+			DEBUG_LOG_ERROR("前面Sprite用PSOの作成に失敗しました\n");
+			return MaterialHandle{};
+		}
+	}
+
+	const MaterialHandle handle{ resourceManager.RegisterMaterial(_pixelShader, std::move(pipeline), renderState) };
+	if (!handle.IsValid()) return MaterialHandle{}; // ログは関数内で出す
+
+	resourceManager.Lookup(handle)->finalOutputPipelineState = std::move(finalOutputPipeline);
+	return handle;
 }
 
 MaterialHandle Gfx::CreateMaterial(const MaterialShaderDesc& _shaderDesc, const MaterialRenderDesc& _materialRenderDesc)
@@ -1722,7 +1745,8 @@ void Gfx::DrawSprite(const TextureAtlas& _atlas, int _frameIndex, Vector2 _posit
 
 void Gfx::DrawSpriteSized(TexHandle _texture, Vector2 _position, Vector2 _pixelSize, MaterialHandle _material, float _radRotation, SpriteFlip _flip, Vector4 _color, Vector2 _uvMin, Vector2 _uvMax, RenderLayer _layer)
 {
-	ID3D12PipelineState* usePipeline{ shaderSystem.GetPipeline(PipelineID::Sprite) }; // 最初は内蔵SpritePSO
+	const bool isForeground{ _layer == RenderLayer::ForeGround }; // 前面はToneMappingの後の画面へ描く
+	ID3D12PipelineState* usePipeline{ shaderSystem.GetPipeline(isForeground ? PipelineID::SpriteFinalOutput : PipelineID::Sprite) }; // 最初は内蔵SpritePSO
 	const MaterialParameterSet* useParameters{ nullptr }; // 内蔵Spriteならnull
 	const MaterialResourceSet* useTextures{ nullptr }; // 追加Textureがないならnull
 	// 外部materialが指定されている場合
@@ -1744,7 +1768,7 @@ void Gfx::DrawSpriteSized(TexHandle _texture, Vector2 _position, Vector2 _pixelS
 		else
 		{
 			// 有効なSpriteMaterialなら外部PSOへ差し替える
-			usePipeline = material->pipelineState.Get();
+			usePipeline = isForeground ? material->finalOutputPipelineState.Get() : material->pipelineState.Get();
 			// RegisterSprite内で値をコピーするためフレーム中は保持しない
 			useParameters = &material->parameters;
 			useTextures = &material->resourceSlots;
