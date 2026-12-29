@@ -4,6 +4,7 @@
 #include "VfxMeshTest.h"
 #include "VfxParticleTest.h"
 #include "VfxStressTest.h"
+#include "ToneMappingTest.h"
 #include "SocketTest.h"
 #include "CrossFadeTest.h"
 #include "RootMotionTest.h"
@@ -197,6 +198,9 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	VfxStressTest vfxStressTest{};
 	if (!vfxStressTest.Setup()) DEBUG_LOG_ERROR("VfxStressTestの初期化に失敗しました\n");
 
+	ToneMappingTest toneMappingTest{};
+	if (!toneMappingTest.Setup()) DEBUG_LOG_ERROR("ToneMappingTestの初期化に失敗しました\n");
+
 	// ゲームループ
 	while (TSLib::ProcessMessage() && !Input::IsKeyPushed(KeyCode::Button::ESC) && !Input::IsPadPushed(PadCode::Button::BACK))
 	{
@@ -338,6 +342,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 
 		vfxParticleTest.Update(Time::UnscaledDeltaTime());
 		vfxStressTest.Update(Time::UnscaledDeltaTime());
+		toneMappingTest.Update();
 
 		Gfx::UpdateAnim(gamePlayerInstance, Time::DeltaTime());
 
@@ -387,6 +392,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 		}
 
 		vfxMeshTest.Draw();
+		toneMappingTest.Draw(camera);
 
 		//Gfx::DrawString(fpsValue.c_str(), { 0.0f, 0.0f });
 		//Gfx::DrawString(targetFPS.c_str(), { 0.0f, 30.0f });
@@ -407,6 +413,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 		TSLib::EndFrame(); // フレーム終了処理
 	}
 
+	toneMappingTest.Shutdown();
 	vfxStressTest.Shutdown();
 	vfxMeshTest.Shutdown();
 	vfxParticleTest.Shutdown();

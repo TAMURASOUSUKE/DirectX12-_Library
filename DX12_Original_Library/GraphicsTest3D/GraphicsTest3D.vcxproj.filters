@@ -50,6 +50,9 @@
     <ClInclude Include="CrossFadeTest.h">
       <Filter>ソース ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="ToneMappingTest.h">
+      <Filter>ソース ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="RootMotionTest.h">
       <Filter>ソース ファイル</Filter>
     </ClInclude>

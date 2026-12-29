@@ -168,6 +168,11 @@ namespace {
 		 .vs = BuiltinShaderID::PostEffectVS, .ps = BuiltinShaderID::DeferredLightingPS,
 		 .layout = InputLayout::None, .blend = BlendMode::Additive, .depth = DepthParam::None, // 発光の上へ足す 深度はSRVとして読むので深度テストはしない
 		 .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE },
+		// ToneMapping
+		{ .rootSignatureID = RootSigID::PostEffect, .pipelineID = PipelineID::ToneMapping,
+		 .vs = BuiltinShaderID::PostEffectVS, .ps = BuiltinShaderID::ToneMappingPS,
+		 .layout = InputLayout::None, .blend = BlendMode::Opaque, .depth = DepthParam::None, .colorTarget = ColorTargetParam::FinalOutput,
+		 .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE },
 #if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
 		// 描画の途中の画像を見やすい色に変える
 		{ .rootSignatureID = RootSigID::PostEffect, .pipelineID = PipelineID::RenderDebug,
@@ -839,8 +844,8 @@ void GfxInternal::EndFrame()
 			cmd->OMSetRenderTargets(1, &currentRTV, false, nullptr);
 			// シーンRTをフルスクリーン三角形として描画する
 			cmd->SetGraphicsRootSignature(shaderSystem.GetRootSignature(RootSigID::PostEffect));
-			// 最初は内蔵のPSOを選ぶ
-			ID3D12PipelineState* postEffectPipeline{ shaderSystem.GetPipeline(PipelineID::PostEffect) };
+			// 最初は内蔵のToneMappingを選び、HDRのシーンRTを画面の範囲へ収める
+			ID3D12PipelineState* postEffectPipeline{ shaderSystem.GetPipeline(PipelineID::ToneMapping) };
 			// パラメータを取り出すために使われているmaterialDataも保持する
 			MaterialData* activePostEffectMaterial{ nullptr }; // このendframeないだけで利用
 			// 外部materialが設定されている場合は台帳から取得
@@ -855,7 +860,7 @@ void GfxInternal::EndFrame()
 				}
 				else
 				{
-					// Unloadで無効になっていた場合内蔵PSOで描画して次回以降素通しに戻す
+					// Unloadで無効になっていた場合内蔵PSOで描画して次回以降ToneMappingだけに戻す
 					currentPostEffectMaterial = {};
 				}
 			}

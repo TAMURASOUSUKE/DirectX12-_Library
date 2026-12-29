@@ -607,6 +607,9 @@
     <FxCompile Include="Src\Shaders\RenderDebugPS.hlsl">
       <ShaderType>Pixel</ShaderType>
     </FxCompile>
+    <FxCompile Include="Src\Shaders\ToneMappingPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FxCompile>
     <FxCompile Include="Src\Shaders\DeferredLightingPS.hlsl">
       <ShaderType>Pixel</ShaderType>
     </FxCompile>

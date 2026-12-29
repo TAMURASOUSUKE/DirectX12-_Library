@@ -296,6 +296,7 @@
     <ClInclude Include="CrossFadeTest.h" />
     <ClInclude Include="RootMotionTest.h" />
     <ClInclude Include="SocketTest.h" />
+    <ClInclude Include="ToneMappingTest.h" />
     <ClInclude Include="VfxMeshTest.h" />
     <ClInclude Include="VfxParticleTest.h" />
   </ItemGroup>

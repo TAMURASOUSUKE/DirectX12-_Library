@@ -48,6 +48,7 @@ enum class BuiltinShaderID : size_t
 	TerrainGBufferPS,
 	DeferredLightingPS,
 	RenderDebugPS,
+	ToneMappingPS,
 
 	Count,
 
@@ -84,6 +85,7 @@ enum class PipelineID
 	TerrainGBuffer, // TerrainをGBufferへ描画
 	DeferredLighting, // GBufferと深度から画面全体を照らす
 	RenderDebug, // 描画の途中の画像を見やすい色に変える
+	ToneMapping, // HDRのシーンRTを画面に出せる0～1の範囲へ収める
 	Count,
 };
 
