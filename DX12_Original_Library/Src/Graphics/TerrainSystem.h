@@ -5,6 +5,7 @@
 #include "../Core/Handle/TexHandle.h"
 #include "RingConstantBuffer.h"
 #include "GraphicsInternalType.h"
+#include "GraphicsMetrics.h"
 using Microsoft::WRL::ComPtr;
 
 
@@ -18,8 +19,8 @@ public:
 	TerrainSystem(const  TerrainSystem& _other) = delete;
 	TerrainSystem& operator=(const TerrainSystem& _other) = delete;
 
-	// 初期化関数
-	bool Setup(ID3D12RootSignature* _rootSig, ID3D12PipelineState* _pipelineState);
+	// 初期化関数 GBuffer用のPSOはDeferredを使わない場合nullでもよい
+	bool Setup(ID3D12RootSignature* _rootSig, ID3D12PipelineState* _pipelineState, ID3D12PipelineState* _gbufferPipelineState);
 
 	// 終了処理
 	void Shutdown();
@@ -29,6 +30,8 @@ public:
 
 	// 登録された描画命令を実行する
 	void Flush(ID3D12GraphicsCommandList* _cmd);
+	// 登録された描画命令をGBufferへ描画する
+	void FlushGBuffer(ID3D12GraphicsCommandList* _cmd);
 
 	// フレーム開始の状態へリセットする
 	void Reset();
@@ -44,12 +47,15 @@ private:
 		TexHandle heightMap;
 	};
 
+	// 登録された全てのTerrainを指定されたPSOで描画する
+	void DrawTerrains(ID3D12GraphicsCommandList* _cmd, ID3D12PipelineState* _pipelineState, GraphicsPass _pass);
 	// グリッド生成の責任を持つ関数
 	bool CreateGrid();
 
 private:
 	ComPtr<ID3D12RootSignature> rootSig{ nullptr }; // ルートシグネチャ
 	ComPtr<ID3D12PipelineState> pipeline{ nullptr }; // PSO
+	ComPtr<ID3D12PipelineState> gbufferPipeline{ nullptr }; // GBufferへ描画するPSO
 	VertexBuffer vertexBuffer{}; // 頂点バッファ
 	IndexBuffer indexBuffer{}; // インデックスバファ
 	RingConstantBuffer ringCBV{}; // 描画に必要な定数バッファをリングバッファ管理に入れる

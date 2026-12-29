@@ -45,8 +45,6 @@ public:
 	ID3D12GraphicsCommandList* GetCommandList() const;
 	// 現在のRTVハンドルを取得するGetter
 	D3D12_CPU_DESCRIPTOR_HANDLE GetCurrentRTV() const;
-	// DSVのハンドルを取得するGetter
-	D3D12_CPU_DESCRIPTOR_HANDLE GetDSV() const;
 	// 現在のフレームインデックスを取得する
 	UINT GetCurrentFrameIndex() const;
 
@@ -74,8 +72,6 @@ private:
 
 	// SwapChainからBackBufferを取得してRTVを作成する
 	bool CreateBackBufferView();
-	//　指定サイズの深度バッファを作る
-	bool CreateDepthStencilBuffer(UINT _width, UINT _height);
 
 private:
 	bool isVSyncEnabled{ true }; // デフォルトは垂直同期を有効にする
@@ -97,9 +93,7 @@ private:
 	// 画面表示
 	ComPtr<IDXGISwapChain4> swapChain; // バッファ交換
 	ComPtr<ID3D12Resource> backBuffers[FRAME_BUFFER_COUNT]; // ダブルバッファ
-	ComPtr<ID3D12Resource> dsvResource; // 深度バッファ用のリソース
 	ComPtr<ID3D12DescriptorHeap> rtvHeap; // RTV用のヒープ
-	ComPtr<ID3D12DescriptorHeap> dsvHeap;
 	UINT rtvDescriptorSize{ 0 }; // RTV一つのサイズ
 	UINT currentFrameIndex{ 0 }; // 今どちらのバッファか
 

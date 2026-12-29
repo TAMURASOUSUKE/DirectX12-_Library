@@ -6,7 +6,7 @@
 #include "DescriptorManager.h"
 #include "TerrainSystem.h"
 
-bool TerrainSystem::Setup(ID3D12RootSignature* _rootSig, ID3D12PipelineState* _pipelineState)
+bool TerrainSystem::Setup(ID3D12RootSignature* _rootSig, ID3D12PipelineState* _pipelineState, ID3D12PipelineState* _gbufferPipelineState)
 {
 	if (isInitialize)
 	{
@@ -22,6 +22,7 @@ bool TerrainSystem::Setup(ID3D12RootSignature* _rootSig, ID3D12PipelineState* _p
 
 	rootSig = _rootSig;
 	pipeline = _pipelineState;
+	gbufferPipeline = _gbufferPipelineState;
 
 	if (!CreateGrid()) return false;
 
@@ -35,6 +36,7 @@ void TerrainSystem::Shutdown()
 	// 各リソースを空にする
 	rootSig.Reset();
 	pipeline.Reset();
+	gbufferPipeline.Reset();
 	indexBuffer = IndexBuffer{};
 	vertexBuffer = VertexBuffer{};
 	ringCBV.Shutdown();
@@ -84,6 +86,7 @@ void TerrainSystem::RegsterTerrain(Vector3 _position, float _scale, float _tessF
 	cb.mvp = worldMat * _viewProjectionMatrix;
 	cb.color = _color;
 	cb.heightScale = effectiveHeightScale;
+	cb.horizontalScale = _scale;
 	cb.tessFactor = std::clamp(_tessFactor, 1.0f, 64.0f); // HSの分割係数の有効範囲内(1-64)にClamp
 	// 同じCBをHSとDSへ渡す
 	const D3D12_GPU_VIRTUAL_ADDRESS cbAddress{ ringCBV.Update(&cb, sizeof(TerrainCB)) };
@@ -102,6 +105,16 @@ void TerrainSystem::RegsterTerrain(Vector3 _position, float _scale, float _tessF
 
 void TerrainSystem::Flush(ID3D12GraphicsCommandList* _cmd)
 {
+	DrawTerrains(_cmd, pipeline.Get(), GraphicsPass::Terrain);
+}
+
+void TerrainSystem::FlushGBuffer(ID3D12GraphicsCommandList* _cmd)
+{
+	DrawTerrains(_cmd, gbufferPipeline.Get(), GraphicsPass::GBuffer);
+}
+
+void TerrainSystem::DrawTerrains(ID3D12GraphicsCommandList* _cmd, ID3D12PipelineState* _pipelineState, GraphicsPass _pass)
+{
 	if (!isInitialize) return;
 	GraphicsResourceManager& instance{GraphicsResourceManager::Instance()};
 	for (const TerrainContext& context : terrainContexts)
@@ -113,10 +126,10 @@ void TerrainSystem::Flush(ID3D12GraphicsCommandList* _cmd)
 		if (context.gpuVirtualAddress == 0) continue;
 
 		// ホットパスのためログは出さず止める
-		if (!_cmd || !vertexBuffer.resource || !indexBuffer.resource || !rootSig || !pipeline) return;
+		if (!_cmd || !vertexBuffer.resource || !indexBuffer.resource || !rootSig || !_pipelineState) return;
 
 		_cmd->SetGraphicsRootSignature(rootSig.Get());
-		_cmd->SetPipelineState(pipeline.Get());
+		_cmd->SetPipelineState(_pipelineState);
 		DescriptorManager::Instance().SetDiscriptor(_cmd); // SRVを使うのでDescriptorHeapをセット
 
 		// RootParam[0] : HS b0
@@ -129,7 +142,7 @@ void TerrainSystem::Flush(ID3D12GraphicsCommandList* _cmd)
 		_cmd->IASetIndexBuffer(&indexBuffer.indexView);
 		// 3インデックスで1つの三角形パッチとして渡す
 		_cmd->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST);
-		GraphicsMetrics::RecordDrawCall(GraphicsPass::Terrain);
+		GraphicsMetrics::RecordDrawCall(_pass);
 		_cmd->DrawIndexedInstanced(indexBuffer.indexCount, 1, 0, 0, 0);
 	}
 }

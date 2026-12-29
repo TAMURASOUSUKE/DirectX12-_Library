@@ -48,8 +48,8 @@ public:
 	// ImGuiの見本の窓を出す
 	void ShowDemoWindow();
 
-	// Windowを出して中身の関数を呼ぶ
-	void Window(const std::string& _name, const std::function<void()>& _content);
+	// Windowを出して中身の関数を呼ぶ _firstSizeは大きさの記録が無い時に使う 0なら中身に合わせる
+	void Window(const std::string& _name, const std::function<void()>& _content, const Vector2Int& _firstSize = Vector2Int::Zero);
 	// 文字を出す
 	void Text(const std::string& _text);
 	// 色を付けて文字を出す 値はrgbaの順で0から1
@@ -83,6 +83,8 @@ public:
 	bool Edit(const std::string& _name, int& _value, int _min, int _max);
 	// 最小と最大の間に収めて値を変える欄を出す float版
 	bool Edit(const std::string& _name, float& _value, float _min, float _max);
+	// 最小と最大の間をつまみで動かす欄を出す 小さい値ほど細かく動く
+	bool Slider(const std::string& _name, float& _value, float _min, float _max);
 	// 色を変える欄を出す 値はrgbaの順で0から1
 	bool EditColor(const std::string& _name, Vector4& _color);
 	// 選択肢から1つ選ぶ欄を出す 変わったフレームだけtrue
@@ -91,6 +93,8 @@ public:
 	void Tree(const std::string& _name, const std::function<void()>& _content);
 	// 値の並びを色付きの折れ線で出す 名前は見分けるためだけに使う _offsetは一番古い値の番号
 	void PlotLines(const std::string& _name, const float* _values, int _count, int _offset, const Vector4& _color);
+	// Windowの残りの場所へ縦横比を保って画像を出す 出せたらtrue
+	bool Image(D3D12_GPU_DESCRIPTOR_HANDLE _srv, const Vector2Int& _imageSize);
 	// 次の部品を同じ行に並べる
 	void SameLine();
 	// 区切りの線を出す

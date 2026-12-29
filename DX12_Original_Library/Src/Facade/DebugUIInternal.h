@@ -4,6 +4,8 @@
 class ParamSystem;
 class BehaviorTreeSystem;
 class FrameDebugProfiler;
+class RenderDebugSystem;
+enum class RenderPath;
 
 // 開発用の画面のユーザーに提供しない部分を作成する
 namespace DebugUIInternal
@@ -22,6 +24,8 @@ namespace DebugUIInternal
 	void DrawBehaviorTree(BehaviorTreeSystem& _behaviorTreeSystem);
 	// 計測を見るWindowを出す BeginFrameの後に呼ぶ
 	void DrawProfiler(FrameDebugProfiler& _profiler);
+	// 描画の途中の画像を見るWindowを出す BeginFrameの後に呼ぶ 照らし方が選び直されたら_renderPathを書き換えてtrue
+	bool DrawRenderDebug(RenderDebugSystem& _renderDebugSystem, const Vector2Int& _screenSize, RenderPath& _renderPath);
 	// 溜めた窓を描く
 	void Render();
 	// ウィンドウのメッセージを渡す 処理し終えたらtrue

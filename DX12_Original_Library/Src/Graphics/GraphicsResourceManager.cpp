@@ -1222,6 +1222,8 @@ ModelHandle GraphicsResourceManager::LoadModel(const char* _filePath)
 		Mat4x4 zFlip{ Mat4x4::MakeScaling(Vector3{1.0f, 1.0f, -1.0f}) };
 		Mat4x4 finalMat{ nodeMat * zFlip };
 
+		const Mat4x4 normalMat{ Mat4x4::MakeTransposed(finalMat.MakeAffineInverse()) }; // 法線用の逆転置行列(非均一スケールでも面に垂直なまま移せる)
+
 		// このnodeがさすmeshのprimitiveを処理する
 		const cgltf_mesh& mesh{ *node->mesh };
 		for (cgltf_size j = 0; j < mesh.primitives_count; j++)
@@ -1282,13 +1284,14 @@ ModelHandle GraphicsResourceManager::LoadModel(const char* _filePath)
 				verticesData[k].position[1] = worldPos.y;
 				verticesData[k].position[2] = worldPos.z;
 
-				// とりあえずnormalは今は生のまま読む
+				// 法線を読む(ローカル空間の向き)
 				cgltf_accessor_read_float(normalAccessor, k, verticesData[k].normal, 3);
 
-				// Boneへ付けるmeshは位置と同じ変換で法線の向きも移す
-				if (isAttachedToBone)
+				// 頂点を焼き込むmeshは位置に合わせて法線の向きも移す スキンのmeshはVSでBoneの行列を掛けるのでそのまま残す
+				if (isAttachedToBone || data->skins_count == 0)
 				{
-					Vector3 normal{ attachMatrix.TransformDirection(Vector3{ verticesData[k].normal[0], verticesData[k].normal[1], verticesData[k].normal[2] }) };
+					const Mat4x4& directionMat{ isAttachedToBone ? attachMatrix : normalMat }; // Boneへ付けるmeshは位置と同じ変換を使う
+					Vector3 normal{ directionMat.TransformDirection(Vector3{ verticesData[k].normal[0], verticesData[k].normal[1], verticesData[k].normal[2] }) };
 					normal.Normalize();
 					verticesData[k].normal[0] = normal.x;
 					verticesData[k].normal[1] = normal.y;
@@ -1486,7 +1489,7 @@ ModelHandle GraphicsResourceManager::LoadModel(const char* _filePath)
 }
 
 
-RTHandle GraphicsResourceManager::CreateRenderTarget(UINT _width, UINT _height)
+RTHandle GraphicsResourceManager::CreateRenderTarget(UINT _width, UINT _height, DXGI_FORMAT _format)
 {
 	// 満杯ガードを入れる
 	if (renderTargetFreeList.empty() && rtSlots.size() >= MAX_RENDER_TARGET_COUNT)
@@ -1502,6 +1505,12 @@ RTHandle GraphicsResourceManager::CreateRenderTarget(UINT _width, UINT _height)
 		return RTHandle{};
 	}
 
+	if (_format == DXGI_FORMAT_UNKNOWN)
+	{
+		DEBUG_LOG_ERROR("UNKNOWNがformatとして渡されました\n");
+		return RTHandle{};
+	}
+
 	D3D12_HEAP_PROPERTIES heapProperties{};
 	heapProperties.Type = D3D12_HEAP_TYPE_DEFAULT;
 
@@ -1511,7 +1520,7 @@ RTHandle GraphicsResourceManager::CreateRenderTarget(UINT _width, UINT _height)
 	resourceDesc.Height = _height; // 縦幅
 	resourceDesc.DepthOrArraySize = 1; // 深度または配列数
 	resourceDesc.MipLevels = 1; // ミップマップのレベル数
-	resourceDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; // 画素フォーマット
+	resourceDesc.Format = _format; // 画素フォーマット
 	resourceDesc.SampleDesc.Count = 1; // マルチサンプル数いったんMSAAを使用しない
 	resourceDesc.SampleDesc.Quality = 0; // マルチサンプルの品質MSAAが無効なので0
 	resourceDesc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN; // メモリ上のデータ配列pattern
@@ -1523,7 +1532,7 @@ RTHandle GraphicsResourceManager::CreateRenderTarget(UINT _width, UINT _height)
 
 	// 最適化クリア値を指定する
 	D3D12_CLEAR_VALUE optimizedClearValue{};
-	optimizedClearValue.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; // 作成するresourceとRTVのformatに合わせsる
+	optimizedClearValue.Format = _format; // 作成するresourceとRTVのformatに合わせsる
 	// 普段ClearRenderTargetViewへ渡す色(黒をデフォルトとする)
 	optimizedClearValue.Color[0] = 0.0f;
 	optimizedClearValue.Color[1] = 0.0f;
@@ -1554,7 +1563,7 @@ RTHandle GraphicsResourceManager::CreateRenderTarget(UINT _width, UINT _height)
 
 	// RTVの作成
 	D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
-	rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+	rtvDesc.Format = _format;
 	rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
 	rtvDesc.Texture2D.MipSlice = 0;
 	rtvDesc.Texture2D.PlaneSlice = 0;
@@ -1562,7 +1571,7 @@ RTHandle GraphicsResourceManager::CreateRenderTarget(UINT _width, UINT _height)
 
 	// SRVの作成
 	D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
-	srvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+	srvDesc.Format = _format;
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
 	srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 	srvDesc.Texture2D.MipLevels = 1;
@@ -2404,6 +2413,10 @@ void  GraphicsResourceManager::Unload(MaterialHandle _handle)
 	if (materialSlots[index].data.pipelineState)
 	{
 		pendingRelease.pipelineStates.push_back(std::move(materialSlots[index].data.pipelineState));
+	}
+	if (materialSlots[index].data.gbufferPipelineState)
+	{
+		pendingRelease.pipelineStates.push_back(std::move(materialSlots[index].data.gbufferPipelineState));
 	}
 
 	// CPU側のMaterial情報を破棄する

@@ -3,11 +3,13 @@
 #include <limits>
 #include <utility>
 #include <algorithm>
+#include <array>
 #include <exception>
 #include "../External/Common/d3dx12.h"
 #include "../External/cgltf.h"
 #include "../Debug/DebugLogs.h"
 #include "../Graphics/GraphicsMetrics.h"
+#include "../Graphics/DrawDebug/RenderDebugSystem.h"
 #include "../Graphics/GraphicsDevice.h"
 #include "../Graphics/DescriptorManager.h"
 #include "../Graphics/ShaderSystem.h"
@@ -42,6 +44,7 @@ namespace {
 	ConstantBufferData orthConstantBufferData; // 正射影行列用定数バッファのデータメンバ
 	DynamicBuffer zeroMaterialParameterBuffer{}; // パラメータ未設定スロットへバインドするゼロ埋めCB 全スロットで同じGPUアドレス
 	RingConstantBuffer userMaterialParameterRingCBV{}; // 外部MaterialのユーザーパラメータをGPUへ送るRing, PostEffectとSpriteで将来共有する
+	RingConstantBuffer deferredLightingFrameRingCBV{}; // ライティングPassが使う逆行列とカメラ位置をGPUへ送るRing
 	// 全Terrain描画で共有するグリッド
 	SpriteBatch fgBatch; // 手前のスプライトバッチ処理
 	SpriteBatch bgBatch; // 背景のスプライトバッチ処理
@@ -56,12 +59,14 @@ namespace {
 	ShadowSystem shadowSystem{}; // 平行光源ShadowMapを管理
 	VFXMeshSystem vfxMeshSystem{}; // VFXのシステム
 	VFXPlaySystem vfxPlaySystem{}; // VFXの再生管理
+	RenderDebugSystem renderDebugSystem{}; // 描画の途中の画像を見るためのシステム
 	BitmapFont defaultFont; // デフォルト用の文字列
 	D3D12_CPU_DESCRIPTOR_HANDLE finalOutputRTV{}; // ゲームの最後の描き先
 	std::function<void()> onOverlayDraw{}; // 画面の一番上へ描く処理
 	bool isSceneRenderTargetActive{ false }; 	// このフレームでシーンRTを描画先として使用できたか
 	MaterialHandle currentPostEffectMaterial{}; // 現在画面全体へ適用しているポストエフェクトmaterial(無効ハンドルなら内蔵の素通しPSOを使う)
 	DirectionalShadowSettings shadowSettings{}; // 最初は固定範囲でShadow Mappingを検証する
+	RenderPath renderPath{ RenderPath::Forward }; // 不透明モデルとTerrainの照らし方
 	GraphicsGPUTimingSystem gpuTimingSystem; // GPU実行時間を計測するシステム
 	std::vector<VFXVertex> trailVertexScratch{}; // DrawTrail3Dが毎回確保しないための使い回し領域
 	double lastVFXFlushCpuMilliseconds{ 0.0 }; // 前フレームのVFXメッシュ描画の記録にかかったCPU時間
@@ -140,13 +145,37 @@ namespace {
 		.vs = BuiltinShaderID::Primitive3DVS, .ps = BuiltinShaderID::Primitive3DUnlitPS,
 		.layout = InputLayout::Primitive3D, .blend = BlendMode::Opaque,
 		.depth = DepthParam::ReadOnly, .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE,
-		.fillMode = D3D12_FILL_MODE_SOLID}
-	};
-
-#ifdef _DEBUG
-	// ShadowMapの画面表示を切り替える デバッグ用フラグ
-	constexpr bool ENABLE_SHADOW_MAP_DEBUG_PREVIEW{ false };
+		.fillMode = D3D12_FILL_MODE_SOLID},
+		// モデルをGBufferへ描画
+		{.rootSignatureID = RootSigID::Model, .pipelineID = PipelineID::ModelGBuffer,
+		 .vs = BuiltinShaderID::ModelVS, .ps = BuiltinShaderID::ModelGBufferPS,
+		 .layout = InputLayout::Model, .blend = BlendMode::Opaque, .depth = DepthParam::ReadWrite,
+		 .colorTarget = ColorTargetParam::GBuffer, .cullMode = D3D12_CULL_MODE_BACK},
+		// モデルをGBufferへ両面描画
+		{.rootSignatureID = RootSigID::Model, .pipelineID = PipelineID::ModelGBufferDoubleSided,
+		 .vs = BuiltinShaderID::ModelVS, .ps = BuiltinShaderID::ModelGBufferPS,
+		 .layout = InputLayout::Model, .blend = BlendMode::Opaque, .depth = DepthParam::ReadWrite,
+		 .colorTarget = ColorTargetParam::GBuffer, .cullMode = D3D12_CULL_MODE_NONE}, // 両面なのでNONE
+		// TerrainをGBufferへ描画
+		{.rootSignatureID = RootSigID::Terrain, .pipelineID = PipelineID::TerrainGBuffer,
+		 .vs = BuiltinShaderID::TerrainVS, .ps = BuiltinShaderID::TerrainGBufferPS,
+		 .hs = BuiltinShaderID::TerrainHS, .ds = BuiltinShaderID::TerrainGBufferDS, // DSで法線も求める
+		 .layout = InputLayout::Texture, .blend = BlendMode::Opaque, .depth = DepthParam::ReadWrite,
+		 .colorTarget = ColorTargetParam::GBuffer, .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_PATCH,
+		 .fillMode = D3D12_FILL_MODE_SOLID}, // 照らした結果を見るため塗りつぶす
+		// GBufferと深度を読んで画面全体を照らす
+		{.rootSignatureID = RootSigID::DeferredLighting, .pipelineID = PipelineID::DeferredLighting,
+		 .vs = BuiltinShaderID::PostEffectVS, .ps = BuiltinShaderID::DeferredLightingPS,
+		 .layout = InputLayout::None, .blend = BlendMode::Additive, .depth = DepthParam::None, // 発光の上へ足す 深度はSRVとして読むので深度テストはしない
+		 .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE},
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+		// 描画の途中の画像を見やすい色に変える
+		{.rootSignatureID = RootSigID::PostEffect, .pipelineID = PipelineID::RenderDebug,
+		 .vs = BuiltinShaderID::PostEffectVS, .ps = BuiltinShaderID::RenderDebugPS,
+		 .layout = InputLayout::None, .blend = BlendMode::Opaque, .depth = DepthParam::None,
+		 .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE},
 #endif
+	};
 
 	namespace 
 	{
@@ -269,7 +298,7 @@ namespace {
 				return false;
 			}
 
-			const D3D12_CPU_DESCRIPTOR_HANDLE dsv{ GraphicsDevice::Instance().GetDSV() };
+			const D3D12_CPU_DESCRIPTOR_HANDLE dsv{ graphicsSystem.GetSceneDepth().GetDSV() };
 
 			// 通常描画では色と深度の両方を使用する
 			cmd->OMSetRenderTargets(1, &currentRTV, FALSE, &dsv);
@@ -286,61 +315,87 @@ namespace {
 			return true;
 		}
 
-#ifdef _DEBUG
-
-		// ShadowMapのR成分を画面左上へ表示する確認用描画
-		bool DrawShadowMapDebug()
+		// ライティングPassで画面全体が共有するデータ
+		struct DeferredLightingFrameCB
 		{
-			if (!shadowSystem.IsReady()) return false;
+			Mat4x4 inverseViewProjection{ Mat4x4::Identity }; // 深度からワールド座標へ戻す
+			Vector4 cameraPosition{}; // wは未使用
+		};
+		static_assert(sizeof(DeferredLightingFrameCB) == 80, "DeferredLightingFrameCBのサイズがHLSLと一致しません");
 
+		// 描画先をGBufferの2枚と画面の色へ切り替える ViewportとScissorは通常描画と同じなので変更しない
+		bool BindGBufferRenderState()
+		{
 			auto* cmd{ GraphicsDevice::Instance().GetCommandList() };
-			if (!cmd) return false;
+			GBuffer& gbuffer{ graphicsSystem.GetGBuffer() };
+			if (!gbuffer.TransitionToWrite(cmd)) return false; // ログは関数内で出す
+			gbuffer.Clear(cmd); // 何も描かれない所に前のフレームの値を残さない
 
-			ID3D12PipelineState* pipeline{ shaderSystem.GetPipeline(PipelineID::PostEffect) };
-			ID3D12RootSignature* rootSignature{ shaderSystem.GetRootSignature(RootSigID::PostEffect) };
-
-			if (!pipeline || !rootSignature) return false;
-
-			const Vector2Int screenSize{ graphicsSystem.GetScreenSize() };
-
-			// 画面の約30%を確認領域として使用する
-			const float previewSize{ static_cast<float>((std::min)(screenSize.x, screenSize.y)) * 0.3f };
-			constexpr float PREVIEW_MARGIN{ 16.0f };
-			const D3D12_VIEWPORT viewport{ PREVIEW_MARGIN, PREVIEW_MARGIN, previewSize, previewSize, 0.0f, 1.0f };
-
-			const D3D12_RECT scissorRect{ static_cast<LONG>(PREVIEW_MARGIN), static_cast<LONG>(PREVIEW_MARGIN), static_cast<LONG>(PREVIEW_MARGIN + previewSize), static_cast<LONG>(PREVIEW_MARGIN + previewSize) };
-
-			cmd->RSSetViewports(1, &viewport);
-			cmd->RSSetScissorRects(1, &scissorRect);
-
-			cmd->SetGraphicsRootSignature(rootSignature);
-			cmd->SetPipelineState(pipeline);
-
-			// ShadowMapはSRVなのでGPU可視DescriptorHeapが必要
-			DescriptorManager::Instance().SetDiscriptor(cmd);
-
-			// PostEffectのRootParameter[0]はt0
-			cmd->SetGraphicsRootDescriptorTable(0, shadowSystem.GetSRV());
-			cmd->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-			// PostEffectVSがSV_VertexIDからフルスクリーン三角形を作る
-			GraphicsMetrics::RecordDrawCall(GraphicsPass::DebugPreview);
-			cmd->DrawInstanced(3, 1, 0, 0);
-
-			// Debug表示で変更したViewportとScissorを通常サイズへ戻す
-			return BindMainRenderState();
+			const std::array<D3D12_CPU_DESCRIPTOR_HANDLE, GBUFFER_RESOURCE_COUNT> gbufferRTVs{ gbuffer.GetRTVHandles() };
+			const std::array<D3D12_CPU_DESCRIPTOR_HANDLE, GBUFFER_RESOURCE_COUNT + 1> rtvs{ gbufferRTVs[0], gbufferRTVs[1], currentRTV }; // 3枚目は発光を書く画面の色
+			const D3D12_CPU_DESCRIPTOR_HANDLE dsv{ graphicsSystem.GetSceneDepth().GetDSV() };
+			cmd->OMSetRenderTargets(static_cast<UINT>(rtvs.size()), rtvs.data(), FALSE, &dsv);
+			return true;
 		}
 
-#endif
+		// GBufferと深度を読んで画面全体を1回だけ照らす GBufferと深度は読める状態にしておくこと
+		bool DrawDeferredLighting(D3D12_GPU_VIRTUAL_ADDRESS _shadowFrameAddress, D3D12_GPU_DESCRIPTOR_HANDLE _shadowMapSRV)
+		{
+			const Vector3 cameraPosition{ cameraSystem.GetCameraPosition() };
+			const DeferredLightingFrameCB frameData{ cameraSystem.GetInverseViewProjectionMatrix(), { cameraPosition.x, cameraPosition.y, cameraPosition.z, 0.0f } };
+			const D3D12_GPU_VIRTUAL_ADDRESS frameAddress{ deferredLightingFrameRingCBV.Update(&frameData, static_cast<UINT>(sizeof(frameData))) };
+			const D3D12_GPU_VIRTUAL_ADDRESS lightAddress{ lightSystem.GetFrameGPUAddress() };
+			if (frameAddress == 0 || lightAddress == 0 || _shadowFrameAddress == 0 || _shadowMapSRV.ptr == 0)
+			{
+				DEBUG_LOG_ERROR("ライティングPassの共通データ取得に失敗しました\n");
+				return false;
+			}
+
+			auto* cmd{ GraphicsDevice::Instance().GetCommandList() };
+			const std::array<D3D12_GPU_DESCRIPTOR_HANDLE, GBUFFER_RESOURCE_COUNT> gbufferSRVs{ graphicsSystem.GetGBuffer().GetSRVHandles() };
+			cmd->SetGraphicsRootSignature(shaderSystem.GetRootSignature(RootSigID::DeferredLighting));
+			cmd->SetPipelineState(shaderSystem.GetPipeline(PipelineID::DeferredLighting));
+			DescriptorManager::Instance().SetDiscriptor(cmd); // SRVを使うのでDescriptorHeapをセット
+			cmd->SetGraphicsRootConstantBufferView(0, frameAddress); // 逆ViewProjectionとカメラ位置(b0)
+			cmd->SetGraphicsRootConstantBufferView(1, lightAddress); // シーンライト(b3)
+			cmd->SetGraphicsRootConstantBufferView(2, _shadowFrameAddress); // 影の光源ViewProjection(b5)
+			cmd->SetGraphicsRootDescriptorTable(3, gbufferSRVs[0]); // BaseColor + Metallic(t0)
+			cmd->SetGraphicsRootDescriptorTable(4, gbufferSRVs[1]); // 法線 + Roughness(t1)
+			cmd->SetGraphicsRootDescriptorTable(5, _shadowMapSRV); // ShadowMap(t2)
+			cmd->SetGraphicsRootDescriptorTable(6, graphicsSystem.GetSceneDepth().GetSRV()); // 深度(t3)
+			cmd->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+			GraphicsMetrics::RecordDrawCall(GraphicsPass::DeferredLighting);
+			cmd->DrawInstanced(3, 1, 0, 0); // SV_VertexIDから画面全体を覆う三角形を作る
+			return true;
+		}
+
+		// GBufferと深度の状態を切り替えながらライティングPassを実行する
+		bool ExecuteDeferredLightingPass(D3D12_GPU_VIRTUAL_ADDRESS _shadowFrameAddress, D3D12_GPU_DESCRIPTOR_HANDLE _shadowMapSRV)
+		{
+			auto* cmd{ GraphicsDevice::Instance().GetCommandList() };
+			SceneDepth& sceneDepth{ graphicsSystem.GetSceneDepth() };
+
+			// 描画先に付いたままでは読めないので、GBufferとDSVを外してから遷移する
+			cmd->OMSetRenderTargets(1, &currentRTV, FALSE, nullptr);
+			bool succeeded{ graphicsSystem.GetGBuffer().TransitionToRead(cmd) && sceneDepth.TransitionToRead(cmd) };
+			if (succeeded) succeeded = DrawDeferredLighting(_shadowFrameAddress, _shadowMapSRV);
+
+			// 照らせなかった場合も、後ろのForward描画が深度を使うので必ず書き込める状態へ戻す
+			const bool isRestored{ sceneDepth.TransitionToWrite(cmd) && BindMainRenderState() };
+			return succeeded && isRestored;
+		}
 
 		// Gfx内のメンバの掃除
 		void ShutdownGfxOwnedResources()
 		{
+			renderDebugSystem.Shutdown();
 			shadowSystem.Shutdown();
 			modelRenderSystem.Shutdown();
 			animSystem.Shutdown();
 			graphicsSystem.Shutdown();
 			terrainSystem.Shutdown();
 			userMaterialParameterRingCBV.Shutdown();
+			deferredLightingFrameRingCBV.Shutdown();
 			zeroMaterialParameterBuffer = DynamicBuffer{}; // 解放
 			// Batchが所有するVB,IBを解放
 			fgBatch.Shutdown();
@@ -361,6 +416,7 @@ namespace {
 			orthConstantBufferData = ConstantBufferData{};
 			currentRTV = {};
 			currentPostEffectMaterial = {};
+			renderPath = RenderPath::Forward;
 		}
 	}
 
@@ -487,13 +543,23 @@ bool GfxInternal::Initialize(HWND _hwnd, int _clientWidth, int _clientHeight, in
 	}
 	
 	// ShaderSystemから指定した型のRootSigとPipelineを持ってくる
-	if (!terrainSystem.Setup(shaderSystem.GetRootSignature(RootSigID::Terrain), shaderSystem.GetPipeline(PipelineID::TerrainWire)))
+	if (!terrainSystem.Setup(shaderSystem.GetRootSignature(RootSigID::Terrain), shaderSystem.GetPipeline(PipelineID::TerrainWire), shaderSystem.GetPipeline(PipelineID::TerrainGBuffer)))
 	{
 		DEBUG_LOG_ERROR("TerrainSystemの初期化に失敗しました\n");
 		return false;
 	}
 
 	userMaterialParameterRingCBV.Setup(static_cast<UINT>(MAX_MATERIAL_PARAMETER_SIZE), static_cast<UINT>(MAX_MATERIAL_PARAMETER_UPDATE_PER_FRAME));
+	if (!deferredLightingFrameRingCBV.Setup(static_cast<UINT>(sizeof(DeferredLightingFrameCB)), 1)) // 1フレームに一回更新なので指定する
+	{
+		DEBUG_LOG_ERROR("ライティングPass用の定数バッファの作成に失敗しました\n");
+		return false;
+	}
+	if (!renderDebugSystem.Setup(&shaderSystem, &graphicsSystem, &shadowSystem, &cameraSystem))
+	{
+		DEBUG_LOG_ERROR("RenderDebugSystemの初期化に失敗しました\n");
+		return false;
+	}
 
 	// ゼロダミーCBの作成(未設定のMaterialパラメータを安全に0として読ませる)
 	zeroMaterialParameterBuffer = GraphicsResourceManager::Instance().CreateDynamicBuffer(static_cast<UINT>(MAX_MATERIAL_PARAMETER_SIZE));
@@ -575,6 +641,7 @@ void GfxInternal::BeginFrame()
 	// 定数バッファのカウンターリセット
 	terrainSystem.Reset();
 	userMaterialParameterRingCBV.Reset();
+	deferredLightingFrameRingCBV.Reset();
 	lightSystem.BeginFrame();
 	shadowSystem.BeginFrame();
 	modelRenderSystem.BeginFrame();
@@ -582,7 +649,6 @@ void GfxInternal::BeginFrame()
 	vfxPlaySystem.ClearDispatchRequests();
 
 	auto cmdList{ GraphicsDevice::Instance().GetCommandList() }; // コマンドリスト
-	auto dsv{ GraphicsDevice::Instance().GetDSV() };
 	RenderTargetData* sceneRT{ GraphicsResourceManager::Instance().Lookup(graphicsSystem.GetSceneRenderTarget()) }; // 内部ハンドルを分解した時のデータ
 	isSceneRenderTargetActive = false; // BeginFrameごとに使用状態を決め直す
 	if (sceneRT)
@@ -597,15 +663,8 @@ void GfxInternal::BeginFrame()
 		currentRTV = GetFinalOutputRTV();
 	}
 
-	// 深度バッファとステンシルバッファをクリアする
-	cmdList->ClearDepthStencilView(
-		dsv, // DSVハンドル
-		D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, // 深度バッファとステンシルバッファ両方クリア
-		1.0f, // 深度クリア値(最も遠くから)
-		0, // 全体クリア
-		0, // 全体クリア
-		nullptr // 全体クリア
-	);
+	// 深度バッファをクリアする
+	if (!graphicsSystem.GetSceneDepth().Clear(cmdList)) DEBUG_LOG_ERROR("深度のクリアに失敗しました\n");
 
 	if (!BindMainRenderState())
 	{
@@ -667,11 +726,40 @@ void GfxInternal::EndFrame()
 		EndGPUTimingPass(GraphicsPass::Shadow, gpuTimingStarted); // 計測終了
 	}
 
-	// 不透明モデル描画
+	const bool isDeferred{ renderPath == RenderPath::Deferred };
+	if (isDeferred)
+	{
+		// GBufferへ材質と法線と深度を書き込む
+		{
+			const bool gpuTimingStarted{ BeginGPUTimingPass(GraphicsPass::GBuffer) }; // 計測開始
+			GPU_MARKER("GBuffer");
+			if (BindGBufferRenderState())
+			{
+				modelRenderSystem.FlushGBuffer(shadowFrameAddress, shadowMapSRV);
+				terrainSystem.FlushGBuffer(GraphicsDevice::Instance().GetCommandList());
+			}
+			else
+			{
+				DEBUG_LOG_ERROR("GBufferを描画先に設定できません\n");
+			}
+			EndGPUTimingPass(GraphicsPass::GBuffer, gpuTimingStarted); // 計測終了
+		}
+
+		// GBufferと深度を読んで照らす
+		{
+			const bool gpuTimingStarted{ BeginGPUTimingPass(GraphicsPass::DeferredLighting) }; // 計測開始
+			GPU_MARKER("DeferredLighting");
+			if (!ExecuteDeferredLightingPass(shadowFrameAddress, shadowMapSRV)) DEBUG_LOG_ERROR("ライティングPassに失敗しました\n");
+			EndGPUTimingPass(GraphicsPass::DeferredLighting, gpuTimingStarted); // 計測終了
+		}
+	}
+
+	// 不透明モデル描画 DeferredではGBuffer用のPSを持たない自作materialだけを描く
 	{
 		const bool gpuTimingStarted{ BeginGPUTimingPass(GraphicsPass::OpaqueModel) }; // 計測開始
 		GPU_MARKER("Opaque・MaskModel");
-		modelRenderSystem.FlushOpaque(shadowFrameAddress, shadowMapSRV);
+		if (isDeferred) modelRenderSystem.FlushOpaqueCustomMaterial(shadowFrameAddress, shadowMapSRV);
+		else modelRenderSystem.FlushOpaque(shadowFrameAddress, shadowMapSRV);
 		EndGPUTimingPass(GraphicsPass::OpaqueModel, gpuTimingStarted); // 計測終了
 	}
 
@@ -684,7 +772,8 @@ void GfxInternal::EndFrame()
 		EndGPUTimingPass(GraphicsPass::Primitive3D, gpuTimingStarted); // 計測終了
 	}
 
-	// Terrain描画
+	// Terrain描画 DeferredではGBufferへ描画済み
+	if (!isDeferred)
 	{
 		const bool gpuTimingStarted{ BeginGPUTimingPass(GraphicsPass::Terrain) }; // 計測開始
 		GPU_MARKER("Terrain");
@@ -726,21 +815,6 @@ void GfxInternal::EndFrame()
 		shapeBatch.Flush();
 		EndGPUTimingPass(GraphicsPass::Shape2D, gpuTimingStarted); // 計測終了
 	}
-
-#ifdef  _DEBUG
-	{
-		if (ENABLE_SHADOW_MAP_DEBUG_PREVIEW)
-		{
-			const bool gpuTimingStarted{ BeginGPUTimingPass(GraphicsPass::DebugPreview) };
-			{
-				GPU_MARKER("ShadowMap Debug Preview");
-				if (!DrawShadowMapDebug()) DEBUG_LOG_ERROR("ShadowMapのDebug表示に失敗しました\n");
-			}
-			EndGPUTimingPass(GraphicsPass::DebugPreview,gpuTimingStarted);
-		}
-	}
-#endif //  _DEBUG
-
 
 	auto* cmd{ GraphicsDevice::Instance().GetCommandList() };
 
@@ -848,6 +922,15 @@ void GfxInternal::EndFrame()
 			// ポストエフェクトを断念する
 			DEBUG_LOG_ERROR("EndFrameでシーンRTを取得できないためポストエフェクトをスキップします\n");
 		}
+	}
+
+	// 加工前の値を見るためPostEffectの後に描く 何も選んでいなければ何もしない
+	if (renderDebugSystem.IsRenderNeeded(renderPath))
+	{
+		const bool gpuTimingStarted{ BeginGPUTimingPass(GraphicsPass::DebugPreview) }; // 計測開始
+		GPU_MARKER("Render Debug");
+		if (!renderDebugSystem.Render(cmd, GetFinalOutputRTV())) DEBUG_LOG_ERROR("描画の途中の画像の表示に失敗しました\n");
+		EndGPUTimingPass(GraphicsPass::DebugPreview, gpuTimingStarted); // 計測終了
 	}
 
 	// 開発用の画面はポストエフェクトがかからないように最後に描く
@@ -994,6 +1077,11 @@ double GfxInternal::GetLastVFXFlushCpuMilliseconds()
 	return lastVFXFlushCpuMilliseconds;
 }
 
+RenderDebugSystem& GfxInternal::GetRenderDebugSystem()
+{
+	return renderDebugSystem;
+}
+
 bool Gfx::Detail::SetMaterialParameterRaw(MaterialHandle _handle, std::size_t _slot, const void* _data, size_t _dataSize)
 {
 	GraphicsResourceManager& resourceManager{ GraphicsResourceManager::Instance() };
@@ -1044,6 +1132,34 @@ bool Gfx::SetSceneLight(const SceneLight& _sceneLight)
 	}
 
 	return true;
+}
+
+bool Gfx::SetRenderPath(RenderPath _renderPath)
+{
+	switch (_renderPath)
+	{
+	case RenderPath::Forward:
+		break;
+	case RenderPath::Deferred:
+		// 必要なPSOがそろっていなければ切り替えない
+		if (!shaderSystem.GetPipeline(PipelineID::ModelGBuffer) || !shaderSystem.GetPipeline(PipelineID::ModelGBufferDoubleSided) ||
+			!shaderSystem.GetPipeline(PipelineID::TerrainGBuffer) || !shaderSystem.GetPipeline(PipelineID::DeferredLighting))
+		{
+			DEBUG_LOG_ERROR("Deferred用のPSOが作成されていないため切り替えられません\n");
+			return false;
+		}
+		break;
+	default:
+		DEBUG_LOG_ERROR("不明なRenderPathです\n");
+		return false;
+	}
+	renderPath = _renderPath;
+	return true;
+}
+
+RenderPath Gfx::GetRenderPath()
+{
+	return renderPath;
 }
 
 // 描画先をクリアする(色指定可能)
@@ -1151,27 +1267,27 @@ ShaderHandle Gfx::LoadShader(const wchar_t* _filePath, ShaderUsage _usage, Shade
 		return ShaderHandle{};
 	}
 
-	const char* target{ nullptr };
+	const wchar_t* target{ nullptr };
 	switch (_stage)
 	{
-		// registerSpaceを使用するためShaderModelは5_1にする
+		// DXCでコンパイルするためShaderModelは6_0にする
 	case ShaderStage::Vertex:
-		target = "vs_5_1";
+		target = L"vs_6_0";
 		break;
 	case ShaderStage::Pixel:
-		target = "ps_5_1";
+		target = L"ps_6_0";
 		break;
 	case ShaderStage::Hull:
-		target = "hs_5_1";
+		target = L"hs_6_0";
 		break;
 	case ShaderStage::Domain:
-		target = "ds_5_1";
+		target = L"ds_6_0";
 		break;
 	case ShaderStage::Geometry:
-		target = "gs_5_1";
+		target = L"gs_6_0";
 		break;
 	case ShaderStage::Compute:
-		target = "cs_5_1";
+		target = L"cs_6_0";
 		break;
 	default:
 		DEBUG_LOG_ERROR("不正なShaderカテゴリが渡されました\n");
@@ -1180,7 +1296,7 @@ ShaderHandle Gfx::LoadShader(const wchar_t* _filePath, ShaderUsage _usage, Shade
 	}
 	if (!target) return ShaderHandle{};
 
-	ComPtr<ID3DBlob> shaderBlob{ PipelineFactory::Compile(_filePath, "main", target) }; // Shaderに対応するtargetでコンパイルする
+	ComPtr<ID3DBlob> shaderBlob{ PipelineFactory::Compile(_filePath, L"main", target) }; // Shaderに対応するtargetでコンパイルする
 	if (!shaderBlob)
 	{
 		DEBUG_LOG_ERROR("Shaderの読み込みに失敗しました\n");
@@ -1265,6 +1381,44 @@ MaterialHandle Gfx::CreateMaterial(ShaderHandle _vertexShader, ShaderHandle _pix
 	}
 
 	return resourceManager.RegisterMaterial(_pixelShader, std::move(pipeline), renderState);
+}
+
+MaterialHandle Gfx::CreateMaterial(const MaterialShaderDesc& _shaderDesc, const MaterialRenderDesc& _materialRenderDesc)
+{
+	// GBuffer用が無ければ今まで通りForwardだけのmaterialになる
+	if (!_shaderDesc.gbufferPixel.IsValid()) return CreateMaterial(_shaderDesc.vertex, _shaderDesc.pixel, _materialRenderDesc);
+
+	GraphicsResourceManager& resourceManager{ GraphicsResourceManager::Instance() };
+	const ShaderData* gbufferPixelData{ resourceManager.Lookup(_shaderDesc.gbufferPixel) };
+	if (!gbufferPixelData || gbufferPixelData->stage != ShaderStage::Pixel || gbufferPixelData->usage != ShaderUsage::Model)
+	{
+		DEBUG_LOG_ERROR("GBuffer用のShaderにはModel用のPixelShaderを渡してください\n");
+		return MaterialHandle{};
+	}
+	// GBufferは1ピクセルに表面を1つしか持てないので、背景と混ぜる描き方はできない
+	if (_materialRenderDesc.blendMode != MaterialBlendMode::Opaque && _materialRenderDesc.blendMode != MaterialBlendMode::Mask)
+	{
+		DEBUG_LOG_ERROR("GBuffer用のShaderを渡せるのはOpaqueとMaskだけです BlendMode : {}\n", static_cast<std::size_t>(_materialRenderDesc.blendMode));
+		return MaterialHandle{};
+	}
+
+	// VSとForward用PSの検証とPSOの作成は既存の関数に任せる
+	const MaterialHandle handle{ CreateMaterial(_shaderDesc.vertex, _shaderDesc.pixel, _materialRenderDesc) };
+	if (!handle.IsValid()) return MaterialHandle{}; // ログは関数内で出す
+
+	MaterialData* material{ resourceManager.Lookup(handle) };
+	const ShaderData* vertexData{ _shaderDesc.vertex.IsValid() ? resourceManager.Lookup(_shaderDesc.vertex) : nullptr };
+	if (material->usage == ShaderUsage::Model)
+	{
+		material->gbufferPipelineState = shaderSystem.CreateMaterialPipeline(ShaderUsage::Model, vertexData ? vertexData->blob.Get() : nullptr, gbufferPixelData->blob.Get(), material->renderState, ColorTargetParam::GBuffer);
+	}
+	if (!material->gbufferPipelineState)
+	{
+		DEBUG_LOG_ERROR("GBuffer用PSOの作成に失敗しました Forward用のShaderもModel用か確認してください\n");
+		resourceManager.Unload(handle);
+		return MaterialHandle{};
+	}
+	return handle;
 }
 
 AnimInstanceHandle Gfx::CreateAnimInstance(ModelHandle _handle)

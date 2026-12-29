@@ -219,7 +219,7 @@
   <ItemDefinitionGroup>
     <FxCompile>
       <!-- 全内蔵Shader共通設定 -->
-      <ShaderModel>5.0</ShaderModel>
+      <ShaderModel>6.0</ShaderModel>
       <EntryPointName>main</EntryPointName>
       <!-- HLSL名から生成ファイル名と変数名を自動生成する -->
       <HeaderFileOutput>$(IntDir)%(Filename)Bytecode.h</HeaderFileOutput>
@@ -228,6 +228,10 @@
     </FxCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="Src\Graphics\DrawDebug\DebugTexturePreview.h" />
+    <ClInclude Include="Src\Graphics\DrawDebug\RenderDebugSystem.h" />
+    <ClInclude Include="Src\Graphics\GBuffer.h" />
+    <ClInclude Include="Src\Graphics\SceneDepth.h" />
     <ClInclude Include="Src\Navigation\NavAvoidance.h" />
     <ClInclude Include="Src\Navigation\NavLinkFinder.h" />
     <ClInclude Include="Src\Navigation\NavMoverInternalType.h" />
@@ -457,6 +461,10 @@
     <ClInclude Include="Src\Window\WindowType.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Src\Graphics\DrawDebug\DebugTexturePreview.cpp" />
+    <ClCompile Include="Src\Graphics\DrawDebug\RenderDebugSystem.cpp" />
+    <ClCompile Include="Src\Graphics\GBuffer.cpp" />
+    <ClCompile Include="Src\Graphics\SceneDepth.cpp" />
     <ClCompile Include="Src\Navigation\NavAvoidance.cpp" />
     <ClCompile Include="Src\Navigation\NavLinkFinder.cpp" />
     <ClCompile Include="Src\Navigation\NavMoverSystem.cpp" />
@@ -596,6 +604,15 @@
     <ClCompile Include="Src\Window\Window.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <FxCompile Include="Src\Shaders\RenderDebugPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\DeferredLightingPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\ModelGBufferPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FxCompile>
     <FxCompile Include="Src\Shaders\ModelPS.hlsl">
       <ShaderType>Pixel</ShaderType>
     </FxCompile>
@@ -629,6 +646,12 @@
     <FxCompile Include="Src\Shaders\TerrainDS.hlsl">
       <ShaderType>Domain</ShaderType>
     </FxCompile>
+    <FxCompile Include="Src\Shaders\TerrainGBufferDS.hlsl">
+      <ShaderType>Domain</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\TerrainGBufferPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FxCompile>
     <FxCompile Include="Src\Shaders\TerrainHS.hlsl">
       <ShaderType>Hull</ShaderType>
     </FxCompile>
@@ -649,6 +672,22 @@
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
+    <None Include="Src\Shaders\DepthReconstruction.hlsli">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Profile|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Profile|x64'">true</ExcludedFromBuild>
+    </None>
+    <None Include="Src\Shaders\GBuffer.hlsli">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Profile|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Profile|x64'">true</ExcludedFromBuild>
+    </None>
     <None Include="Src\Shaders\Lighting.hlsli">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
@@ -679,6 +718,14 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </None>
+    <None Include="Src\Shaders\ShadowSampling.hlsli">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Profile|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Profile|x64'">true</ExcludedFromBuild>
+    </None>
     <None Include="Src\Shaders\SpriteContract.hlsli">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
@@ -703,4 +750,8 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <!-- テスト用プロジェクトのexeと同じ出力先へ、実行時に使うDXCのDLLをコピーする -->
+  <Target Name="CopyDxcDll" AfterTargets="Build" Condition="'$(Platform)' == 'x64'">
+    <Copy SourceFiles="$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxcompiler.dll;$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

@@ -231,9 +231,11 @@ void DebugUISystem::ShowDemoWindow()
 	ImGui::ShowDemoWindow();
 }
 
-void DebugUISystem::Window(const std::string& _name, const std::function<void()>& _content)
+void DebugUISystem::Window(const std::string& _name, const std::function<void()>& _content, const Vector2Int& _firstSize)
 {
 	if (!CanShowItem(_name) || !_content) return;
+
+	if (_firstSize.x > 0 && _firstSize.y > 0) ImGui::SetNextWindowSize(ImVec2(static_cast<float>(_firstSize.x), static_cast<float>(_firstSize.y)), ImGuiCond_FirstUseEver);
 
 	// たたまれている時はfalseになるので中身を呼ばない
 	if (ImGui::Begin(_name.c_str())) _content();
@@ -390,6 +392,11 @@ bool DebugUISystem::Edit(const std::string& _name, float& _value, float _min, fl
 	return CanShowItem(_name) && ImGui::DragFloat(_name.c_str(), &_value, DEBUG_UI_EDIT_FLOAT_SPEED, _min, _max, "%.3f", ImGuiSliderFlags_AlwaysClamp);
 }
 
+bool DebugUISystem::Slider(const std::string& _name, float& _value, float _min, float _max)
+{
+	return CanShowItem(_name) && ImGui::SliderFloat(_name.c_str(), &_value, _min, _max, "%.1f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+}
+
 bool DebugUISystem::EditColor(const std::string& _name, Vector4& _color)
 {
 	if (!CanShowItem(_name)) return false;
@@ -448,6 +455,22 @@ void DebugUISystem::PlotLines(const std::string& _name, const float* _values, in
 	ImGui::PlotLines("##plot", _values, _count, _offset, nullptr, minimum, FLT_MAX, { -1.0f, DEBUG_UI_PLOT_HEIGHT }); // 幅はWindowの右端まで
 	ImGui::PopStyleColor();
 	ImGui::PopID();
+}
+
+bool DebugUISystem::Image(D3D12_GPU_DESCRIPTOR_HANDLE _srv, const Vector2Int& _imageSize)
+{
+	if (!isFrameStarted || !isVisible || _srv.ptr == 0 || _imageSize.x <= 0 || _imageSize.y <= 0) return false;
+
+	const ImVec2 available{ ImGui::GetContentRegionAvail() };
+	if (available.x < 1.0f || available.y < 1.0f) return false;
+
+	// 縦横比を保ったまま収まる大きさにして中央へ置く
+	const float scale{ (std::min)(available.x / static_cast<float>(_imageSize.x), available.y / static_cast<float>(_imageSize.y)) };
+	const ImVec2 size{ static_cast<float>(_imageSize.x) * scale, static_cast<float>(_imageSize.y) * scale };
+	const ImVec2 start{ ImGui::GetCursorScreenPos() };
+	ImGui::SetCursorScreenPos(ImVec2(start.x + (available.x - size.x) * 0.5f, start.y + (available.y - size.y) * 0.5f));
+	ImGui::Image(static_cast<ImTextureID>(_srv.ptr), size);
+	return true;
 }
 
 void DebugUISystem::SameLine()

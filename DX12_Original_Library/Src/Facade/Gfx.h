@@ -39,6 +39,11 @@ namespace Gfx
 	// シーン全体で使用するライトを設定する
 	bool SetSceneLight(const SceneLight& _sceneLight);
 
+	// 不透明モデルとTerrainの照らし方を切り替える 使えない場合は変更せずfalseを返す(最初はForward)
+	bool SetRenderPath(RenderPath _renderPath);
+	// 現在の照らし方を取得する
+	RenderPath GetRenderPath();
+
 	// 画面のクリア(引数で色を設定できるデフォルトは黒)
 	void ClearScreen(float _r = 0.0f, float _g = 0.0f, float _b = 0.0f, float _a = 1.0f);
 
@@ -54,6 +59,8 @@ namespace Gfx
 	MaterialHandle CreateMaterial(ShaderHandle _pixel, const MaterialRenderDesc& _materialRenderDesc = {});
 	// material読み込み(VSも指定する版)
 	MaterialHandle CreateMaterial(ShaderHandle _vertexShader, ShaderHandle _pixelShader, const MaterialRenderDesc& _materialRenderDesc = {});
+	// material読み込み(DeferredでGBufferへ書くPSも指定する版)
+	MaterialHandle CreateMaterial(const MaterialShaderDesc& _shaderDesc, const MaterialRenderDesc& _materialRenderDesc = {});
 	// モデルをもとにアニメーション個体の作成
 	AnimInstanceHandle CreateAnimInstance(ModelHandle _handle);
 

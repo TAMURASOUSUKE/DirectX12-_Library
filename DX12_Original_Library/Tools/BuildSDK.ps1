@@ -95,6 +95,39 @@ try
         }
     }
 
+    # 実行時のHLSLコンパイルに使うDXCのDLL
+    # Windows SDKのRedistフォルダの物は古くIDxcUtilsを持たないため、dxcapi.hと同じ版のbinから取る
+    $windowsKitsRegistryPath = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots"
+    $windowsKitsRoot = (Get-ItemProperty -LiteralPath $windowsKitsRegistryPath).KitsRoot10
+    $windowsKitsBinDirectory = Join-Path -Path $windowsKitsRoot -ChildPath "bin"
+
+    # プロジェクトは入っている中で最新のWindows SDKを使うため、DLLも最新の版から選ぶ
+    $latestWindowsSdkDirectory = Get-ChildItem -LiteralPath $windowsKitsBinDirectory -Directory |
+            Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
+            Sort-Object -Property { [version]$_.Name } -Descending |
+            Select-Object -First 1
+
+    if ($null -eq $latestWindowsSdkDirectory)
+    {
+        throw "Windows SDK bin directory was not found: $windowsKitsBinDirectory"
+    }
+
+    $dxcRuntimeDirectory = Join-Path -Path $latestWindowsSdkDirectory.FullName -ChildPath "x64"
+    $dxcRuntimeFiles = @(
+        "dxcompiler.dll"
+        "dxil.dll"
+    )
+
+    foreach ($dxcRuntimeFile in $dxcRuntimeFiles)
+    {
+        $dxcRuntimePath = Join-Path -Path $dxcRuntimeDirectory -ChildPath $dxcRuntimeFile
+
+        if (-not (Test-Path -LiteralPath $dxcRuntimePath -PathType Leaf))
+        {
+            throw "DXC runtime file was not found: $dxcRuntimePath"
+        }
+    }
+
     # マニフェストの各行を取得
     $manifestLines = Get-Content -LiteralPath $manifestPath
     # 格納
@@ -347,6 +380,8 @@ try
         "ModelContract.hlsli"
         "Lighting.hlsli"
         "PBRLighting.hlsli"
+        "ShadowSampling.hlsli"
+        "GBuffer.hlsli"
     )
 
     foreach ($shaderContractFile in $shaderContractFiles)
@@ -383,6 +418,16 @@ try
         Copy-Item -LiteralPath $directXTexSourcePdb -Destination $stagingLibraryDirectory -Force
     }
 
+    # DXCのDLLは構成によらず同じ物を使うため、1か所にだけ置く
+    $stagingBinaryDirectory = Join-Path -Path $stagingDirectory -ChildPath "bin/x64"
+    New-Item -ItemType Directory -Path $stagingBinaryDirectory -Force |Out-Null
+
+    foreach ($dxcRuntimeFile in $dxcRuntimeFiles)
+    {
+        $dxcRuntimePath = Join-Path -Path $dxcRuntimeDirectory -ChildPath $dxcRuntimeFile
+        Copy-Item -LiteralPath $dxcRuntimePath -Destination $stagingBinaryDirectory -Force
+    }
+
     # ステージングへコピーされた公開ヘッダー数を確認する
     $stagedHeaders = @(Get-ChildItem -LiteralPath $stagingIncludeRoot -Recurse -File -Filter "*.h")
     if ($stagedHeaders.Count -ne $publicHeaders.Count)
@@ -400,6 +445,10 @@ try
         (Join-Path -Path $stagingDirectory -ChildPath "shaders/include/ModelContract.hlsli")
         (Join-Path -Path $stagingDirectory -ChildPath "shaders/include/Lighting.hlsli")
         (Join-Path -Path $stagingDirectory -ChildPath "shaders/include/PBRLighting.hlsli")
+        (Join-Path -Path $stagingDirectory -ChildPath "shaders/include/ShadowSampling.hlsli")
+        (Join-Path -Path $stagingDirectory -ChildPath "shaders/include/GBuffer.hlsli")
+        (Join-Path -Path $stagingDirectory -ChildPath "bin/x64/dxcompiler.dll")
+        (Join-Path -Path $stagingDirectory -ChildPath "bin/x64/dxil.dll")
     )
 
     foreach ($configuration in $configurations)

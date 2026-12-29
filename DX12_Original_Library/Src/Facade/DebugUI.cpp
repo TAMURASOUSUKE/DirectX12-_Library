@@ -3,6 +3,7 @@
 #include "../Debug/FrameDebugProfiler.h"
 #include "../AI/BehaviorTreeSystem.h"
 #include "../Debug/DebugLogSystem.h"
+#include "../Graphics/DrawDebug/RenderDebugSystem.h"
 #include "DebugUIInternal.h"
 #include "DebugUI.h"
 
@@ -47,6 +48,11 @@ void DebugUIInternal::DrawBehaviorTree(BehaviorTreeSystem& _behaviorTreeSystem)
 void DebugUIInternal::DrawProfiler(FrameDebugProfiler& _profiler)
 {
 	_profiler.Draw(debugUISystem);
+}
+
+bool DebugUIInternal::DrawRenderDebug(RenderDebugSystem& _renderDebugSystem, const Vector2Int& _screenSize, RenderPath& _renderPath)
+{
+	return _renderDebugSystem.Draw(debugUISystem, _screenSize, _renderPath);
 }
 
 void DebugUIInternal::Render()
@@ -219,6 +225,11 @@ void DebugUIInternal::DrawBehaviorTree(BehaviorTreeSystem&)
 
 void DebugUIInternal::DrawProfiler(FrameDebugProfiler&)
 {}
+
+bool DebugUIInternal::DrawRenderDebug(RenderDebugSystem&, const Vector2Int&, RenderPath&)
+{
+	return false;
+}
 
 void DebugUIInternal::Render()
 {}

@@ -8,6 +8,7 @@
 struct ComputeDispatchRequest;
 struct GraphicsFrameMetrics;
 struct GraphicsGPUTimingFrame;
+class RenderDebugSystem;
 enum class GraphicsPass : std::uint8_t;
 
 // グラフィックに関する関数のInitialize等ユーザーに提供しない部分をまとめた関数
@@ -50,4 +51,7 @@ namespace GfxInternal
 	void EndGPUTimingPass(GraphicsPass _pass, bool _isStarted);
 	// 前フレームのVFXメッシュ描画の記録にかかったCPU時間(ミリ秒)を取得する
 	double GetLastVFXFlushCpuMilliseconds();
+
+	// 開発用の画面へ渡すために実体を返す
+	RenderDebugSystem& GetRenderDebugSystem();
 }

@@ -91,6 +91,9 @@
     <Filter Include="Src\Param">
       <UniqueIdentifier>{7ac28853-7ac4-4a44-93ae-b54b0cbd444f}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Src\Graphics\DrawDebug">
+      <UniqueIdentifier>{3e6efd2a-fe26-46e7-b751-08def8129635}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Src\Navigation\NavAvoidance.h">
@@ -759,6 +762,18 @@
     <ClInclude Include="Src\Debug\FrameDebugProfiler.h">
       <Filter>Src\Debug</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Graphics\SceneDepth.h">
+      <Filter>Src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Graphics\DrawDebug\DebugTexturePreview.h">
+      <Filter>Src\Graphics\DrawDebug</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Graphics\DrawDebug\RenderDebugSystem.h">
+      <Filter>Src\Graphics\DrawDebug</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Graphics\GBuffer.h">
+      <Filter>Src\Graphics</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Navigation\NavAvoidance.cpp">
@@ -1172,6 +1187,18 @@
     <ClCompile Include="Src\Debug\FrameDebugProfiler.cpp">
       <Filter>Src\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Graphics\SceneDepth.cpp">
+      <Filter>Src\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Graphics\DrawDebug\DebugTexturePreview.cpp">
+      <Filter>Src\Graphics\DrawDebug</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Graphics\DrawDebug\RenderDebugSystem.cpp">
+      <Filter>Src\Graphics\DrawDebug</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Graphics\GBuffer.cpp">
+      <Filter>Src\Graphics</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Src\Shaders\TexturePS.hlsl">
@@ -1225,6 +1252,21 @@
     <FxCompile Include="Src\Shaders\VFXVS.hlsl">
       <Filter>Src\Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="Src\Shaders\ModelGBufferPS.hlsl">
+      <Filter>Src\Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\RenderDebugPS.hlsl">
+      <Filter>Src\Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\DeferredLightingPS.hlsl">
+      <Filter>Src\Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\TerrainGBufferDS.hlsl">
+      <Filter>Src\Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\TerrainGBufferPS.hlsl">
+      <Filter>Src\Shaders</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="Src\Shaders\Terrain.hlsli">
@@ -1249,6 +1291,15 @@
       <Filter>Src\Shaders</Filter>
     </None>
     <None Include="Src\Shaders\VFXContract.hlsli">
+      <Filter>Src\Shaders</Filter>
+    </None>
+    <None Include="Src\Shaders\DepthReconstruction.hlsli">
+      <Filter>Src\Shaders</Filter>
+    </None>
+    <None Include="Src\Shaders\GBuffer.hlsli">
+      <Filter>Src\Shaders</Filter>
+    </None>
+    <None Include="Src\Shaders\ShadowSampling.hlsli">
       <Filter>Src\Shaders</Filter>
     </None>
   </ItemGroup>

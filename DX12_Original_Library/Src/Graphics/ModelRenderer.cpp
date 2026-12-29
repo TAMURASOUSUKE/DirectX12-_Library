@@ -52,6 +52,13 @@ namespace
 		_outCB.worldInverseTranspose = Mat4x4::MakeScaling(inverseScale) * _transform.GetRotation().ToMat4x4();
 		return true;
 	}
+
+	// GBufferPassでは同じモデルをGBufferへ出力するPSOに置き換える
+	PipelineID SelectPipelineID(PipelineID _pipelineID, GraphicsPass _pass)
+	{
+		if (_pass != GraphicsPass::GBuffer) return _pipelineID;
+		return _pipelineID == PipelineID::ModelDoubleSided ? PipelineID::ModelGBufferDoubleSided : PipelineID::ModelGBuffer;
+	}
 }
 
 bool ModelRenderer::Setup(ShaderSystem* _shaderSystem, CameraSystem* _cameraSystem, LightSystem* _lightSystem)
@@ -179,13 +186,14 @@ bool ModelRenderer::DrawSubMesh(const ModelDrawPacket& _packet, GraphicsPass _pa
 	const SubMesh& subMesh{ *_packet.subMesh };
 
 	// とりあえず最初は内蔵PSOを選択しておく
-	ID3D12PipelineState* const  defaultPipeline{ shaderSystem->GetPipeline(_packet.pipelineID) }; // デフォルトのPSOキャッシュ(ポインタそのもの書き換え禁止)
+	ID3D12PipelineState* const  defaultPipeline{ shaderSystem->GetPipeline(SelectPipelineID(_packet.pipelineID, _pass)) }; // デフォルトのPSOキャッシュ(ポインタそのもの書き換え禁止)
 	ID3D12PipelineState* pipeline{	defaultPipeline };
 	const MaterialData* activeMaterial{ nullptr }; // 有効なマテリアル
 	// ユーザーが適用したmaterialが有効か
 	if (_packet.material) 
 	{
-		pipeline = _packet.material->pipelineState.Get(); // カスタムしたPSOを持ってくる
+		// カスタムしたPSOを持ってくる
+		pipeline = _pass == GraphicsPass::GBuffer ? _packet.material->gbufferPipelineState.Get() : _packet.material->pipelineState.Get();
 		activeMaterial = _packet.material;
 	}
 

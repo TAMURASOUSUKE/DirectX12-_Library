@@ -83,6 +83,9 @@ struct Mat4x4
 	// 回転拡縮移動にのみ使える逆行列作成関数 (計算に失敗したらIdentityを返す)
 	Mat4x4 MakeAffineInverse() const;
 
+	// MakePerspectiveで作った行列にのみ使える逆行列作成関数
+	Mat4x4 MakePerspectiveInverse() const;
+
 	// 演算
 
 	Mat4x4 operator *(const Mat4x4& _other) const; // 行列同士の乗算

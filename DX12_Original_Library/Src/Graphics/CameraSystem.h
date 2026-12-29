@@ -19,10 +19,16 @@ public:
 	const Mat4x4& GetProjectionMatrix() const { return projectionMatrix; }
 	// VP行列の取得
 	const Mat4x4& GetViewProjectionMatrix() const { return viewProjectionMatrix; }
+	// VP行列の逆行列の取得(深度からワールド座標を復元するために使う)
+	const Mat4x4& GetInverseViewProjectionMatrix() const { return inverseViewProjectionMatrix; }
 	// 現在設定されているカメラの現在位置の取得
 	Vector3 GetCameraPosition() const { return currentCamera.transform.GetPosition(); }
 	// 現在設定されているカメラの向きの取得(Billboardでカメラの右・上の向きを作るために使う)
 	Quaternion GetCameraRotation() const { return currentCamera.transform.GetRotation(); }
+	// 現在設定されているカメラに映る一番近い距離の取得
+	float GetNearClip() const { return currentCamera.nearClip; }
+	// 現在設定されているカメラに映る一番遠い距離の取得
+	float GetFarClip() const { return currentCamera.farClip; }
 
 private:
 	// 現在のカメラ設定から行列を再計算する
@@ -36,4 +42,5 @@ private:
 	Mat4x4 viewMatrix{ Mat4x4::Identity };
 	Mat4x4 projectionMatrix{ Mat4x4::Identity };
 	Mat4x4 viewProjectionMatrix{ Mat4x4::Identity };
+	Mat4x4 inverseViewProjectionMatrix{ Mat4x4::Identity };
 };
