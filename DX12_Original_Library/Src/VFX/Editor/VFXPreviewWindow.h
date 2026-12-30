@@ -54,4 +54,5 @@ private:
 	bool isCrowded{ false }; // ゲームが同時再生数まで使っていて出せなかったか
 	bool isLooping{ false }; // 見本が終わったらまた再生するか
 	bool isMoving{ false }; // 見本を円の上で動かすか 帯は動かないと見えない
+	bool isTrailStill{ false }; // 帯の層があるのに動かしていないか
 };

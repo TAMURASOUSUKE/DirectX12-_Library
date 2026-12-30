@@ -12,6 +12,8 @@
 
 namespace
 {
+	constexpr const char* TRAIL_KIND_NAME{ "Trail" }; // VFXLayerRegistry.cppに並べた帯の名前
+	constexpr float CIRCLE_TILT{ 90.0f }; // 見本を動かす円を立てる角度 度 寝かせたままだと前から見た時に帯の面が見えない
 	const Vector4 WARNING_COLOR{ VFX_WARNING_COLOR[0], VFX_WARNING_COLOR[1], VFX_WARNING_COLOR[2], VFX_WARNING_COLOR[3] }; // 注意の文字の色
 
 	// 見本の後ろの明るさの表 1行足すと選べる物が増える
@@ -22,6 +24,18 @@ namespace
 		{ "中間", 0.18f, true }, // 明るさの真ん中の基準に使われる灰色
 		{ "明るい", 0.5f, true }, // Bloomの最初の設定でにじみ始める手前 背景だけで光らないようにする
 	};
+
+	// 出す設定の帯の層があるか
+	bool HasTrail(VFXEffect* _effect)
+	{
+		if (!_effect) return false;
+		for (int i{ 0 }; i < _effect->GetLayerCount(); i++)
+		{
+			const VFXLayerParam& param{ _effect->GetLayer(i).GetParam() };
+			if (param.isEnabled && param.kind == TRAIL_KIND_NAME) return true;
+		}
+		return false;
+	}
 }
 
 void VFXPreviewWindow::Draw(DebugUISystem& _debugUI, const VFXSelection& _selection, VFXEditCommand& _outCommand)
@@ -31,11 +45,14 @@ void VFXPreviewWindow::Draw(DebugUISystem& _debugUI, const VFXSelection& _select
 			DrawPlayback(_debugUI, _selection, _outCommand);
 			DrawSpeedAndBackground(_debugUI);
 			if (isCrowded) _debugUI.Text("ゲームがこの演出を同時再生数まで出しているので 見本を出せません", WARNING_COLOR, true);
+			if (isTrailStill) _debugUI.Text("帯は動かないと見えません 円の上を動かす を入れてください", WARNING_COLOR, true);
 		});
 }
 
 void VFXPreviewWindow::Update(VFXEffectSystem& _effectSystem, VFXEffectHandle _selected, float _deltaTime)
 {
+	isTrailStill = !isMoving && HasTrail(_effectSystem.Lookup(_selected));
+
 	VFXEffectPlayer& player{ _effectSystem.GetPlayer() };
 	if (isStopRequested)
 	{
@@ -157,9 +174,10 @@ Transform VFXPreviewWindow::MakeTransform(float _deltaTime)
 {
 	if (!isMoving) return origin;
 
-	// Y軸の周りを回る点へ置いて 進む方を向かせる
+	// 立てた円の上を回る点へ置いて 進む方を向かせる
 	angle = std::fmod(angle + turnSpeed * _deltaTime, 360.0f);
-	const Quaternion rotation{ origin.GetRotation() * Quaternion::FromAxisAngle(Vector3::Up, angle * Math::DEG_TO_RAD) };
+	const Quaternion tilt{ Quaternion::FromAxisAngle(Vector3::Right, CIRCLE_TILT * Math::DEG_TO_RAD) };
+	const Quaternion rotation{ origin.GetRotation() * tilt * Quaternion::FromAxisAngle(Vector3::Up, angle * Math::DEG_TO_RAD) };
 	Transform transform{ origin };
 	transform.SetPosition(origin.GetPosition() + rotation.RotateVector(Vector3{ -radius, 0.0f, 0.0f }));
 	transform.SetRotation(rotation);
