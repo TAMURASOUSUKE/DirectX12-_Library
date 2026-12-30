@@ -165,6 +165,11 @@ bool DebugUI::Edit(const std::string& _name, Transform& _transform)
 	return debugUISystem.Edit(_name, _transform);
 }
 
+bool DebugUI::Edit(const std::string& _name, Curve& _curve)
+{
+	return debugUISystem.Edit(_name, _curve);
+}
+
 bool DebugUI::Edit(const std::string& _name, int& _value, int _min, int _max)
 {
 	return debugUISystem.Edit(_name, _value, _min, _max);
@@ -329,6 +334,11 @@ bool DebugUI::Edit(const std::string& _name, Vector4& _value)
 }
 
 bool DebugUI::Edit(const std::string& _name, Transform& _transform)
+{
+	return false;
+}
+
+bool DebugUI::Edit(const std::string&, Curve&)
 {
 	return false;
 }

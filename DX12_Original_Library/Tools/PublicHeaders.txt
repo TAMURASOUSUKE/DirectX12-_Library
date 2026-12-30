@@ -66,6 +66,9 @@ UI/UIType.h
 
 Math/MathConstant.h
 Math/TSMath.h
+Math/Curve/Curve.h
+Math/Curve/CurvePreset.h
+Math/Curve/CurveType.h
 Math/Matrix/Mat4x4.h
 Math/Matrix/Mat4x4Format.h
 Math/Quaternion/Quaternion.h

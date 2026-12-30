@@ -6,6 +6,7 @@
 #include "../Math/TSMath.h"
 #include "../Component/Transform.h"
 #include "../Graphics/GraphicsInternalType.h"
+#include "CurveEditor.h"
 #include "GameView.h"
 
 // ImGUIの初期から描画までの流れを管理するクラス
@@ -79,6 +80,8 @@ public:
 	bool Edit(const std::string& _name, Vector4& _value);
 	// Transformの位置と回転と拡縮を変える欄を出す 回転は度で出す
 	bool Edit(const std::string& _name, Transform& _transform);
+	// カーブの小さな絵の欄を出す 押すと編集の窓が開く
+	bool Edit(const std::string& _name, Curve& _curve);
 	// 最小と最大の間に収めて値を変える欄を出す int版
 	bool Edit(const std::string& _name, int& _value, int _min, int _max);
 	// 最小と最大の間に収めて値を変える欄を出す float版
@@ -118,6 +121,7 @@ private:
 
 private:
 	GameView gameView{}; // ゲームの絵を貼るWindow
+	CurveEditor curveEditor{}; // カーブの欄と編集の窓
 	DescriptorHandle backBufferRTV{}; // バックバッファへ色変換なしで描くためのRTV
 	bool isInitialized{ false }; // 初期化済みか
 	bool isFrameStarted{ false }; // BeginFrameを呼んでまだ描いていないか

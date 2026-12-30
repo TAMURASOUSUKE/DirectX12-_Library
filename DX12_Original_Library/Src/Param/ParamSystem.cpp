@@ -7,6 +7,7 @@
 #include <system_error>
 #include <utility>
 #include <iterator>
+#include <vector>
 #include "../Core/TextEncoding.h"
 #include "../Debug/DebugLogs.h"
 #include "../DebugUI/DebugUISystem.h"
@@ -43,6 +44,15 @@ namespace
 			_outValues[i] = static_cast<float>(_document.values[child].number);
 			child = _document.values[child].nextSibling;
 		}
+		return true;
+	}
+
+	// JSONのObjectから名前の数を1つ読む 無い時と数でない時はfalse
+	bool ReadMemberNumber(const JSONDocument& _document, int _object, std::string_view _key, float& _outValue)
+	{
+		const int member{ _document.FindMember(_object, _key) };
+		if (member < 0 || _document.values[member].kind != JSONParamKind::Number) return false;
+		_outValue = static_cast<float>(_document.values[member].number);
 		return true;
 	}
 
@@ -104,6 +114,20 @@ namespace
 			AddNumbers(_document, object, "position", { position.x, position.y, position.z });
 			AddNumbers(_document, object, "rotation", { rotation.x, rotation.y, rotation.z, rotation.w });
 			AddNumbers(_document, object, "scale", { scale.x, scale.y, scale.z });
+			break;
+		}
+		case ParamValueKind::Curve:
+		{
+			// 手で書き換える時に何の数か分かるように キー1つを名前つきのObjectにする
+			const int array{ _document.AddArray(_parent, _key) };
+			for (const CurveKey& key : static_cast<const Curve*>(_element)->GetKeys())
+			{
+				const int object{ _document.AddObject(array, "") };
+				_document.AddNumber(object, "time", key.time);
+				_document.AddNumber(object, "value", key.value);
+				_document.AddNumber(object, "inTangent", key.inTangent);
+				_document.AddNumber(object, "outTangent", key.outTangent);
+			}
 			break;
 		}
 		default:
@@ -199,6 +223,22 @@ namespace
 			transform.SetRotation(Quaternion{ rotation[0], rotation[1], rotation[2], rotation[3] });
 			transform.SetScale(Vector3{ scale[0], scale[1], scale[2] });
 			return true;
+		}
+		case ParamValueKind::Curve:
+		{
+			// キーが全部読めた時だけ入れる 1つでも合わなければ今のカーブを残す
+			if (param.kind != JSONParamKind::Array) return false;
+			std::vector<CurveKey> keys{};
+			for (int child{ param.firstChild }; child >= 0; child = _document.values[child].nextSibling)
+			{
+				CurveKey key{};
+				if (!ReadMemberNumber(_document, child, "time", key.time)) return false;
+				if (!ReadMemberNumber(_document, child, "value", key.value)) return false;
+				if (!ReadMemberNumber(_document, child, "inTangent", key.inTangent)) return false;
+				if (!ReadMemberNumber(_document, child, "outTangent", key.outTangent)) return false;
+				keys.push_back(key);
+			}
+			return static_cast<Curve*>(_element)->SetKeys(keys); // 並べ替えと 有限でない数や同じ時間の検査はカーブが行う
 		}
 		default:
 			return false;
@@ -462,6 +502,8 @@ namespace
 			return _debugUI.EditColor(_label, *static_cast<Vector4*>(_element));
 		case ParamValueKind::Transform:
 			return _debugUI.Edit(_label, *static_cast<Transform*>(_element));
+		case ParamValueKind::Curve:
+			return _debugUI.Edit(_label, *static_cast<Curve*>(_element));
 		case ParamValueKind::Enum:
 		{
 			// 選択肢の名前がある時は選ぶ欄 無い時は数の欄で出す

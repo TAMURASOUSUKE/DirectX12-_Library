@@ -28,6 +28,7 @@ enum class ParamValueKind
 	Vector4, // Vector4
 	Color, // Vector4を色として扱う
 	Transform, // 位置と回転と拡縮
+	Curve, // 時間から値を引くカーブ
 	Enum, // enum
 	Button, // 値ではなく押すと関数を呼ぶボタン
 };
@@ -95,6 +96,7 @@ namespace Param::Detail
 	template <> struct ValueKindOf<Vector3> : SupportedKind<ParamValueKind::Vector3> {};
 	template <> struct ValueKindOf<Vector4> : SupportedKind<ParamValueKind::Vector4> {};
 	template <> struct ValueKindOf<Transform> : SupportedKind<ParamValueKind::Transform> {};
+	template <> struct ValueKindOf<Curve> : SupportedKind<ParamValueKind::Curve> {};
 
 	// 型から並び方と中身の型を引く
 	template <typename T> struct ShapeOf

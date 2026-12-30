@@ -40,6 +40,8 @@ namespace DebugUI
 	bool Edit(const std::string& _name, Vector4& _value);
 	// Transformの位置と回転と拡縮を変える欄を出す 回転は度で出す
 	bool Edit(const std::string& _name, Transform& _transform);
+	// カーブの小さな絵の欄を出す 押すと編集の窓が開く 変わったフレームだけtrue
+	bool Edit(const std::string& _name, Curve& _curve);
 	// 最小と最大の間に収めて値を変える欄を出す int版
 	bool Edit(const std::string& _name, int& _value, int _min, int _max);
 	// 最小と最大の間に収めて値を変える欄を出す float版

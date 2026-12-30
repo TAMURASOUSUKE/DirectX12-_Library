@@ -132,6 +132,7 @@ private:
 	TS_PARAM(float, attackDistance, 2.0f)
 	TS_PARAM_COLOR(color, 1.0f, 0.4f, 0.4f, 1.0f)
 	TS_PARAM_ENUM(Power, power, Power::Normal, "弱い", "普通", "強い")
+	TS_PARAM(Curve, sizeCurve, CurvePreset::Create(CurvePresetKind::Smooth, { 0.0f, 0.0f }, { 1.0f, 1.0f })) // カーブの編集画面を確かめる欄
 	TS_BUTTON(WriteLog)
 
 private:
