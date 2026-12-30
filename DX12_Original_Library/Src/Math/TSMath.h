@@ -14,3 +14,5 @@
 #include "Vector/Vector4Format.h"
 #include "Matrix/Mat4x4.h"
 #include "Quaternion/Quaternion.h"
+#include "Curve/Curve.h"
+#include "Curve/CurvePreset.h"

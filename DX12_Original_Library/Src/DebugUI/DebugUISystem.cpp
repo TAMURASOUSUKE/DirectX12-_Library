@@ -133,6 +133,8 @@ void DebugUISystem::Shutdown()
 {
 	if (!isInitialized) return;
 
+	curveEditor.Close(); // 次の初期化の後に前の窓が残らないようにする
+
 	// 作った順と逆に閉じる
 	gameView.Shutdown();
 	ImGui_ImplDX12_Shutdown();
@@ -160,6 +162,7 @@ void DebugUISystem::BeginFrame(bool _isCursorLocked, Vector2Int _clientSize)
 	ImGui_ImplDX12_NewFrame();
 	ImGui_ImplWin32_NewFrame();
 	ImGui::NewFrame();
+	curveEditor.BeginFrame();
 	isFrameStarted = true;
 
 	// F11で開発用の画面の表示を切り替える
@@ -177,6 +180,7 @@ void DebugUISystem::BeginFrame(bool _isCursorLocked, Vector2Int _clientSize)
 void DebugUISystem::Render()
 {
 	if (!isInitialized || !isFrameStarted) return;
+	if (isVisible) curveEditor.EndFrame(); // 全部の欄が出終わった後に 相手の欄が無かったカーブの窓を出す
 	ImGui::Render(); // 溜めた窓を頂点へ変える
 	isFrameStarted = false;
 
@@ -380,6 +384,11 @@ bool DebugUISystem::Edit(const std::string& _name, Transform& _transform)
 
 	ImGui::TreePop();
 	return isChanged;
+}
+
+bool DebugUISystem::Edit(const std::string& _name, Curve& _curve)
+{
+	return CanShowItem(_name) && curveEditor.Edit(_name, _curve);
 }
 
 bool DebugUISystem::Edit(const std::string& _name, int& _value, int _min, int _max)

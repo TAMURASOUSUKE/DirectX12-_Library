@@ -7,6 +7,9 @@
     <Filter Include="Src\Math">
       <UniqueIdentifier>{f0ba6e22-4771-426c-802b-2da2d78aca68}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Src\Math\Curve">
+      <UniqueIdentifier>{6b1f0c52-3d0e-4a7b-9a55-2210c0a17e31}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Src\Math\Vector">
       <UniqueIdentifier>{0cc6ffee-426f-4a7a-b9e3-9f6050ac2889}</UniqueIdentifier>
     </Filter>
@@ -230,6 +233,36 @@
     </ClInclude>
     <ClInclude Include="Src\Math\TSMath.h">
       <Filter>Src\Math</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\DebugUI\CurveDrawFunction.h">
+      <Filter>Src\DebugUI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\DebugUI\CurveEditor.h">
+      <Filter>Src\DebugUI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\DebugUI\CurveEditorInternalConstant.h">
+      <Filter>Src\DebugUI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\DebugUI\CurveEditorInternalType.h">
+      <Filter>Src\DebugUI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\DebugUI\CurveHistory.h">
+      <Filter>Src\DebugUI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\DebugUI\CurveView.h">
+      <Filter>Src\DebugUI</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Math\Curve\Curve.h">
+      <Filter>Src\Math\Curve</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Math\Curve\CurvePreset.h">
+      <Filter>Src\Math\Curve</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Math\Curve\CurveTangent.h">
+      <Filter>Src\Math\Curve</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Math\Curve\CurveType.h">
+      <Filter>Src\Math\Curve</Filter>
     </ClInclude>
     <ClInclude Include="Src\Graphics\GraphicsDevice.h">
       <Filter>Src\Graphics</Filter>
@@ -1183,6 +1216,27 @@
     </ClCompile>
     <ClCompile Include="Src\DebugUI\DebugUISystem.cpp">
       <Filter>Src\DebugUI</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\DebugUI\CurveDrawFunction.cpp">
+      <Filter>Src\DebugUI</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\DebugUI\CurveEditor.cpp">
+      <Filter>Src\DebugUI</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\DebugUI\CurveHistory.cpp">
+      <Filter>Src\DebugUI</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\DebugUI\CurveView.cpp">
+      <Filter>Src\DebugUI</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Math\Curve\Curve.cpp">
+      <Filter>Src\Math\Curve</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Math\Curve\CurvePreset.cpp">
+      <Filter>Src\Math\Curve</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Math\Curve\CurveTangent.cpp">
+      <Filter>Src\Math\Curve</Filter>
     </ClCompile>
     <ClCompile Include="Src\Facade\DebugUI.cpp">
       <Filter>Src\Facade</Filter>
