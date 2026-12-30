@@ -8,6 +8,7 @@
 struct ComputeDispatchRequest;
 struct GraphicsFrameMetrics;
 struct GraphicsGPUTimingFrame;
+struct PostEffectParam;
 class RenderDebugSystem;
 enum class GraphicsPass : std::uint8_t;
 
@@ -54,4 +55,6 @@ namespace GfxInternal
 
 	// 開発用の画面へ渡すために実体を返す
 	RenderDebugSystem& GetRenderDebugSystem();
+	// Paramへ登録するために後処理の値の実体を返す
+	PostEffectParam& GetPostEffectParam();
 }

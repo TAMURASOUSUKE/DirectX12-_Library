@@ -48,6 +48,10 @@ enum class BuiltinShaderID : size_t
 	TerrainGBufferPS,
 	DeferredLightingPS,
 	RenderDebugPS,
+	ToneMappingPS,
+	BloomPrefilterPS,
+	BloomDownsamplePS,
+	BloomUpsamplePS,
 
 	Count,
 
@@ -84,6 +88,12 @@ enum class PipelineID
 	TerrainGBuffer, // TerrainをGBufferへ描画
 	DeferredLighting, // GBufferと深度から画面全体を照らす
 	RenderDebug, // 描画の途中の画像を見やすい色に変える
+	ToneMapping, // HDRのシーンRTを画面に出せる0～1の範囲へ収める
+	ToneMappingSceneColor, // ToneMappingの後にもPostEffectがある時に途中の画像へ書く
+	SpriteFinalOutput, // ToneMappingの後の画面へ描画する前面の画像
+	BloomPrefilter, // シーンを半分に縮めながら明るい分だけを取り出す
+	BloomDownsample, // 半分に縮める
+	BloomUpsample, // 広げながら1つ大きい画像へ足す
 	Count,
 };
 
@@ -139,6 +149,7 @@ enum class ColorTargetParam
 	SceneColor, // 通常の画面色へ出力する
 	None,       // ShadowPassなど、色を出力せず深度だけ書き込む
 	GBuffer, // Deferred用のGBuffer(BaseColor+Metallic、法線+Roughness)の2枚と、発光を書く画面の色へ出力する
+	FinalOutput, // 最終的な出力先
 	Count,
 };
 
@@ -645,6 +656,7 @@ struct MaterialData
 	ShaderUsage usage{ ShaderUsage::PostEffect }; // Shaderがどの描画カテゴリだったか
 	ComPtr<ID3D12PipelineState> pipelineState{}; // Shaderと用途ごとのPSO設定から生成したもの(内蔵PSOならShaderSystemでIDから生成するが外部はそのIDに登録できないのでmaterialが直接持つ)
 	ComPtr<ID3D12PipelineState> gbufferPipelineState{}; // DeferredでGBufferへ書くPSO 空ならライティングの後にpipelineStateで描く
+	ComPtr<ID3D12PipelineState> finalOutputPipelineState{}; // 最後の描き先へ描くPSO 前面SpriteとPostEffectで使う 他は空
 	MaterialPipelineSource pipelineSource{ MaterialPipelineSource::Builtin }; // PSOの状態
 	MaterialParameterSet parameters{}; // slot0-3のユーザーパラメータ
 	MaterialResourceSet resourceSlots{}; // ユーザーが定義するリソースのスロット

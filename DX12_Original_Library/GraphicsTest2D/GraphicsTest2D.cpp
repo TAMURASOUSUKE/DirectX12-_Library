@@ -72,6 +72,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	MaterialHandle grayScaleMaterial{ Gfx::CreateMaterial(grayScalePS) };
 	GrayScaleParameter grayScaleParam{};
 	ColorOffsetParameter colorOffsetParam{};
+	bool isGrayScale{ false }; // グレースケールを掛けるか
 
 	// SpriteShader
 	ShaderHandle inverseSpritePS{ Gfx::LoadShader(L"Shaders/InverseSpritePS.hlsl", ShaderUsage::Sprite, ShaderStage::Pixel) };
@@ -232,8 +233,8 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 
 		// PostEffect操作
 		float rate{ 0.5f }; // パラメータを動かす速度
-		if (Input::IsKeyPushed(KeyCode::Button::D5) || Input::IsPadPushed(PadCode::Button::Y)) Gfx::SetPostEffect(grayScaleMaterial); // グレースケール変更
-		if (Input::IsKeyPushed(KeyCode::Button::D4) || Input::IsPadPushed(PadCode::Button::B)) Gfx::SetPostEffect({}); // 内蔵へ戻す
+		if (Input::IsKeyPushed(KeyCode::Button::D5) || Input::IsPadPushed(PadCode::Button::Y)) isGrayScale = true; // グレースケール変更
+		if (Input::IsKeyPushed(KeyCode::Button::D4) || Input::IsPadPushed(PadCode::Button::B)) isGrayScale = false; // 元の色へ戻す
 		if (Input::IsKeyPress(KeyCode::Button::D7) || Input::IsPadPress(PadCode::Button::LEFT_SHOULDER)) grayScaleParam.strength -= rate * Time::UnscaledDeltaTime();
 		if (Input::IsKeyPress(KeyCode::Button::D8) || Input::IsPadPress(PadCode::Button::RIGHT_SHOULDER)) grayScaleParam.strength += rate * Time::UnscaledDeltaTime();
 		if (Input::IsKeyPress(KeyCode::Button::R)) colorOffsetParam.red = 0.5f - 0.5f * std::sinf(time);
@@ -242,6 +243,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 		grayScaleParam.strength = std::clamp(grayScaleParam.strength, 0.0f, 1.0f);
 		Gfx::SetMaterialParameter(grayScaleMaterial, grayScaleParam);
 		Gfx::SetMaterialParameter(grayScaleMaterial, 1, colorOffsetParam);
+		if (isGrayScale) Gfx::DrawPostEffect(grayScaleMaterial);
 
 		// Sprite操作
 		float glitchSpeed{ 3.0f };

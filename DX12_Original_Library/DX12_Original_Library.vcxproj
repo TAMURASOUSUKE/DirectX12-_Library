@@ -409,6 +409,9 @@
     <ClInclude Include="Src\Graphics\VFXDrawPacket.h" />
     <ClInclude Include="Src\Graphics\VFXMeshSystem.h" />
     <ClInclude Include="Src\Graphics\VFXPlaySystem.h" />
+    <ClInclude Include="Src\Graphics\BloomSystem.h" />
+    <ClInclude Include="Src\Graphics\PostEffectParam.h" />
+    <ClInclude Include="Src\Graphics\PostEffectSystem.h" />
     <ClInclude Include="Src\Input\ActionInput.h" />
     <ClInclude Include="Src\Input\InputType.h" />
     <ClInclude Include="Src\Input\InputBase.h" />
@@ -575,6 +578,8 @@
     <ClCompile Include="Src\Graphics\UploadSystem.cpp" />
     <ClCompile Include="Src\Graphics\VFXMeshSystem.cpp" />
     <ClCompile Include="Src\Graphics\VFXPlaySystem.cpp" />
+    <ClCompile Include="Src\Graphics\BloomSystem.cpp" />
+    <ClCompile Include="Src\Graphics\PostEffectSystem.cpp" />
     <ClCompile Include="Src\Input\ActionInput.cpp" />
     <ClCompile Include="Src\Input\GamePadInput.cpp" />
     <ClCompile Include="Src\Input\InputMethodTracker.cpp" />
@@ -605,6 +610,18 @@
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Src\Shaders\RenderDebugPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\BloomPrefilterPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\BloomDownsamplePS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\BloomUpsamplePS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\ToneMappingPS.hlsl">
       <ShaderType>Pixel</ShaderType>
     </FxCompile>
     <FxCompile Include="Src\Shaders\DeferredLightingPS.hlsl">
@@ -701,6 +718,12 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </None>
     <None Include="Src\Shaders\PBRLighting.hlsli">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </None>
+    <None Include="Src\Shaders\BloomContract.hlsli">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>

@@ -380,8 +380,6 @@ namespace
 		std::array<DXGI_FORMAT, D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT> formats; 
 	};
 
-	constexpr DXGI_FORMAT SCENE_COLOR_FORMAT{ DXGI_FORMAT_R8G8B8A8_UNORM_SRGB }; // 画面の色の形式
-
 	constexpr ColorTargetEntry COLOR_TARGET_TABLE[]
 	{
 		// SceneColor
@@ -396,6 +394,8 @@ namespace
 				SCENE_COLOR_FORMAT,              // RT2 : 画面の色へ直接書く発光
 			}
 		},
+		// FinalOutput
+		{ 1, { FINAL_OUTPUT_FORMAT } },
 	};
 
 	static_assert(_countof(COLOR_TARGET_TABLE) == static_cast<size_t>(ColorTargetParam::Count), "ColorTargetParamのID数と実値の総数が合いません\n");

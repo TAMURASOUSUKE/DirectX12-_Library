@@ -530,7 +530,7 @@ bool GraphicsDevice::CreateBackBufferView()
 
 	// RenderTargetViewの設定構造体を用いて設定を行う
 	D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
-	rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+	rtvDesc.Format = FINAL_OUTPUT_FORMAT;
 	rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
 	rtvDesc.Texture2D.MipSlice = 0;
 	rtvDesc.Texture2D.PlaneSlice = 0;

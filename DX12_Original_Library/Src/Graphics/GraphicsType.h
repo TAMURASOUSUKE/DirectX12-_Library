@@ -8,6 +8,7 @@
 #include "../Core/Handle/ComputePipelineHandle.h"
 #include "../Core/Handle/ModelHandle.h"
 #include "../Core/Handle/ShaderHandle.h"
+#include "../Math/Vector/Vector4.h"
 
 // MaterialParameterの1スロットへ保存できる最大サイズ
 inline constexpr std::size_t MAX_MATERIAL_PARAMETER_SIZE{ 256 };
@@ -155,6 +156,34 @@ enum class TextureUsage
 {
 	Color, // 表示用カラー画像(sRGBとして読み込む) 
 	Data, // ハイトマップやノーマルマップなどの数値データ,Linerとして読み込む	
+};
+
+// PostEffectをToneMappingの前と後のどちらで掛けるか
+enum class PostEffectTiming
+{
+	BeforeToneMapping, // 1を超える明るさが残っている色へ掛ける
+	AfterToneMapping, // 画面に出せる0～1へ収めた後の色へ掛ける
+};
+
+// 明るい所から周りへ光をにじませるBloomの設定
+struct BloomDesc
+{
+	bool enabled{ false }; // Bloomを掛けるか
+	float threshold{ 1.0f }; // にじませ始める明るさ 0にすると画面全部がにじむ
+	float softness{ 0.5f }; // しきい値の境目をなめらかにする割合 0で急に切り替わり1で最もなめらか
+	float strength{ 0.6f }; // にじむ光の強さ
+	float spread{ 0.7f }; // 光の広がり 0で細く1で最も広い
+};
+
+// 画面全体の色を整える色調補正の設定
+struct ColorGradingDesc
+{
+	bool enabled{ false }; // 色調補正を掛けるか
+	Vector4 shadowColor{ 0.72f, 0.86f, 1.0f, 1.0f }; // 影を寄せる色 白なら変わらない
+	Vector4 highlightColor{ 1.0f, 0.95f, 0.86f, 1.0f }; // 明るい所を寄せる色 白なら変わらない
+	float balance{ 0.18f }; // 影の色と明るい所の色が半分ずつ混ざる明るさ
+	float contrast{ 1.1f }; // 明暗の差 1で変わらない
+	float saturation{ 1.05f }; // 色の鮮やかさ 0で白黒 1で変わらない
 };
 
 // 不透明モデルとTerrainをどの方法で照らすか

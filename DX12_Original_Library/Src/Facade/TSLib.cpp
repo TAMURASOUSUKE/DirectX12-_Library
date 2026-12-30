@@ -7,6 +7,8 @@
 #include "../Graphics/GraphicsMetrics.h"
 #include "../Debug/CPUFrameTimingSystem.h"
 #include "GfxInternal.h"
+#include "Param.h"
+#include "../Graphics/PostEffectParam.h"
 #include "ComputeInternal.h"
 #include "Gfx.h" // デバッグシステムとつなぐために必要
 #include "InputInternal.h"
@@ -65,6 +67,7 @@ namespace {
 		std::string_view{ "Compute" },
 		std::string_view{ "GBuffer" },
 		std::string_view{ "Deferred Lighting" },
+		std::string_view{ "Bloom" },
 	};
 	std::array<DebugMetricID, PASS_COUNT> passDrawCallID{};
 	static_assert(passName.size() == PASS_COUNT, "表示名がパスの数とあっていません");
@@ -300,6 +303,7 @@ bool TSLib::Initialize(const wchar_t* _title, int _virtualWidth, int _virtualHei
 	DEBUG_ASSERT(result && "デバッグ機能の初期化に失敗しました\n");
 	if (!result) return result;
 
+	Param::Register(&GfxInternal::GetPostEffectParam(), "PostEffect"); // 露出とBloomと色調補正をParamのWindowへ出し、保存した値を入れる
 	RegisterDefaultDebugMetrics(); // ライブラリ標準機能のデバッグ設定
 	result = DebugUIInternal::Initialize(AppInternal::GetHWND()); // 開発用画面の初期化
 	DEBUG_ASSERT(result && "開発用の画面の初期化に失敗しました\n");
@@ -416,6 +420,7 @@ void TSLib::EndFrame()
 
 void TSLib::Finish()
 {
+	Param::Unregister(&GfxInternal::GetPostEffectParam()); // 値の調整の登録を外す
 	NavigationInternal::Finish(); // 経路探索の終了
 	AIInternal::Finish(); // AIの終了
 	PhysicsInternal::Finish(); // 物理の終了
