@@ -8,6 +8,7 @@
 #include "../Core/Handle/ComputePipelineHandle.h"
 #include "../Core/Handle/ModelHandle.h"
 #include "../Core/Handle/ShaderHandle.h"
+#include "../Math/Vector/Vector4.h"
 
 // MaterialParameterの1スロットへ保存できる最大サイズ
 inline constexpr std::size_t MAX_MATERIAL_PARAMETER_SIZE{ 256 };
