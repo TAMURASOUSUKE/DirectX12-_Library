@@ -9,6 +9,7 @@
 #include "VFXDrawPacket.h"
 #include "RingConstantBuffer.h"
 #include "../Core/Handle/MaterialHandle.h"
+#include "../Component/Transform.h"
 #include "../Math/Matrix/Mat4x4.h"
 #include "../Math/Vector/Vector3.h"
 
@@ -42,6 +43,9 @@ public:
 
 	// 板の右と上の向きをモードから決める 不明なモードならfalse
 	static bool ComputeQuadAxes(BillboardMode _mode, const Quaternion& _rotation, const Vector3& _center, const Quaternion& _cameraRotation, const Vector3& _cameraPosition, Vector3& _outRight, Vector3& _outUp);
+
+	// 中心の位置と向きと幅から一組を求める
+	static void ComputeTrailPoint(const Transform& _transform, float _width, Vector3& _outLeft, Vector3& _outRight);
 
 	// 計算用の型からGPUへ送る詰め物なしの頂点を作る
 	static VFXVertex MakeVertex(const Vector3& _position, float _u, float _v, const Vector4& _color);
