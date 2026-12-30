@@ -4,6 +4,7 @@
 #include "../Graphics/GraphicsResourceManager.h"
 #include "../Graphics/ComputeSystem.h"
 #include "../Graphics/PipelineFactory.h"
+#include "../Graphics/ShaderReload/ShaderReloadSystem.h"
 #include "../Debug/DebugLogs.h"
 #include "ComputeInternal.h"
 #include "Compute.h"
@@ -13,6 +14,9 @@ namespace
 {
 	ComputeSystem computeSystem{};
 	ComPtr<ID3D12RootSignature> rootSig{}; // PSO設定の際に行う共通したルートシグネチャ
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	ShaderReloadSystem* shaderReloadSystem{ nullptr }; // 非所有 書き換えられたHLSLを読み直すシステム
+#endif
 }
 
 bool ComputeInternal::Initialize()
@@ -69,6 +73,18 @@ void ComputeInternal::RegisterDispatches(const std::vector<ComputeDispatchReques
 	}
 }
 
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+void ComputeInternal::SetGPUTimingSystem(GraphicsGPUTimingSystem& _gpuTimingSystem)
+{
+	computeSystem.SetGPUTimingSystem(_gpuTimingSystem);
+}
+
+void ComputeInternal::SetShaderReloadSystem(ShaderReloadSystem& _shaderReloadSystem)
+{
+	shaderReloadSystem = &_shaderReloadSystem;
+}
+#endif
+
 ShaderHandle Compute::LoadShader(const wchar_t* _filePath)
 {
 	if (!_filePath || _filePath[0] == L'\0')
@@ -77,18 +93,21 @@ ShaderHandle Compute::LoadShader(const wchar_t* _filePath)
 		return ShaderHandle{};
 	}
 
-	ComPtr<ID3DBlob> blob{ PipelineFactory::Compile(_filePath, L"main", L"cs_6_0") };
-	if (!blob)
+	const ShaderCompileResult compiled{ PipelineFactory::Compile(_filePath, L"main", L"cs_6_0") };
+	if (!compiled.blob)
 	{
-		DEBUG_LOG_ERROR("Shaderのコンパイルに失敗しました\n");
+		DEBUG_LOG_ERROR("Shaderのコンパイルに失敗しました\n{}\n", compiled.error);
 		return ShaderHandle{};
 	}
-	ShaderHandle handle{ GraphicsResourceManager::Instance().RegisterShader(ShaderUsage::Compute, ShaderStage::Compute, std::move(blob)) };
+	ShaderHandle handle{ GraphicsResourceManager::Instance().RegisterShader(ShaderUsage::Compute, ShaderStage::Compute, compiled.blob) };
 	if (!handle.IsValid())
 	{
 		DEBUG_LOG_ERROR("作成されたハンドルが不正です\n");
 		return ShaderHandle{};
 	}
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	if (shaderReloadSystem) shaderReloadSystem->RegisterShader(handle, _filePath, L"cs_6_0", compiled); // 書き換えられたら読み直す
+#endif
 	return handle;
 }
 
@@ -128,6 +147,10 @@ ComputePipelineHandle Compute::CreateComputePipeline(ShaderHandle _computeShader
 		DEBUG_LOG_ERROR("生成されたComputePipelineHandleが不正です\n");
 		return ComputePipelineHandle{};
 	}
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	// HLSLが書き換えられた時に PSOを作り直す方法を渡しておく
+	if (shaderReloadSystem) shaderReloadSystem->RegisterPipeline({ _computeShader }, pipelineState, [](std::span<ID3DBlob* const> _shaders) { return PipelineFactory::BuildComputePipeline(GraphicsDevice::Instance().GetDevice(), _shaders[0], rootSig.Get()); });
+#endif
 	return handle;
 }
 

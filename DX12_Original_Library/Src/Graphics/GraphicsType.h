@@ -367,6 +367,7 @@ struct VFXMeshDesc
 	std::uint32_t maxInstances{ 0 }; // 同時再生数
 	std::uint32_t trailPointCount{ 0 }; // 帯が覚えておく点の数(板では使わない)
 	float trailPointLife{ 0.0f }; // 帯の点が消えるまでの秒数(板では使わない)
+	Vector4 color{ 1.0f, 1.0f, 1.0f, 1.0f }; // 頂点色 1を超えてもよい 白ならMaterialの色のまま
 };
 
 constexpr std::size_t VFX_TIME_PARAMETER_SLOT{ 3 }; // ライブラリが時間を書くMaterialParameterのslot

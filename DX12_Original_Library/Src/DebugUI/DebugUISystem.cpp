@@ -62,6 +62,25 @@ namespace
 		_data->Buf = text->data();
 		return 0;
 	}
+
+	// 正方形の枠を1つ置いて 画像を縦横比を保って中央へ収める 画像が無ければ枠だけ
+	void AddThumbnail(const DebugUIImageItem& _item, float _side)
+	{
+		const ImVec2 start{ ImGui::GetCursorScreenPos() };
+		const ImVec2 end{ start.x + _side, start.y + _side };
+		ImGui::Dummy(ImVec2(_side, _side)); // 場所を取るだけの部品 押す操作は重ねた行が受け取る
+
+		ImDrawList& drawList{ *ImGui::GetWindowDrawList() };
+		drawList.AddRectFilled(start, end, ImGui::GetColorU32(ImGuiCol_FrameBg));
+		if (_item.srv.ptr != 0 && _item.size.x > 0 && _item.size.y > 0)
+		{
+			// 長い方の辺を枠に合わせて 短い方の余りを両側へ分ける
+			const float scale{ _side / static_cast<float>((std::max)(_item.size.x, _item.size.y)) };
+			const ImVec2 margin{ (_side - static_cast<float>(_item.size.x) * scale) * 0.5f, (_side - static_cast<float>(_item.size.y) * scale) * 0.5f };
+			drawList.AddImage(static_cast<ImTextureID>(_item.srv.ptr), ImVec2(start.x + margin.x, start.y + margin.y), ImVec2(end.x - margin.x, end.y - margin.y));
+		}
+		drawList.AddRect(start, end, ImGui::GetColorU32(ImGuiCol_Border));
+	}
 }
 
 bool DebugUISystem::Setup(HWND _hwnd)
@@ -246,6 +265,32 @@ void DebugUISystem::Window(const std::string& _name, const std::function<void()>
 	ImGui::End(); // Beginの結果に関係なく必ず閉じる
 }
 
+void DebugUISystem::ArrangeWindows(const std::string& _name, const std::vector<DebugUIWindowArea>& _areas, const Vector2Int& _size)
+{
+	if (!CanShowItem(_name) || _areas.empty()) return;
+	for (const DebugUIWindowArea& area : _areas)
+	{
+		// 1度でも出したWindowと 前の起動で並びを記録したWindowは動かさない
+		if (ImGui::FindWindowByName(area.windowName.c_str()) || ImGui::FindWindowSettingsByID(ImHashStr(area.windowName.c_str()))) return;
+	}
+
+	// 画面の中央に台を浮かべて 前から順に端を切り取り 最後のWindowが残りを使う
+	const ImGuiViewport* viewport{ ImGui::GetMainViewport() };
+	const ImVec2 size{ (std::min)(static_cast<float>(_size.x), viewport->WorkSize.x), (std::min)(static_cast<float>(_size.y), viewport->WorkSize.y) };
+	const ImGuiID root{ ImGui::DockBuilderAddNode(ImGui::GetID(_name.c_str())) };
+	ImGui::DockBuilderSetNodePos(root, ImVec2{ viewport->WorkPos.x + (viewport->WorkSize.x - size.x) * 0.5f, viewport->WorkPos.y + (viewport->WorkSize.y - size.y) * 0.5f });
+	ImGui::DockBuilderSetNodeSize(root, size);
+
+	ImGuiID rest{ root };
+	for (std::size_t i{ 0 }; i < _areas.size(); i++)
+	{
+		ImGuiID node{ rest };
+		if (i + 1 < _areas.size()) ImGui::DockBuilderSplitNode(rest, _areas[i].side == DebugUISide::Left ? ImGuiDir_Left : ImGuiDir_Up, _areas[i].ratio, &node, &rest);
+		ImGui::DockBuilderDockWindow(_areas[i].windowName.c_str(), node);
+	}
+	ImGui::DockBuilderFinish(root);
+}
+
 void DebugUISystem::Text(const std::string& _text)
 {
 	if (!isFrameStarted || !isVisible) return;
@@ -267,19 +312,73 @@ bool DebugUISystem::Button(const std::string& _name)
 	return CanShowItem(_name) && ImGui::Button(_name.c_str());
 }
 
+bool DebugUISystem::Toggle(const std::string& _name, bool& _value)
+{
+	if (!CanShowItem(_name)) return false;
+
+	// 押した時に値が変わるので 色を戻すかは押す前の値で決める
+	const bool isColored{ _value };
+	if (isColored) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+	const bool isPressed{ ImGui::Button(_name.c_str()) };
+	if (isColored) ImGui::PopStyleColor();
+	if (isPressed) _value = !_value;
+	return isPressed;
+}
+
+void DebugUISystem::MenuButton(const std::string& _name, const std::function<void()>& _content)
+{
+	if (!CanShowItem(_name) || !_content) return;
+
+	if (ImGui::Button(_name.c_str())) ImGui::OpenPopup(_name.c_str());
+	if (!ImGui::BeginPopup(_name.c_str())) return;
+	_content();
+	ImGui::EndPopup(); // BeginPopupがtrueの時だけ閉じる
+}
+
+void DebugUISystem::Menu(const std::string& _name, const std::function<void()>& _content)
+{
+	if (!CanShowItem(_name) || !_content) return;
+
+	if (!ImGui::BeginMenu(_name.c_str())) return;
+	_content();
+	ImGui::EndMenu(); // BeginMenuがtrueの時だけ閉じる
+}
+
+bool DebugUISystem::MenuItem(const std::string& _name)
+{
+	return CanShowItem(_name) && ImGui::MenuItem(_name.c_str());
+}
+
+bool DebugUISystem::Confirm(const std::string& _name, const std::string& _message, bool& _isRequested)
+{
+	if (!CanShowItem(_name)) return false;
+
+	if (_isRequested) ImGui::OpenPopup(_name.c_str());
+	_isRequested = false;
+	if (!ImGui::BeginPopupModal(_name.c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return false;
+
+	ImGui::TextUnformatted(_message.c_str());
+	const bool isAccepted{ ImGui::Button("実行") };
+	ImGui::SameLine();
+	const bool isCanceled{ ImGui::Button("やめる") };
+	if (isAccepted || isCanceled) ImGui::CloseCurrentPopup();
+	ImGui::EndPopup();
+	return isAccepted;
+}
+
 bool DebugUISystem::Edit(const std::string& _name, int& _value)
 {
-	return CanShowItem(_name) && ImGui::DragInt(_name.c_str(), &_value);
+	return CanShowItem(_name) && ImGui::DragInt(BeginField(_name).c_str(), &_value);
 }
 
 bool DebugUISystem::Edit(const std::string& _name, float& _value)
 {
-	return CanShowItem(_name) && ImGui::DragFloat(_name.c_str(), &_value, DEBUG_UI_EDIT_FLOAT_SPEED);
+	return CanShowItem(_name) && ImGui::DragFloat(BeginField(_name).c_str(), &_value, DEBUG_UI_EDIT_FLOAT_SPEED);
 }
 
 bool DebugUISystem::Edit(const std::string& _name, bool& _value)
 {
-	return CanShowItem(_name) && ImGui::Checkbox(_name.c_str(), &_value);
+	return CanShowItem(_name) && ImGui::Checkbox(BeginField(_name).c_str(), &_value);
 }
 
 bool DebugUISystem::Edit(const std::string& _name, std::string& _value)
@@ -287,17 +386,17 @@ bool DebugUISystem::Edit(const std::string& _name, std::string& _value)
 	if (!CanShowItem(_name)) return false;
 
 	// 容量に終わりの印の1文字を足した大きさを渡す 足りなくなったらResizeTextが広げる
-	return ImGui::InputText(_name.c_str(), _value.data(), _value.capacity() + 1, ImGuiInputTextFlags_CallbackResize, ResizeText, &_value);
+	return ImGui::InputText(BeginField(_name).c_str(), _value.data(), _value.capacity() + 1, ImGuiInputTextFlags_CallbackResize, ResizeText, &_value);
 }
 
 bool DebugUISystem::Edit(const std::string& _name, long& _value)
 {
-	return CanShowItem(_name) && ImGui::DragScalar(_name.c_str(), ImGuiDataType_S32, &_value);
+	return CanShowItem(_name) && ImGui::DragScalar(BeginField(_name).c_str(), ImGuiDataType_S32, &_value);
 }
 
 bool DebugUISystem::Edit(const std::string& _name, double& _value)
 {
-	return CanShowItem(_name) && ImGui::DragScalar(_name.c_str(), ImGuiDataType_Double, &_value, DEBUG_UI_EDIT_FLOAT_SPEED);
+	return CanShowItem(_name) && ImGui::DragScalar(BeginField(_name).c_str(), ImGuiDataType_Double, &_value, DEBUG_UI_EDIT_FLOAT_SPEED);
 }
 
 bool DebugUISystem::Edit(const std::string& _name, char& _value)
@@ -306,7 +405,7 @@ bool DebugUISystem::Edit(const std::string& _name, char& _value)
 
 	// 1文字と終わりの印の置き場へ写してから渡す
 	char text[DEBUG_UI_CHAR_BUFFER_SIZE]{ _value, '\0' };
-	if (!ImGui::InputText(_name.c_str(), text, DEBUG_UI_CHAR_BUFFER_SIZE)) return false;
+	if (!ImGui::InputText(BeginField(_name).c_str(), text, DEBUG_UI_CHAR_BUFFER_SIZE)) return false;
 
 	// 消されて空になった時は元の値を残す
 	if (text[0] == '\0') return false;
@@ -320,7 +419,7 @@ bool DebugUISystem::Edit(const std::string& _name, Vector2& _value)
 
 	// ImGUIはfloatの並びを受け取るのでfloat配列にしてから渡す
 	float values[2]{ _value.x, _value.y };
-	if (!ImGui::DragFloat2(_name.c_str(), values, DEBUG_UI_EDIT_FLOAT_SPEED)) return false;
+	if (!ImGui::DragFloat2(BeginField(_name).c_str(), values, DEBUG_UI_EDIT_FLOAT_SPEED)) return false;
 	_value.x = values[0];
 	_value.y = values[1];
 	return true;
@@ -332,7 +431,7 @@ bool DebugUISystem::Edit(const std::string& _name, Vector3& _value)
 
 	// ImGUIはfloatの並びを受け取るのでfloat配列にしてから渡す
 	float values[3]{ _value.x, _value.y, _value.z };
-	if (!ImGui::DragFloat3(_name.c_str(), values, DEBUG_UI_EDIT_FLOAT_SPEED)) return false;
+	if (!ImGui::DragFloat3(BeginField(_name).c_str(), values, DEBUG_UI_EDIT_FLOAT_SPEED)) return false;
 	_value.x = values[0];
 	_value.y = values[1];
 	_value.z = values[2];
@@ -345,7 +444,7 @@ bool DebugUISystem::Edit(const std::string& _name, Vector4& _value)
 
 	// ImGUIはfloatの並びを受け取るのでfloat配列にしてから渡す
 	float values[4]{ _value.x, _value.y, _value.z, _value.w };
-	if (!ImGui::DragFloat4(_name.c_str(), values, DEBUG_UI_EDIT_FLOAT_SPEED)) return false;
+	if (!ImGui::DragFloat4(BeginField(_name).c_str(), values, DEBUG_UI_EDIT_FLOAT_SPEED)) return false;
 	_value.x = values[0];
 	_value.y = values[1];
 	_value.z = values[2];
@@ -388,22 +487,22 @@ bool DebugUISystem::Edit(const std::string& _name, Transform& _transform)
 
 bool DebugUISystem::Edit(const std::string& _name, Curve& _curve)
 {
-	return CanShowItem(_name) && curveEditor.Edit(_name, _curve);
+	return CanShowItem(_name) && curveEditor.Edit(BeginField(_name), _curve);
 }
 
 bool DebugUISystem::Edit(const std::string& _name, int& _value, int _min, int _max)
 {
-	return CanShowItem(_name) && ImGui::DragInt(_name.c_str(), &_value, 1.0f, _min, _max, "%d", ImGuiSliderFlags_AlwaysClamp);
+	return CanShowItem(_name) && ImGui::DragInt(BeginField(_name).c_str(), &_value, 1.0f, _min, _max, "%d", ImGuiSliderFlags_AlwaysClamp);
 }
 
 bool DebugUISystem::Edit(const std::string& _name, float& _value, float _min, float _max)
 {
-	return CanShowItem(_name) && ImGui::DragFloat(_name.c_str(), &_value, DEBUG_UI_EDIT_FLOAT_SPEED, _min, _max, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+	return CanShowItem(_name) && ImGui::DragFloat(BeginField(_name).c_str(), &_value, DEBUG_UI_EDIT_FLOAT_SPEED, _min, _max, "%.3f", ImGuiSliderFlags_AlwaysClamp);
 }
 
 bool DebugUISystem::Slider(const std::string& _name, float& _value, float _min, float _max)
 {
-	return CanShowItem(_name) && ImGui::SliderFloat(_name.c_str(), &_value, _min, _max, "%.1f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+	return CanShowItem(_name) && ImGui::SliderFloat(BeginField(_name).c_str(), &_value, _min, _max, "%.1f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
 }
 
 bool DebugUISystem::EditColor(const std::string& _name, Vector4& _color)
@@ -411,7 +510,7 @@ bool DebugUISystem::EditColor(const std::string& _name, Vector4& _color)
 	if (!CanShowItem(_name)) return false;
 
 	float values[4]{ _color.x, _color.y, _color.z, _color.w };
-	if (!ImGui::ColorEdit4(_name.c_str(), values)) return false;
+	if (!ImGui::ColorEdit4(BeginField(_name).c_str(), values)) return false;
 	_color.x = values[0];
 	_color.y = values[1];
 	_color.z = values[2];
@@ -425,7 +524,7 @@ bool DebugUISystem::Select(const std::string& _name, int& _index, const std::vec
 
 	// 範囲の外の番号では今の選択を空で出す
 	const bool isValid{ _index >= 0 && _index < static_cast<int>(_items.size()) };
-	if (!ImGui::BeginCombo(_name.c_str(), isValid ? _items[_index].c_str() : "")) return false;
+	if (!ImGui::BeginCombo(BeginField(_name).c_str(), isValid ? _items[_index].c_str() : "")) return false;
 
 	bool isChanged{ false };
 	for (int i = 0; i < static_cast<int>(_items.size()); i++)
@@ -443,6 +542,46 @@ bool DebugUISystem::Select(const std::string& _name, int& _index, const std::vec
 	return isChanged;
 }
 
+bool DebugUISystem::SelectImage(const std::string& _name, int& _index, const std::vector<DebugUIImageItem>& _items)
+{
+	if (!CanShowItem(_name) || _items.empty()) return false;
+
+	// 今選んでいる画像を選ぶ欄の左に出す 範囲の外の番号では枠だけになる
+	const bool isValid{ _index >= 0 && _index < static_cast<int>(_items.size()) };
+	const DebugUIImageItem current{ isValid ? _items[_index] : DebugUIImageItem{} };
+	const std::string fieldName{ BeginField(_name) };
+	AddThumbnail(current, DEBUG_UI_THUMBNAIL_SIZE);
+	if (current.srv.ptr != 0 && ImGui::IsItemHovered() && ImGui::BeginTooltip())
+	{
+		AddThumbnail(current, DEBUG_UI_THUMBNAIL_LARGE_SIZE);
+		ImGui::EndTooltip();
+	}
+	ImGui::SameLine();
+	if (isLabelLeft) ImGui::SetNextItemWidth(-FLT_MIN); // 幅の指定は画像を出した時に使われて消えるのでもう一度決める
+	if (!ImGui::BeginCombo(fieldName.c_str(), current.name.c_str(), ImGuiComboFlags_HeightLarge)) return false;
+
+	bool isChanged{ false };
+	for (int i{ 0 }; i < static_cast<int>(_items.size()); i++)
+	{
+		// 行全体を押せるようにして その上に画像と名前を重ねる
+		ImGui::PushID(i);
+		const ImVec2 start{ ImGui::GetCursorPos() };
+		if (ImGui::Selectable("##item", i == _index, ImGuiSelectableFlags_AllowOverlap, ImVec2(0.0f, DEBUG_UI_THUMBNAIL_SIZE)) && i != _index)
+		{
+			_index = i;
+			isChanged = true;
+		}
+		ImGui::SetCursorPos(start);
+		AddThumbnail(_items[i], DEBUG_UI_THUMBNAIL_SIZE);
+		ImGui::SameLine();
+		ImGui::SetCursorPosY(start.y + (DEBUG_UI_THUMBNAIL_SIZE - ImGui::GetTextLineHeight()) * 0.5f); // 名前を行の高さの真ん中へ置く
+		ImGui::TextUnformatted(_items[i].name.c_str()); // 次の行は画像の高さの下から始まる
+		ImGui::PopID();
+	}
+	ImGui::EndCombo(); // BeginComboがtrueの時だけ閉じる
+	return isChanged;
+}
+
 void DebugUISystem::Tree(const std::string& _name, const std::function<void()>& _content)
 {
 	if (!CanShowItem(_name) || !_content) return;
@@ -451,6 +590,68 @@ void DebugUISystem::Tree(const std::string& _name, const std::function<void()>& 
 	if (!ImGui::TreeNode(_name.c_str())) return;
 	_content();
 	ImGui::TreePop();
+}
+
+bool DebugUISystem::SelectTree(const std::string& _name, bool _isSelected, const std::function<void()>& _menu, const std::function<void()>& _content)
+{
+	if (!CanShowItem(_name)) return false;
+
+	// 三角を押した時だけ開閉して それ以外の場所は選ぶのに使う 子が無い行は三角を出さない
+	ImGuiTreeNodeFlags flags{ ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_SpanAvailWidth };
+	if (_isSelected) flags |= ImGuiTreeNodeFlags_Selected;
+	if (!_content) flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+	const bool isOpen{ ImGui::TreeNodeEx(_name.c_str(), flags) };
+
+	// 右クリックでも選ぶ メニューの操作がどの行の物か見えるようにする
+	const bool isLeftClicked{ ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen() };
+	const bool isRightClicked{ ImGui::IsItemClicked(ImGuiMouseButton_Right) };
+	if (_menu && ImGui::BeginPopupContextItem())
+	{
+		_menu();
+		ImGui::EndPopup();
+	}
+	if (isOpen && _content)
+	{
+		_content();
+		ImGui::TreePop();
+	}
+	return isLeftClicked || isRightClicked;
+}
+
+bool DebugUISystem::DragItem(const std::string& _group, int _id, int& _outDropped)
+{
+	if (!CanShowItem(_group)) return false;
+
+	// 掴んだ物の番号を運ぶ GetIDは今いる木の行でも変わるので 他の行の下からは受け取らない
+	const std::string type{ std::to_string(ImGui::GetID(_group.c_str())) };
+	if (ImGui::BeginDragDropSource())
+	{
+		ImGui::SetDragDropPayload(type.c_str(), &_id, sizeof(_id));
+		ImGui::EndDragDropSource();
+	}
+	if (!ImGui::BeginDragDropTarget()) return false;
+	const ImGuiPayload* payload{ ImGui::AcceptDragDropPayload(type.c_str()) };
+	if (payload) _outDropped = *static_cast<const int*>(payload->Data);
+	ImGui::EndDragDropTarget();
+	return payload != nullptr;
+}
+
+void DebugUISystem::Foldout(const std::string& _name, const std::function<void()>& _content)
+{
+	if (!CanShowItem(_name) || !_content) return;
+
+	if (!ImGui::CollapsingHeader(_name.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) return;
+	ImGui::PushID(_name.c_str()); // 他の見出しの中に同じ名前の欄があっても別の欄として動かす
+	_content();
+	ImGui::PopID();
+}
+
+void DebugUISystem::LabelLeft(const std::function<void()>& _content)
+{
+	if (!_content) return;
+	isLabelLeft = true;
+	_content();
+	isLabelLeft = false;
 }
 
 void DebugUISystem::PlotLines(const std::string& _name, const float* _values, int _count, int _offset, const Vector4& _color)
@@ -572,4 +773,17 @@ bool DebugUISystem::CanShowItem(const std::string& _name) const
 {
 	// 名前はImGUIが部品を見分けるしるしにも使うので空では出さない
 	return isFrameStarted && isVisible && !_name.empty();
+}
+
+std::string DebugUISystem::BeginField(const std::string& _name) const
+{
+	if (!isLabelLeft) return _name;
+
+	// 欄の始まりをWindowの幅の割合でそろえる 名前が長い時は名前の右から始める
+	const float labelEnd{ ImGui::GetCursorPosX() + ImGui::CalcTextSize(_name.c_str(), nullptr, true).x + ImGui::GetStyle().ItemSpacing.x };
+	ImGui::AlignTextToFramePadding();
+	ImGui::TextUnformatted(_name.c_str(), ImGui::FindRenderedTextEnd(_name.c_str())); // ##の後ろは出さない
+	ImGui::SameLine((std::max)(ImGui::GetWindowWidth() * DEBUG_UI_LABEL_WIDTH_RATE, labelEnd));
+	ImGui::SetNextItemWidth(-FLT_MIN); // 負の値は右端までの残り全部
+	return "##" + _name; // ##の後ろは画面に出ないが 欄を見分けるしるしには使われる
 }

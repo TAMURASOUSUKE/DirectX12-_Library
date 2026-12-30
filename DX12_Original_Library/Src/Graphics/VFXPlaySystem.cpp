@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include "CameraSystem.h"
+#include "GraphicsGPUTimingSystem.h"
 #include "GraphicsInternalConstant.h"
 #include "../Debug/DebugLogs.h"
 #include "../Core/Handle/HandlePacking.h"
@@ -34,6 +35,7 @@ void VFXPlaySystem::Shutdown()
 	}
 
 	slots.clear();
+	usedSlotCount = 0;
 	particleKinds.clear();
 	dispatchRequests.clear();
 	meshKinds.clear();
@@ -63,7 +65,7 @@ VFXParticleKindHandle VFXPlaySystem::RegisterParticle(const VFXParticleDesc& _de
 		return VFXParticleKindHandle{};
 	}
 
-	if (slots.size() + _desc.maxInstances > MAX_VFX_PLAY_SLOT_COUNT)
+	if (usedSlotCount + _desc.maxInstances > MAX_VFX_PLAY_SLOT_COUNT)
 	{
 		DEBUG_LOG_ERROR("VFXの再生枠が上限を超えます\n");
 		return VFXParticleKindHandle{};
@@ -100,17 +102,16 @@ VFXParticleKindHandle VFXPlaySystem::RegisterParticle(const VFXParticleDesc& _de
 		const bool isCreated{ slot.data.particleBuffer.IsValid() && slot.data.counterBuffer.IsValid() && slot.data.material.IsValid() };
 		if (!isCreated || !resourceManager.SetMaterialBuffer(slot.data.material, 0, slot.data.particleBuffer))
 		{
-			// 作りかけを全部捨てる(この種類の枠は末尾に並んでいる)
+			// 作りかけを全部捨てる
 			ReleaseResources(slot.data);
 			for (int createdIndex : particleKind.slotIndices)
 			{
-				ReleaseResources(slots[createdIndex].data);
+				FreeSlot(createdIndex);
 			}
 			DEBUG_LOG_ERROR("VFXの再生枠の作成に失敗しました\n");
 			return VFXParticleKindHandle{};
 		}
-		particleKind.slotIndices.push_back(static_cast<int>(slots.size()));
-		slots.push_back(slot);
+		particleKind.slotIndices.push_back(AllocateSlot(slot.data));
 	}
 	particleKinds.push_back(std::move(particleKind));
 	return VFXParticleKindHandle{ PassKey{}, particleKindIndex };
@@ -137,7 +138,7 @@ VFXMeshKindHandle VFXPlaySystem::RegisterMesh(const VFXMeshDesc& _desc)
 		return VFXMeshKindHandle{};
 	}
 
-	if (slots.size() + _desc.maxInstances > MAX_VFX_PLAY_SLOT_COUNT)
+	if (usedSlotCount + _desc.maxInstances > MAX_VFX_PLAY_SLOT_COUNT)
 	{
 		DEBUG_LOG_ERROR("VFXの再生枠が上限を超えます\n");
 		return VFXMeshKindHandle{};
@@ -160,7 +161,7 @@ VFXMeshKindHandle VFXPlaySystem::RegisterMesh(const VFXMeshDesc& _desc)
 			// 作りかけを全部捨てる
 			for (int createdIndex : meshKind.slotIndices)
 			{
-				ReleaseResources(slots[createdIndex].data);
+				FreeSlot(createdIndex);
 			}
 			DEBUG_LOG_ERROR("VFXメッシュの再生枠の作成に失敗しました\n");
 			return VFXMeshKindHandle{};
@@ -169,10 +170,10 @@ VFXMeshKindHandle VFXPlaySystem::RegisterMesh(const VFXMeshDesc& _desc)
 		{
 			// この枠の点の区間を全体の配列の末尾に割り当てる
 			slot.data.trailStart = static_cast<int>(trailPoints.size());
+			slot.data.trailCapacity = static_cast<int>(_desc.trailPointCount);
 			trailPoints.resize(trailPoints.size() + _desc.trailPointCount);
 		}
-		meshKind.slotIndices.push_back(static_cast<int>(slots.size()));
-		slots.push_back(slot);
+		meshKind.slotIndices.push_back(AllocateSlot(slot.data));
 	}
 
 	// 帯の頂点の使い回し領域を一番長い帯に合わせておく
@@ -180,6 +181,60 @@ VFXMeshKindHandle VFXPlaySystem::RegisterMesh(const VFXMeshDesc& _desc)
 
 	meshKinds.push_back(std::move(meshKind));
 	return VFXMeshKindHandle{ PassKey{}, meshKindIndex };
+}
+
+bool VFXPlaySystem::Unregister(VFXParticleKindHandle _particleKind)
+{
+	const int index{ _particleKind.GetRaw(PassKey{}) };
+	if (index < 0 || index >= static_cast<int>(particleKinds.size())) return false;
+
+	// 台帳の席は残す 詰めると他の種類のハンドルの番号がずれる
+	for (int slotIndex : particleKinds[index].slotIndices)
+	{
+		FreeSlot(slotIndex);
+	}
+	particleKinds[index] = VFXParticleKindData{};
+	return true;
+}
+
+bool VFXPlaySystem::Unregister(VFXMeshKindHandle _meshKind)
+{
+	const int index{ _meshKind.GetRaw(PassKey{}) };
+	if (index < 0 || index >= static_cast<int>(meshKinds.size())) return false;
+
+	// 台帳の席は残す 詰めると他の種類のハンドルの番号がずれる
+	for (int slotIndex : meshKinds[index].slotIndices)
+	{
+		FreeSlot(slotIndex);
+	}
+	meshKinds[index] = VFXMeshKindData{};
+	return true;
+}
+
+bool VFXPlaySystem::SetDesc(VFXParticleKindHandle _particleKind, const VFXParticleDesc& _desc)
+{
+	const int index{ _particleKind.GetRaw(PassKey{}) };
+	if (index < 0 || index >= static_cast<int>(particleKinds.size())) return false;
+
+	// BufferとMaterialの複製は登録した時の値で作ってある
+	VFXParticleDesc& current{ particleKinds[index].desc };
+	if (current.material != _desc.material || current.particleCount != _desc.particleCount || current.maxInstances != _desc.maxInstances) return false;
+	if (!_desc.updatePipeline.IsValid() || !_desc.resetPipeline.IsValid() || _desc.duration <= 0.0f) return false;
+	current = _desc;
+	return true;
+}
+
+bool VFXPlaySystem::SetDesc(VFXMeshKindHandle _meshKind, const VFXMeshDesc& _desc)
+{
+	const int index{ _meshKind.GetRaw(PassKey{}) };
+	if (index < 0 || index >= static_cast<int>(meshKinds.size())) return false;
+
+	// Materialの複製と帯の点の区間は登録した時の値で作ってある
+	VFXMeshDesc& current{ meshKinds[index].desc };
+	if (current.material != _desc.material || current.shape != _desc.shape || current.maxInstances != _desc.maxInstances || current.trailPointCount != _desc.trailPointCount) return false;
+	if (_desc.duration <= 0.0f || (_desc.shape == VFXMeshShape::Trail && _desc.trailPointLife <= 0.0f)) return false;
+	current = _desc;
+	return true;
 }
 
 VFXHandle VFXPlaySystem::Play(VFXParticleKindHandle _particleKind, const Vector3& _position)
@@ -208,6 +263,9 @@ VFXHandle VFXPlaySystem::Play(VFXParticleKindHandle _particleKind, const Vector3
 		slot.data.elapsed = 0.0f;
 		slot.data.position = _position;
 		slot.data.previousPosition = _position;
+		slot.data.rotation = Quaternion::Identity;
+		slot.data.scale = Vector3::One;
+		slot.data.color = Vector4::One;
 		return VFXHandle{ PassKey{}, Pack(slotIndex, static_cast<int>(slot.generation)) };
 	}
 
@@ -242,6 +300,8 @@ VFXHandle VFXPlaySystem::Play(VFXMeshKindHandle _meshKind, const Vector3& _posit
 		slot.data.position = _position;
 		slot.data.previousPosition = _position;
 		slot.data.rotation = _rotation;
+		slot.data.scale = Vector3::One;
+		slot.data.color = Vector4::One;
 		slot.data.trailHead = 0;
 		slot.data.trailCount = 0;
 		return VFXHandle{ PassKey{}, Pack(slotIndex, static_cast<int>(slot.generation)) };
@@ -298,6 +358,24 @@ bool VFXPlaySystem::SetPosition(VFXHandle _handle, const Vector3& _position)
 	VFXPlayData* data{ Lookup(_handle) };
 	if (!data) return false;
 	data->position = _position;
+	return true;
+}
+
+bool VFXPlaySystem::SetTransform(VFXHandle _handle, const Vector3& _position, const Quaternion& _rotation, const Vector3& _scale)
+{
+	VFXPlayData* data{ Lookup(_handle) };
+	if (!data) return false;
+	data->position = _position;
+	data->rotation = _rotation;
+	data->scale = _scale;
+	return true;
+}
+
+bool VFXPlaySystem::SetColor(VFXHandle _handle, const Vector4& _color)
+{
+	VFXPlayData* data{ Lookup(_handle) };
+	if (!data) return false;
+	data->color = _color;
 	return true;
 }
 
@@ -370,6 +448,22 @@ bool VFXPlaySystem::SetTrailPoint(VFXHandle _handle, const Vector3& _left, const
 	return true;
 }
 
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+VFXCost VFXPlaySystem::MeasureCost(VFXParticleKindHandle _particleKind)
+{
+	const int index{ _particleKind.GetRaw(PassKey{}) };
+	if (index < 0 || index >= static_cast<int>(particleKinds.size())) return VFXCost{};
+	return SumCost(particleKinds[index].slotIndices);
+}
+
+VFXCost VFXPlaySystem::MeasureCost(VFXMeshKindHandle _meshKind)
+{
+	const int index{ _meshKind.GetRaw(PassKey{}) };
+	if (index < 0 || index >= static_cast<int>(meshKinds.size())) return VFXCost{};
+	return SumCost(meshKinds[index].slotIndices);
+}
+#endif
+
 VFXPlayData* VFXPlaySystem::Lookup(VFXHandle _handle)
 {
 	if (!_handle.IsValid())
@@ -401,6 +495,55 @@ void VFXPlaySystem::Release(VFXHandle _handle)
 	VFXPlaySlot& slot{ slots[UnpackIndex(_handle.GetRaw(PassKey{}))] };
 	slot.data.isPlaying = false;
 	slot.generation = NextGeneration(slot.generation);
+}
+
+int VFXPlaySystem::AllocateSlot(const VFXPlayData& _data)
+{
+	usedSlotCount++;
+	for (std::size_t i{ 0 }; i < slots.size(); i++)
+	{
+		// どの種類の枠でもない席が空き 世代は引き継いで古いハンドルを見分ける
+		if (slots[i].data.particleKindIndex >= 0 || slots[i].data.meshKindIndex >= 0) continue;
+		slots[i].data = _data;
+		return static_cast<int>(i);
+	}
+	slots.push_back(VFXPlaySlot{ _data, 0 });
+	return static_cast<int>(slots.size()) - 1;
+}
+
+void VFXPlaySystem::FreeSlot(int _slotIndex)
+{
+	VFXPlaySlot& slot{ slots[_slotIndex] };
+
+	// このフレームに積んだ要求が消したBufferを指さないように外す
+	const GPUBufferHandle particleBuffer{ slot.data.particleBuffer };
+	const GPUBufferHandle counterBuffer{ slot.data.counterBuffer };
+	if (counterBuffer.IsValid())
+	{
+		// 途中を消すので後ろから見る
+		for (int i{ static_cast<int>(dispatchRequests.size()) - 1 }; i >= 0; i--)
+		{
+			const GPUBufferHandle output{ dispatchRequests[i].desc.outputs[0].buffer };
+			if (output == particleBuffer || output == counterBuffer) dispatchRequests.erase(dispatchRequests.begin() + i);
+		}
+	}
+
+	// 帯の点の区間を詰めて 後ろにあった区間の開始位置をずらす
+	if (slot.data.trailCapacity > 0)
+	{
+		const int start{ slot.data.trailStart };
+		const int capacity{ slot.data.trailCapacity };
+		trailPoints.erase(trailPoints.begin() + start, trailPoints.begin() + start + capacity);
+		for (VFXPlaySlot& other : slots)
+		{
+			if (other.data.trailCapacity > 0 && other.data.trailStart > start) other.data.trailStart -= capacity;
+		}
+	}
+
+	ReleaseResources(slot.data);
+	slot.data = VFXPlayData{};
+	slot.generation = NextGeneration(slot.generation);
+	usedSlotCount--;
 }
 
 void VFXPlaySystem::ReleaseResources(VFXPlayData& _data)
@@ -437,6 +580,20 @@ void VFXPlaySystem::PushDispatchRequests(const VFXPlayData& _data, const VFXPart
 	parameter.emitVelocity[1] = _emitVelocity.y;
 	parameter.emitVelocity[2] = _emitVelocity.z;
 
+	// 枠ごとの向きと倍率と色を種類の値に掛ける 倍率は縦横で変えられないのでxを使う
+	const Vector3 coneDirection{ _data.rotation.RotateVector(Vector3{ parameter.coneDirection[0], parameter.coneDirection[1], parameter.coneDirection[2] }) };
+	parameter.coneDirection[0] = coneDirection.x;
+	parameter.coneDirection[1] = coneDirection.y;
+	parameter.coneDirection[2] = coneDirection.z;
+	parameter.size *= _data.scale.x;
+	parameter.spawnRadius *= _data.scale.x;
+	parameter.speedMin *= _data.scale.x;
+	parameter.speedMax *= _data.scale.x;
+	parameter.color[0] *= _data.color.x;
+	parameter.color[1] *= _data.color.y;
+	parameter.color[2] *= _data.color.z;
+	parameter.color[3] *= _data.color.w;
+
 	ComputeDispatchRequest update{};
 	update.desc.pipeline = _desc.updatePipeline;
 	update.desc.outputs[0] = _data.particleBuffer; // u0
@@ -468,17 +625,17 @@ bool VFXPlaySystem::UpdateQuad(VFXHandle _handle, VFXPlayData& _data, const VFXM
 		return true;
 	}
 
-	const Vector3 halfRight{ right * (_desc.width * 0.5f) };
-	const Vector3 halfUp{ up * (_desc.height * 0.5f) };
-	const Vector4 white{ 1.0f, 1.0f, 1.0f, 1.0f }; // 色と強さはMaterialが決めるので白
+	const Vector3 halfRight{ right * (_desc.width * _data.scale.x * 0.5f) };
+	const Vector3 halfUp{ up * (_desc.height * _data.scale.y * 0.5f) };
+	const Vector4 color{ _desc.color.x * _data.color.x, _desc.color.y * _data.color.y, _desc.color.z * _data.color.z, _desc.color.w * _data.color.w };
 
 	// TRIANGLESTRIPの並び 左上 右上 左下 右下
 	const std::array<VFXVertex, 4> vertices
 	{
-		VFXMeshSystem::MakeVertex(_data.position - halfRight + halfUp, 0.0f, 0.0f, white),
-		VFXMeshSystem::MakeVertex(_data.position + halfRight + halfUp, 1.0f, 0.0f, white),
-		VFXMeshSystem::MakeVertex(_data.position - halfRight - halfUp, 0.0f, 1.0f, white),
-		VFXMeshSystem::MakeVertex(_data.position + halfRight - halfUp, 1.0f, 1.0f, white),
+		VFXMeshSystem::MakeVertex(_data.position - halfRight + halfUp, 0.0f, 0.0f, color),
+		VFXMeshSystem::MakeVertex(_data.position + halfRight + halfUp, 1.0f, 0.0f, color),
+		VFXMeshSystem::MakeVertex(_data.position - halfRight - halfUp, 0.0f, 1.0f, color),
+		VFXMeshSystem::MakeVertex(_data.position + halfRight - halfUp, 1.0f, 1.0f, color),
 	};
 	if (!meshSystem->Register(vertices, _data.material)) DEBUG_LOG_ERROR("VFXの板の描画登録に失敗しました\n");
 	return true;
@@ -518,12 +675,13 @@ bool VFXPlaySystem::UpdateTrail(VFXHandle _handle, VFXPlayData& _data, const VFX
 	std::vector<VFXVertex>& vertices{ trailVertexScratch };
 	vertices.clear();
 	const float lengthStep{ 1.0f / static_cast<float>(_data.trailCount - 1) };
+	const Vector4 baseColor{ _desc.color.x * _data.color.x, _desc.color.y * _data.color.y, _desc.color.z * _data.color.z, _desc.color.w * _data.color.w };
 	for (int i = 0; i < _data.trailCount; i++)
 	{
 		const VFXTrailPoint& point{ points[(_data.trailHead + i) % capacity] };
 		const float u{ lengthStep * static_cast<float>(i) };
 		// 頂点色のαは点の新しさ 渡した直後が1 寿命で0
-		const Vector4 color{ 1.0f, 1.0f, 1.0f, 1.0f - point.age / _desc.trailPointLife };
+		const Vector4 color{ baseColor.x, baseColor.y, baseColor.z, baseColor.w * (1.0f - point.age / _desc.trailPointLife) };
 		vertices.push_back(VFXMeshSystem::MakeVertex(point.left, u, 0.0f, color));
 		vertices.push_back(VFXMeshSystem::MakeVertex(point.right, u, 1.0f, color));
 	}
@@ -539,3 +697,38 @@ void VFXPlaySystem::WriteTimeParameter(MaterialHandle _material, float _elapsed,
 	parameter.duration = _duration;
 	if (!GraphicsResourceManager::Instance().SetMaterialParameter(_material, VFX_TIME_PARAMETER_SLOT, &parameter, sizeof(parameter))) DEBUG_LOG_ERROR("VFXの時間の設定に失敗しました\n");
 }
+
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+
+VFXCost VFXPlaySystem::SumCost(const std::vector<int>& _slotIndices)
+{
+	VFXCost cost{};
+	cost.slotCount = static_cast<int>(_slotIndices.size());
+	for (int slotIndex : _slotIndices)
+	{
+		if (slots[slotIndex].data.isPlaying) cost.playingCount++;
+	}
+	if (!gpuTimingSystem) return cost;
+	gpuTimingSystem->RequestWorkTiming();
+
+	// 描画はMaterial DispatchはBufferが枠ごとに別の物なので 印が枠の物と同じ命令だけを足す
+	for (const GraphicsGPUWorkTiming& work : gpuTimingSystem->GetLastWorks())
+	{
+		const bool isDraw{ work.key.material.IsValid() };
+		if (!isDraw && !work.key.buffer.IsValid()) continue; // Textureへ書くDispatchは枠の物ではない
+		const bool isOwn{ std::any_of(_slotIndices.begin(), _slotIndices.end(), [this, isDraw, &work](int _slotIndex)
+			{
+				const VFXPlayData& data{ slots[_slotIndex].data };
+				return isDraw ? data.material == work.key.material : data.particleBuffer == work.key.buffer || data.counterBuffer == work.key.buffer;
+			}) };
+		if (!isOwn) continue;
+
+		cost.gpuMilliseconds += work.milliseconds;
+		cost.vertexCount += static_cast<int>(work.vertexCount);
+		if (isDraw) cost.drawCount++;
+		else cost.dispatchCount++;
+	}
+	return cost;
+}
+
+#endif

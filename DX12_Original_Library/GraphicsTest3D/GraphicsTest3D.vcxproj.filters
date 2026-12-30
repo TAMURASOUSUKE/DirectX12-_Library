@@ -35,6 +35,9 @@
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="VfxEditorTest.h">
+      <Filter>ソース ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="VfxMeshTest.h">
       <Filter>ソース ファイル</Filter>
     </ClInclude>

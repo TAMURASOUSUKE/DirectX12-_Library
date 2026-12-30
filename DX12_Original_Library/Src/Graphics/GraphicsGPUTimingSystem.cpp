@@ -66,6 +66,10 @@ bool GraphicsGPUTimingSystem::Initialize(ID3D12Device* _device, UINT64 _timestam
 	timestampFrequency = _timestampFrequency;
 	currentFrameIndex = 0;
 	initialized = true;
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	workCounts = {};
+	lastWorks.reserve(MAX_WORK_COUNT); // 読み取る時に確保しないように上限まで先に持つ
+#endif
 
 	return true;
 
@@ -78,6 +82,13 @@ void GraphicsGPUTimingSystem::Shutdown()
 	timestampFrequency = 0;
 	currentFrameIndex = 0;
 	initialized = false;
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	workCounts = {};
+	lastWorks.clear();
+	isWorkRequested = false;
+	isWorkTiming = false;
+	isWorkActive = false;
+#endif
 
 	readbackBuffer.Reset();
 	queryHeap.Reset();
@@ -110,6 +121,12 @@ bool GraphicsGPUTimingSystem::BeginFrame(ID3D12GraphicsCommandList* _commandList
 	// 今回のGPU計測用にFrameSlotの状態を初期化する
 	FrameSlotState& frameSlot{ frameSlots[currentFrameIndex] };
 	frameSlot = {};
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	workCounts[currentFrameIndex] = 0;
+	isWorkTiming = isWorkRequested; // 頼まれた分だけ測って すぐ下ろす
+	isWorkRequested = false;
+	isWorkActive = false;
+#endif
 
 	// Scope0へGPUフレーム全体の開始Timestampを記録する(全体はSegment0)
 	const UINT beginQueryIndex{ GetQueryIndex(currentFrameIndex, 0, 0, false) };
@@ -274,11 +291,48 @@ bool GraphicsGPUTimingSystem::EndFrame(ID3D12GraphicsCommandList* _commandList)
 		_commandList->ResolveQueryData(queryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, beginQueryIndex, queryCount, readbackBuffer.Get(), destinationOffset);
 	}
 
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	// 終わりの無い命令は数に入っていないので 読めない値を読むことはない
+	if (isWorkActive) DEBUG_LOG_ERROR("終了されていないGPU命令の計測があります\n");
+	isWorkActive = false;
+	isWorkTiming = false;
+	const std::size_t workCount{ workCounts[currentFrameIndex] };
+	if (workCount > 0)
+	{
+		const UINT beginQueryIndex{ GetWorkQueryIndex(currentFrameIndex, 0, false) };
+		const UINT queryCount{ static_cast<UINT>(workCount * QUERY_COUNT_PER_SEGMENT) };
+		_commandList->ResolveQueryData(queryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, beginQueryIndex, queryCount, readbackBuffer.Get(), static_cast<UINT64>(beginQueryIndex) * sizeof(UINT64));
+	}
+#endif
+
 	// resolve命令を記録したためGPU完了後に読み取れる
 	frameSlot.pendingReadback = true;
 	return true;
 
 }
+
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+void GraphicsGPUTimingSystem::BeginWork(ID3D12GraphicsCommandList* _commandList, const GraphicsGPUWorkKey& _key, UINT _vertexCount)
+{
+	if (!isWorkTiming || !_commandList) return;
+	const std::size_t workIndex{ workCounts[currentFrameIndex] };
+	if (workIndex >= MAX_WORK_COUNT) return; // 上限を超えた分は測らないだけで命令は動く
+
+	// 終わりが抜けていた時は同じ番号へ書き直すので 前の分は結果に入らない
+	if (isWorkActive) DEBUG_LOG_ERROR("GPU命令の計測が終了前に再度開始されました\n");
+	recordedWorks[currentFrameIndex][workIndex] = GraphicsGPUWorkTiming{ _key, _vertexCount };
+	_commandList->EndQuery(queryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, GetWorkQueryIndex(currentFrameIndex, workIndex, false));
+	isWorkActive = true;
+}
+
+void GraphicsGPUTimingSystem::EndWork(ID3D12GraphicsCommandList* _commandList)
+{
+	if (!isWorkActive || !_commandList) return;
+	_commandList->EndQuery(queryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, GetWorkQueryIndex(currentFrameIndex, workCounts[currentFrameIndex], true));
+	workCounts[currentFrameIndex]++; // 開始と終了がそろった時だけ数える
+	isWorkActive = false;
+}
+#endif
 
 UINT GraphicsGPUTimingSystem::GetQueryIndex(UINT _frameIndex, std::size_t _scopeIndex, std::size_t _segmentIndex, bool _isEnd) const
 {
@@ -392,9 +446,42 @@ bool GraphicsGPUTimingSystem::ReadCompletedFrame(UINT _frameIndex)
 		}
 	}
 
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	ReadWorks(timestampData, _frameIndex);
+#endif
+
 	// 最後にUnmapsする
 	const D3D12_RANGE writtenRange{ 0, 0 };
 	readbackBuffer->Unmap(0, &writtenRange);
 	frameSlots[_frameIndex].pendingReadback = false;
 	return true;
 }
+
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+
+UINT GraphicsGPUTimingSystem::GetWorkQueryIndex(UINT _frameIndex, std::size_t _workIndex, bool _isEnd) const
+{
+	DEBUG_ASSERT(_frameIndex < FRAME_BUFFER_COUNT);
+	DEBUG_ASSERT(_workIndex < MAX_WORK_COUNT);
+
+	// 命令ごとのQueryはPassのQueryの後ろへ並べてある 開始が前で終了がその次
+	const std::size_t frameOffset{ static_cast<std::size_t>(_frameIndex) * QUERY_COUNT_PER_FRAME };
+	return static_cast<UINT>(frameOffset + WORK_QUERY_OFFSET + _workIndex * QUERY_COUNT_PER_SEGMENT + (_isEnd ? 1u : 0u));
+}
+
+void GraphicsGPUTimingSystem::ReadWorks(const UINT64* _timestampData, UINT _frameIndex)
+{
+	lastWorks.clear();
+	for (std::size_t i{ 0 }; i < workCounts[_frameIndex]; i++)
+	{
+		const UINT64 beginTimestamp{ _timestampData[GetWorkQueryIndex(_frameIndex, i, false)] };
+		const UINT64 endTimestamp{ _timestampData[GetWorkQueryIndex(_frameIndex, i, true)] };
+
+		// 値が逆転した時は時間だけ0にして 回数には入れる
+		GraphicsGPUWorkTiming work{ recordedWorks[_frameIndex][i] };
+		if (endTimestamp > beginTimestamp) work.milliseconds = static_cast<double>(endTimestamp - beginTimestamp) * 1000.0 / static_cast<double>(timestampFrequency);
+		lastWorks.push_back(work);
+	}
+}
+
+#endif

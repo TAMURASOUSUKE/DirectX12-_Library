@@ -13,6 +13,8 @@
 #include "../Math/Matrix/Mat4x4.h"
 #include "../Math/Vector/Vector3.h"
 
+class GraphicsGPUTimingSystem;
+
 // VFXメッシュ(板・帯)の頂点をフレーム単位で預かり、カメラから遠い順にMaterialつきで描画する
 class VFXMeshSystem
 {
@@ -50,6 +52,11 @@ public:
 	// 計算用の型からGPUへ送る詰め物なしの頂点を作る
 	static VFXVertex MakeVertex(const Vector3& _position, float _u, float _v, const Vector4& _color);
 
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	// 描画1回ごとのGPU時間を測る仕組みを受け取る
+	void SetGPUTimingSystem(GraphicsGPUTimingSystem& _gpuTimingSystem) { gpuTimingSystem = &_gpuTimingSystem; }
+#endif
+
 private:
 	static constexpr UINT VERTEX_STRIDE{ static_cast<UINT>(sizeof(VFXVertex)) }; // 1頂点のバイト数
 	static constexpr UINT MATERIAL_PARAMETER_ROOT_PARAM_BASE{ 1 }; // RootParameter[1]〜[4] = b0〜b3 space1(SetMaterialParameter)
@@ -66,5 +73,8 @@ private:
 	std::size_t droppedPacketCount{ 0 }; // 上限超過で捨てたメッシュ数
 
 	std::vector<VFXDrawPacket> drawPackets{}; // 登録順 Flushでカメラ距離順に並べ替える
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	GraphicsGPUTimingSystem* gpuTimingSystem{ nullptr }; // 非所有 描画1回ごとのGPU時間を測る
+#endif
 	bool isInitialized{ false }; // Setup済みか
 };

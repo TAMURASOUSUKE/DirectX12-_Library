@@ -3,6 +3,7 @@
 #include <cstddef>
 #include "../Debug/DebugLogs.h"
 #include "GraphicsDevice.h"
+#include "GraphicsGPUTimingSystem.h"
 #include "GraphicsResourceManager.h"
 #include "GraphicsMetrics.h"
 #include "VFXMeshSystem.h"
@@ -272,7 +273,13 @@ bool VFXMeshSystem::Flush(const Mat4x4& _viewProjection, const Vector3& _cameraP
 		view.SizeInBytes = packet.vertexCount * VERTEX_STRIDE;
 		view.StrideInBytes = VERTEX_STRIDE;
 		cmd->IASetVertexBuffers(0, 1, &view);
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+		if (gpuTimingSystem) gpuTimingSystem->BeginWork(cmd, GraphicsGPUWorkKey{ .material = packet.material }, packet.vertexCount * packet.instanceCount); // Materialは再生枠ごとの複製なので どの枠の描画かが分かる
+#endif
 		cmd->DrawInstanced(packet.vertexCount, packet.instanceCount, 0, 0);
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+		if (gpuTimingSystem) gpuTimingSystem->EndWork(cmd);
+#endif
 		GraphicsMetrics::RecordDrawCall(GraphicsPass::VFXMesh); // 描画回数の計測
 	}
 

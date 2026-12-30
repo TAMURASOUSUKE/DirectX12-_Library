@@ -9,7 +9,10 @@ struct ComputeDispatchRequest;
 struct GraphicsFrameMetrics;
 struct GraphicsGPUTimingFrame;
 struct PostEffectParam;
+class GraphicsGPUTimingSystem;
 class RenderDebugSystem;
+class ShaderReloadSystem;
+class VFXPlaySystem;
 enum class GraphicsPass : std::uint8_t;
 
 // グラフィックに関する関数のInitialize等ユーザーに提供しない部分をまとめた関数
@@ -55,6 +58,16 @@ namespace GfxInternal
 
 	// 開発用の画面へ渡すために実体を返す
 	RenderDebugSystem& GetRenderDebugSystem();
+	// 演出の層が再生枠を使えるように再生管理の実体を返す
+	VFXPlaySystem& GetVFXPlaySystem();
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	// Computeの命令ごとの時間も同じ仕組みで測れるように実体を返す
+	GraphicsGPUTimingSystem& GetGPUTimingSystem();
+	// ComputeのShaderも同じ仕組みで読み直せるように実体を返す
+	ShaderReloadSystem& GetShaderReloadSystem();
+	// 演出の後ろを1色で塗って 背景の明るさごとの見え方を確かめる 値はHDRの範囲を収める前のrgbで aが0なら塗らない
+	void SetVFXBackground(const Vector4& _color);
+#endif
 	// Paramへ登録するために後処理の値の実体を返す
 	PostEffectParam& GetPostEffectParam();
 }

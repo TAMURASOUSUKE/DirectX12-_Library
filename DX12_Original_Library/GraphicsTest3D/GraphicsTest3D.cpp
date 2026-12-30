@@ -4,6 +4,7 @@
 #include "VfxMeshTest.h"
 #include "VfxParticleTest.h"
 #include "VfxStressTest.h"
+#include "VfxEditorTest.h"
 #include "ToneMappingTest.h"
 #include "SocketTest.h"
 #include "CrossFadeTest.h"
@@ -197,6 +198,9 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 
 	VfxStressTest vfxStressTest{};
 	if (!vfxStressTest.Setup()) DEBUG_LOG_ERROR("VfxStressTestの初期化に失敗しました\n");
+
+	VfxEditorTest vfxEditorTest{};
+	if (!vfxEditorTest.Setup(vfxParticleTest)) DEBUG_LOG_ERROR("VfxEditorTestの初期化に失敗しました\n");
 
 	ToneMappingTest toneMappingTest{};
 	if (!toneMappingTest.Setup()) DEBUG_LOG_ERROR("ToneMappingTestの初期化に失敗しました\n");
@@ -414,6 +418,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	}
 
 	toneMappingTest.Shutdown();
+	vfxEditorTest.Shutdown();
 	vfxStressTest.Shutdown();
 	vfxMeshTest.Shutdown();
 	vfxParticleTest.Shutdown();

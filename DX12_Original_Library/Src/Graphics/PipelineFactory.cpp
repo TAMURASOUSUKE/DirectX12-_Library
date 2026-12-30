@@ -1,5 +1,6 @@
 #include <Unknwn.h> // dxcapi.hがIUnknownを使うため先に読み込む
 #include <dxcapi.h>
+#include <string>
 #include <vector>
 #include <array>
 #include "GraphicsInternalType.h"
@@ -399,14 +400,46 @@ namespace
 	};
 
 	static_assert(_countof(COLOR_TARGET_TABLE) == static_cast<size_t>(ColorTargetParam::Count), "ColorTargetParamのID数と実値の総数が合いません\n");
+
+	// #includeで開こうとしたファイルの名前を覚えるための中継 中身の読み込みは元のHandlerに任せる
+	// Compileの呼び出しの間だけ使う一時の物なので 参照の数では消えない
+	class RecordingIncludeHandler : public IDxcIncludeHandler
+	{
+	public:
+		RecordingIncludeHandler(IDxcIncludeHandler* _source, std::vector<std::wstring>& _files) : source{ _source }, files{ _files } {}
+
+		// 名前を覚えてから元のHandlerに読ませる
+		HRESULT STDMETHODCALLTYPE LoadSource(LPCWSTR _fileName, IDxcBlob** _outSource) override
+		{
+			files.push_back(_fileName);
+			return source->LoadSource(_fileName, _outSource);
+		}
+		// 同じ物を別の型として渡す
+		HRESULT STDMETHODCALLTYPE QueryInterface(REFIID _id, void** _outObject) override
+		{
+			if (!_outObject) return E_POINTER;
+			const bool isKnown{ _id == __uuidof(IUnknown) || _id == __uuidof(IDxcIncludeHandler) };
+			*_outObject = isKnown ? this : nullptr;
+			return isKnown ? S_OK : E_NOINTERFACE;
+		}
+		// 参照の数は数えない
+		ULONG STDMETHODCALLTYPE AddRef() override { return 1; }
+		// 参照の数は数えない
+		ULONG STDMETHODCALLTYPE Release() override { return 1; }
+
+	private:
+		IDxcIncludeHandler* source{ nullptr }; // 実際に読むHandler 非所有
+		std::vector<std::wstring>& files; // 開こうとした名前の置き場 非所有
+	};
 }
 
-ComPtr<ID3DBlob> PipelineFactory::Compile(const wchar_t* _filePath, const wchar_t* _entryPoint, const wchar_t* _target)
+ShaderCompileResult PipelineFactory::Compile(const wchar_t* _filePath, const wchar_t* _entryPoint, const wchar_t* _target)
 {
+	ShaderCompileResult compiled{};
 	if (!_filePath || !_entryPoint || !_target)
 	{
-		DEBUG_LOG_ERROR("Shaderのファイルパス、エントリーポイント、ターゲットのいずれかがnullです\n");
-		return nullptr;
+		compiled.error = "Shaderのファイルパス、エントリーポイント、ターゲットのいずれかがnullです";
+		return compiled;
 	}
 
 	// ファイルの読み込みとincludeを担当するオブジェクト
@@ -414,8 +447,8 @@ ComPtr<ID3DBlob> PipelineFactory::Compile(const wchar_t* _filePath, const wchar_
 	HRESULT result{ DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&utils)) };
 	if (FAILED(result))
 	{
-		DEBUG_LOG_ERROR("DxcUtilsの作成に失敗しました\n");
-		return nullptr;
+		compiled.error = "DxcUtilsの作成に失敗しました";
+		return compiled;
 	}
 
 	// コンパイラ本体
@@ -423,8 +456,8 @@ ComPtr<ID3DBlob> PipelineFactory::Compile(const wchar_t* _filePath, const wchar_
 	result = DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&compiler));
 	if (FAILED(result))
 	{
-		DEBUG_LOG_ERROR("DxcCompilerの作成に失敗しました\n");
-		return nullptr;
+		compiled.error = "DxcCompilerの作成に失敗しました";
+		return compiled;
 	}
 
 	// #includeを、書いたファイルからの相対パスで探せるようにする
@@ -432,17 +465,20 @@ ComPtr<ID3DBlob> PipelineFactory::Compile(const wchar_t* _filePath, const wchar_
 	result = utils->CreateDefaultIncludeHandler(&includeHandler);
 	if (FAILED(result))
 	{
-		DEBUG_LOG_ERROR("DxcのIncludeHandlerの作成に失敗しました\n");
-		return nullptr;
+		compiled.error = "DxcのIncludeHandlerの作成に失敗しました";
+		return compiled;
 	}
+
+	RecordingIncludeHandler recordingHandler{ includeHandler.Get(), compiled.files };
+	compiled.files.push_back(_filePath);
 
 	// HLSLファイルを読み込む(文字コードはBOMから判定し、無ければUTF-8として扱う)
 	ComPtr<IDxcBlobEncoding> source{ nullptr };
 	result = utils->LoadFile(_filePath, nullptr, &source); // 文字コードを指定するとBOM付きファイルでヒープが壊れるため判定に任せる
 	if (FAILED(result))
 	{
-		DEBUG_LOG_ERROR("Shaderファイルを読み込めません : filePath = {}\n", TextEncoding::ToUtf8(_filePath));
-		return nullptr;
+		compiled.error = "Shaderファイルを読み込めません : filePath = " + TextEncoding::ToUtf8(_filePath);
+		return compiled;
 	}
 
 	BOOL isEncodingKnown{ FALSE };
@@ -464,11 +500,11 @@ ComPtr<ID3DBlob> PipelineFactory::Compile(const wchar_t* _filePath, const wchar_
 
 	// コンパイル処理
 	ComPtr<IDxcResult> compileResult{ nullptr };
-	result = compiler->Compile(&sourceBuffer, arguments.data(), static_cast<UINT32>(arguments.size()), includeHandler.Get(), IID_PPV_ARGS(&compileResult));
+	result = compiler->Compile(&sourceBuffer, arguments.data(), static_cast<UINT32>(arguments.size()), &recordingHandler, IID_PPV_ARGS(&compileResult));
 	if (FAILED(result))
 	{
-		DEBUG_LOG_ERROR("Shaderのコンパイル処理を呼び出せませんでした\n");
-		return nullptr;
+		compiled.error = "Shaderのコンパイル処理を呼び出せませんでした";
+		return compiled;
 	}
 
 	// Compileの戻り値は呼び出しの成否だけなので、HLSLの成否は結果から取り出す
@@ -479,25 +515,24 @@ ComPtr<ID3DBlob> PipelineFactory::Compile(const wchar_t* _filePath, const wchar_
 		ComPtr<IDxcBlobUtf8> errors{ nullptr };
 		if (SUCCEEDED(compileResult->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&errors), nullptr)) && errors && errors->GetStringLength() > 0)
 		{
-			DEBUG_LOG_ERROR("{}\n", errors->GetStringPointer());
+			compiled.error = errors->GetStringPointer();
 		}
 		else
 		{
-			DEBUG_LOG_ERROR("Shaderをコンパイルできませんでした\n");
+			compiled.error = "Shaderをコンパイルできませんでした";
 		}
-		return nullptr;
+		return compiled;
 	}
 
 	// IDxcBlobとID3DBlobは同じIIDを持つため、呼び出し側の型を変えずに受け取れる
-	ComPtr<ID3DBlob> compiledShader{ nullptr };
-	result = compileResult->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&compiledShader), nullptr);
-	if (FAILED(result) || !compiledShader)
+	result = compileResult->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&compiled.blob), nullptr);
+	if (FAILED(result) || !compiled.blob)
 	{
-		DEBUG_LOG_ERROR("コンパイル済みShaderを取り出せませんでした\n");
-		return nullptr;
+		compiled.error = "コンパイル済みShaderを取り出せませんでした";
+		return compiled;
 	}
 
-	return compiledShader; // コンパイルされたShaderのオブジェクトを返す
+	return compiled;
 }
 
 ComPtr<ID3D12PipelineState> PipelineFactory::BuildComputePipeline(ID3D12Device* _device, ID3DBlob* _cs, ID3D12RootSignature* _rootSignature)

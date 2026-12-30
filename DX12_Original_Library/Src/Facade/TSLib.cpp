@@ -22,6 +22,7 @@
 #include "DebugUIInternal.h"
 #include "ParamInternal.h"
 #include "NavigationInternal.h"
+#include "VFXInternal.h"
 #include "TSLib.h"
 
 namespace {
@@ -299,11 +300,18 @@ bool TSLib::Initialize(const wchar_t* _title, int _virtualWidth, int _virtualHei
 	result = ComputeInternal::Initialize();
 	DEBUG_ASSERT(result && "Compute機能の初期化に失敗しました\n");
 	if (!result) return result;
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	ComputeInternal::SetGPUTimingSystem(GfxInternal::GetGPUTimingSystem()); // 演出の層ごとの負荷を見るために Dispatchの時間も描画と同じ仕組みで測る
+	ComputeInternal::SetShaderReloadSystem(GfxInternal::GetShaderReloadSystem()); // ComputeのHLSLも描画と同じ仕組みで読み直す
+#endif
 	result = DebugInternal::Initialize(); // デバッグ表示の初期化
 	DEBUG_ASSERT(result && "デバッグ機能の初期化に失敗しました\n");
 	if (!result) return result;
 
 	Param::Register(&GfxInternal::GetPostEffectParam(), "PostEffect"); // 露出とBloomと色調補正をParamのWindowへ出し、保存した値を入れる
+	result = VFXInternal::Initialize(GfxInternal::GetVFXPlaySystem(), ParamInternal::GetSystem()); // 演出の層が使う再生枠と値の調整を渡す
+	DEBUG_ASSERT(result && "演出の機能の初期化に失敗しました\n");
+	if (!result) return result;
 	RegisterDefaultDebugMetrics(); // ライブラリ標準機能のデバッグ設定
 	result = DebugUIInternal::Initialize(AppInternal::GetHWND()); // 開発用画面の初期化
 	DEBUG_ASSERT(result && "開発用の画面の初期化に失敗しました\n");
@@ -364,6 +372,11 @@ void TSLib::BeginFrame()
 	DebugUIInternal::DrawLog(); // ログのWindowを出す
 	DebugUIInternal::DrawBehaviorTree(AIInternal::GetBehaviorTreeSystem()); // 木とBBのWindowを出す
 	DebugUIInternal::DrawProfiler(DebugInternal::GetProfiler()); // 計測を見るWindowを出す
+	DebugUIInternal::DrawVFX(VFXInternal::GetEditor()); // 演出を編集する画面を出す
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	GfxInternal::SetVFXBackground(VFXInternal::GetPreviewBackground()); // 選んだ背景の明るさを描画へ渡す
+	DebugUIInternal::DrawShaderReload(GfxInternal::GetShaderReloadSystem()); // 見張っているShaderと コンパイルに失敗した理由のWindowを出す
+#endif
 	RenderPath renderPath{ Gfx::GetRenderPath() };
 	if (DebugUIInternal::DrawRenderDebug(GfxInternal::GetRenderDebugSystem(), clientSize, renderPath)) Gfx::SetRenderPath(renderPath); // 描画の途中の画像を見るWindowを出す
 	InputInternal::SetCaptured(DebugUIInternal::IsMouseCaptured(), DebugUIInternal::IsKeyboardCaptured());
@@ -403,6 +416,7 @@ void TSLib::EndFrame()
 	SoundInternal::EndFrame(); // 音関連のフレーム最後の処理
 	DebugInternal::EndFrame(); // デバッグ表示用のフレームの最後の処理
 	DebugDraw(); // デバッグパラメータなどの描画
+	VFXInternal::EndFrame(Time::DeltaTime(), Time::UnscaledDeltaTime()); // ゲームが位置とカメラを決め終えてから演出を進める 作り直した粒子のBufferの転送があるのでUploadの記録より前
 	GfxInternal::RecordUpload(); // リソースのUpload命令記録
 	{
 		// Computeの記録にかかるCPU時間と実行にかかるGPU時間を計測する(GfxとComputeは互いを知らないのでTSLibが仲介する)
@@ -420,6 +434,7 @@ void TSLib::EndFrame()
 
 void TSLib::Finish()
 {
+	VFXInternal::Finish(); // 演出の終了 再生枠と値の登録を返す
 	Param::Unregister(&GfxInternal::GetPostEffectParam()); // 値の調整の登録を外す
 	NavigationInternal::Finish(); // 経路探索の終了
 	AIInternal::Finish(); // AIの終了

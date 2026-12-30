@@ -2,13 +2,14 @@
 #include <d3d12.h>
 #include <wrl/client.h>
 #include "GraphicsInternalType.h"
+#include "ShaderCompileInternalType.h"
 using Microsoft::WRL::ComPtr;
 
 // ShaderのコンパイルとRootSignatureとPSOの生成を行う関数群
 namespace PipelineFactory
 {
-	// HLSLシェーダーをコンパイルする(ファイル名は日本語が含まれる可能性を考慮しワイド文字)
-	ComPtr<ID3DBlob> Compile(const wchar_t* _filePath, const wchar_t* _entryPoint, const wchar_t* _target);
+	// HLSLシェーダーをコンパイルする(ファイル名は日本語が含まれる可能性を考慮しワイド文字) 失敗した理由は結果に入れて返し ログは出さないので別スレッドから呼べる
+	ShaderCompileResult Compile(const wchar_t* _filePath, const wchar_t* _entryPoint, const wchar_t* _target);
 
 	// コンパイル済みShaderとPSO設定からGraphicsPipelineを組み立てる
 	ComPtr<ID3D12PipelineState> BuildGraphicsPipeline(ID3D12Device* _device, ID3D12RootSignature* _rootSig, const GraphicsPipelineDesc& _desc,

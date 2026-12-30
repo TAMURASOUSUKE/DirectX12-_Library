@@ -13,4 +13,7 @@ constexpr DXGI_FORMAT GAME_VIEW_SRV_FORMAT{ DXGI_FORMAT_R8G8B8A8_UNORM }; // ImG
 constexpr float GAME_VIEW_CLEAR_COLOR[4]{ 0.0f, 0.0f, 0.0f, 1.0f }; // テクスチャを消す時の色
 constexpr int DEBUG_UI_CHAR_BUFFER_SIZE{ 2 }; // 1文字と終わりの印を入れる置き場の大きさ
 constexpr float DEBUG_UI_EDIT_FLOAT_SPEED{ 0.01f }; // 小数の欄を1ピクセル引いた時に変わる量
+constexpr float DEBUG_UI_LABEL_WIDTH_RATE{ 0.4f }; // 欄の名前を左に並べる時に名前が使うWindowの幅の割合
+constexpr float DEBUG_UI_THUMBNAIL_SIZE{ 44.0f }; // 画像つきの欄で出す小さな画像の一辺(ピクセル)
+constexpr float DEBUG_UI_THUMBNAIL_LARGE_SIZE{ 256.0f }; // 小さな画像に重ねた時に出す大きな画像の一辺(ピクセル)
 constexpr float DEBUG_UI_PLOT_HEIGHT{ 40.0f }; // 折れ線の高さ(ピクセル)

@@ -7,6 +7,7 @@
 #include "../Component/Transform.h"
 #include "../Graphics/GraphicsInternalType.h"
 #include "CurveEditor.h"
+#include "DebugUIInternalType.h"
 #include "GameView.h"
 
 // ImGUIの初期から描画までの流れを管理するクラス
@@ -51,12 +52,24 @@ public:
 
 	// Windowを出して中身の関数を呼ぶ _firstSizeは大きさの記録が無い時に使う 0なら中身に合わせる
 	void Window(const std::string& _name, const std::function<void()>& _content, const Vector2Int& _firstSize = Vector2Int::Zero);
+	// Windowの最初の並びを決める 並びの記録があるWindowが1つでもあれば何もしないので 動かした並びはそのまま残る
+	void ArrangeWindows(const std::string& _name, const std::vector<DebugUIWindowArea>& _areas, const Vector2Int& _size);
 	// 文字を出す
 	void Text(const std::string& _text);
 	// 色を付けて文字を出す 値はrgbaの順で0から1
 	void Text(const std::string& _text, const Vector4& _color, bool _isWrapped = false);
 	// ボタンを出す 押されたフレームだけtrue
 	bool Button(const std::string& _name);
+	// 押すたびに入と切が変わるボタンを出す 入の間は色が付く 変わったフレームだけtrue
+	bool Toggle(const std::string& _name, bool& _value);
+	// 押すとメニューが開くボタンを出す 開いている間だけ中身の関数を呼ぶ
+	void MenuButton(const std::string& _name, const std::function<void()>& _content);
+	// メニューの中にさらに開くメニューを出す
+	void Menu(const std::string& _name, const std::function<void()>& _content);
+	// メニューの項目を出す 押されたフレームだけtrue
+	bool MenuItem(const std::string& _name);
+	// 取り消せない操作の前に確かめる窓を出す _isRequestedをtrueにすると開いてfalseに戻る 実行が押されたフレームだけtrue
+	bool Confirm(const std::string& _name, const std::string& _message, bool& _isRequested);
 
 	// int型パラメータの値設定
 	bool Edit(const std::string& _name, int& _value);
@@ -92,8 +105,18 @@ public:
 	bool EditColor(const std::string& _name, Vector4& _color);
 	// 選択肢から1つ選ぶ欄を出す 変わったフレームだけtrue
 	bool Select(const std::string& _name, int& _index, const std::vector<std::string>& _items);
+	// 画像を見ながら選択肢から1つ選ぶ欄を出す 選んだ画像に重ねると大きく出る 変わったフレームだけtrue
+	bool SelectImage(const std::string& _name, int& _index, const std::vector<DebugUIImageItem>& _items);
 	// 折りたためる見出しを出して開いている時だけ中身の関数を呼ぶ
 	void Tree(const std::string& _name, const std::function<void()>& _content);
+	// 選べる行を木の形で出す 押されたフレームだけtrue _menuは右クリックのメニュー _contentは子の行 どちらも空にできる
+	bool SelectTree(const std::string& _name, bool _isSelected, const std::function<void()>& _menu, const std::function<void()>& _content);
+	// 直前の部品を掴んで動かせるようにする 同じ並びの同じ_groupの物が重ねて放されたフレームだけtrueで _outDroppedに放された物の番号が入る
+	bool DragItem(const std::string& _group, int _id, int& _outDropped);
+	// 最初から開いている帯の見出しを出して開いている時だけ中身の関数を呼ぶ
+	void Foldout(const std::string& _name, const std::function<void()>& _content);
+	// 中に出す欄の名前を左に並べる 欄は残りの幅いっぱいに出る
+	void LabelLeft(const std::function<void()>& _content);
 	// 値の並びを色付きの折れ線で出す 名前は見分けるためだけに使う _offsetは一番古い値の番号
 	void PlotLines(const std::string& _name, const float* _values, int _count, int _offset, const Vector4& _color);
 	// Windowの残りの場所へ縦横比を保って画像を出す 出せたらtrue
@@ -118,6 +141,8 @@ private:
 	void ToggleVisible();
 	// 部品を出せる状態か
 	bool CanShowItem(const std::string& _name) const;
+	// 欄の名前を左に出す時は先に出して 欄に渡す名前を返す
+	std::string BeginField(const std::string& _name) const;
 
 private:
 	GameView gameView{}; // ゲームの絵を貼るWindow
@@ -126,4 +151,5 @@ private:
 	bool isInitialized{ false }; // 初期化済みか
 	bool isFrameStarted{ false }; // BeginFrameを呼んでまだ描いていないか
 	bool isVisible{ true }; // 開発画面を出しているか falseなら全画面のゲーム
+	bool isLabelLeft{ false }; // 欄の名前を左に出すか
 };

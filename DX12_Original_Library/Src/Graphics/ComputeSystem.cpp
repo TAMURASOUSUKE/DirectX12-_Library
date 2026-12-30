@@ -5,6 +5,7 @@
 #include "../External/Common/d3dx12.h"
 #include "GraphicsResourceManager.h"
 #include "DescriptorManager.h"
+#include "GraphicsGPUTimingSystem.h"
 #include "GraphicsMetrics.h"
 #include "../Debug/DebugLogs.h"
 #include "ComputeSystem.h"
@@ -598,7 +599,13 @@ bool ComputeSystem::Flush(ID3D12GraphicsCommandList* _cmd)
 
 		// 命令記録
 		if (!RecordComputeBarriers(_cmd, barrierBatch)) return false;
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+		if (gpuTimingSystem) gpuTimingSystem->BeginWork(_cmd, GraphicsGPUWorkKey{ .buffer = command.desc.outputs[0].buffer }); // Barrierの待ちを入れないように命令の直前で始める
+#endif
 		_cmd->Dispatch(command.desc.groupCountX, command.desc.groupCountY, command.desc.groupCountZ);
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+		if (gpuTimingSystem) gpuTimingSystem->EndWork(_cmd);
+#endif
 		GraphicsMetrics::RecordDispatch(); // Dispatch数を記録する
 	}
 

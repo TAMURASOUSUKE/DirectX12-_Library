@@ -11,6 +11,8 @@ class BehaviorTreeSystem;
 class NavigationSystem;
 class NavAirSystem;
 class NavMoverSystem;
+class VFXEffectPlayer;
+class VFXEffectSystem;
 
 // 必要なものだけが生成できるアクセス用の鍵を作る
 class PassKey
@@ -29,4 +31,6 @@ private:
 	friend class NavigationSystem;
 	friend class NavAirSystem;
 	friend class NavMoverSystem;
+	friend class VFXEffectPlayer;
+	friend class VFXEffectSystem;
 };

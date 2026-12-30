@@ -13,6 +13,7 @@
 #include "../Graphics/GraphicsDevice.h"
 #include "../Graphics/DescriptorManager.h"
 #include "../Graphics/ShaderSystem.h"
+#include "../Graphics/ShaderReload/ShaderReloadSystem.h"
 #include "../Graphics/PipelineFactory.h"
 #include "../Graphics/PostEffectSystem.h"
 #include "../Graphics/GraphicsResourceManager.h"
@@ -69,6 +70,10 @@ namespace {
 	DirectionalShadowSettings shadowSettings{}; // 最初は固定範囲でShadow Mappingを検証する
 	RenderPath renderPath{ RenderPath::Forward }; // 不透明モデルとTerrainの照らし方
 	GraphicsGPUTimingSystem gpuTimingSystem; // GPU実行時間を計測するシステム
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	ShaderReloadSystem shaderReloadSystem{}; // 書き換えられたHLSLを動かしたまま読み直すシステム
+	Vector4 vfxBackground{}; // 演出の後ろを塗る色 aが0なら塗らない
+#endif
 	std::vector<VFXVertex> trailVertexScratch{}; // DrawTrail3Dが毎回確保しないための使い回し領域
 	double lastVFXFlushCpuMilliseconds{ 0.0 }; // 前フレームのVFXメッシュ描画の記録にかかったCPU時間
 
@@ -400,6 +405,17 @@ namespace {
 			return true;
 		}
 
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+		// 演出より前に描いた物を1色で隠す 深度も消すので 見えなくなった地面で演出が欠けない
+		void FillVFXBackground()
+		{
+			auto* cmd{ GraphicsDevice::Instance().GetCommandList() };
+			const float color[]{ vfxBackground.x, vfxBackground.y, vfxBackground.z, 1.0f };
+			cmd->ClearRenderTargetView(currentRTV, color, 0, nullptr);
+			if (!graphicsSystem.GetSceneDepth().Clear(cmd)) DEBUG_LOG_ERROR("演出の背景を塗る時の深度のクリアに失敗しました\n");
+		}
+#endif
+
 		// GBufferと深度の状態を切り替えながらライティングPassを実行する
 		bool ExecuteDeferredLightingPass(D3D12_GPU_VIRTUAL_ADDRESS _shadowFrameAddress, D3D12_GPU_DESCRIPTOR_HANDLE _shadowMapSRV)
 		{
@@ -547,6 +563,10 @@ bool GfxInternal::Initialize(HWND _hwnd, int _clientWidth, int _clientHeight, in
 		DEBUG_LOG_ERROR("VFXの再生管理の初期化に失敗しました\n");
 		return false;
 	}
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	vfxMeshSystem.SetGPUTimingSystem(gpuTimingSystem); // 演出の層ごとの負荷を見るために描画1回ごとの時間を測る
+	vfxPlaySystem.SetGPUTimingSystem(gpuTimingSystem); // 測った時間を種類ごとに集める
+#endif
 
 	// ピクセル座標からNDC座標へ変換
 	const Mat4x4 orthMat{ Mat4x4::MakeOrthGraphic(static_cast<float>(_virtualWidth), static_cast<float>(_virtualHeight)) }; // 変換行列の作成
@@ -665,6 +685,9 @@ void GfxInternal::BeginFrame()
 		GraphicsResourceManager::Instance().CollectCompletedUploads(completedFenceValue);
 	}
 
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	shaderReloadSystem.Update(); // 描画の登録がPSOの番地を覚える前に入れ替える
+#endif
 
 	// batch処理のカウンターリセット
 	bgBatch.Reset();
@@ -825,6 +848,9 @@ void GfxInternal::EndFrame()
 			EndGPUTimingPass(GraphicsPass::BlendModel, gpuTimingStarted); // 計測終了
 		}
 
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+		if (vfxBackground.w > 0.0f) FillVFXBackground(); // 演出の時間に入らないように計測の前で塗る
+#endif
 		// VFXメッシュ描画(半透明モデルの後、深度は読むだけ)
 		{
 			const bool gpuTimingStarted{ BeginGPUTimingPass(GraphicsPass::VFXMesh) }; // 計測開始
@@ -920,6 +946,9 @@ void GfxInternal::Finish()
 
 	GraphicsDevice& graphicsDevice{ GraphicsDevice::Instance() };
 
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	shaderReloadSystem.Shutdown(); // コンパイル中のスレッドを待って PSOを手放す
+#endif
 	ShutdownGfxOwnedResources(); // Gfxが所有するリソースの削除
 	GraphicsResourceManager::Instance().Shutdown(); // 残っている全てのGraphicsResource解放
 	shaderSystem.Shutdown(); // PS・RootSignature解放
@@ -1031,6 +1060,28 @@ PostEffectParam& GfxInternal::GetPostEffectParam()
 {
 	return postEffectSystem.GetParam();
 }
+
+VFXPlaySystem& GfxInternal::GetVFXPlaySystem()
+{
+	return vfxPlaySystem;
+}
+
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+GraphicsGPUTimingSystem& GfxInternal::GetGPUTimingSystem()
+{
+	return gpuTimingSystem;
+}
+
+ShaderReloadSystem& GfxInternal::GetShaderReloadSystem()
+{
+	return shaderReloadSystem;
+}
+
+void GfxInternal::SetVFXBackground(const Vector4& _color)
+{
+	vfxBackground = _color;
+}
+#endif
 
 RenderDebugSystem& GfxInternal::GetRenderDebugSystem()
 {
@@ -1251,15 +1302,19 @@ ShaderHandle Gfx::LoadShader(const wchar_t* _filePath, ShaderUsage _usage, Shade
 	}
 	if (!target) return ShaderHandle{};
 
-	ComPtr<ID3DBlob> shaderBlob{ PipelineFactory::Compile(_filePath, L"main", target) }; // Shaderに対応するtargetでコンパイルする
-	if (!shaderBlob)
+	const ShaderCompileResult compiled{ PipelineFactory::Compile(_filePath, L"main", target) }; // Shaderに対応するtargetでコンパイルする
+	if (!compiled.blob)
 	{
-		DEBUG_LOG_ERROR("Shaderの読み込みに失敗しました\n");
+		DEBUG_LOG_ERROR("Shaderの読み込みに失敗しました\n{}\n", compiled.error);
 		return ShaderHandle{};
 	}
 
-	// コンパイル済みBlobの所有権をShader台帳へ移す
-	return GraphicsResourceManager::Instance().RegisterShader(_usage, _stage, std::move(shaderBlob));
+	// コンパイル済みBlobをShader台帳へ登録する
+	const ShaderHandle handle{ GraphicsResourceManager::Instance().RegisterShader(_usage, _stage, compiled.blob) };
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	shaderReloadSystem.RegisterShader(handle, _filePath, target, compiled); // 書き換えられたら読み直す
+#endif
+	return handle;
 }
 
 MaterialHandle Gfx::CreateMaterial(ShaderHandle _pixelShader, const MaterialRenderDesc& _materialRenderDesc)
@@ -1351,6 +1406,12 @@ MaterialHandle Gfx::CreateMaterial(ShaderHandle _vertexShader, ShaderHandle _pix
 	if (!handle.IsValid()) return MaterialHandle{}; // ログは関数内で出す
 
 	resourceManager.Lookup(handle)->finalOutputPipelineState = std::move(finalOutputPipeline);
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	// HLSLが書き換えられた時に 同じ設定でPSOを作り直す方法を渡しておく
+	const ShaderUsage usage{ pixelData->usage };
+	shaderReloadSystem.RegisterPipeline({ _vertexShader, _pixelShader }, resourceManager.Lookup(handle)->pipelineState, [usage, renderState](std::span<ID3DBlob* const> _shaders) { return shaderSystem.CreateMaterialPipeline(usage, _shaders[0], _shaders[1], renderState); });
+	shaderReloadSystem.RegisterPipeline({ _vertexShader, _pixelShader }, resourceManager.Lookup(handle)->finalOutputPipelineState, [usage, renderState](std::span<ID3DBlob* const> _shaders) { return shaderSystem.CreateMaterialPipeline(usage, _shaders[0], _shaders[1], renderState, ColorTargetParam::FinalOutput); });
+#endif
 	return handle;
 }
 
@@ -1389,6 +1450,10 @@ MaterialHandle Gfx::CreateMaterial(const MaterialShaderDesc& _shaderDesc, const 
 		resourceManager.Unload(handle);
 		return MaterialHandle{};
 	}
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	const MaterialRenderState renderState{ material->renderState };
+	shaderReloadSystem.RegisterPipeline({ _shaderDesc.vertex, _shaderDesc.gbufferPixel }, material->gbufferPipelineState, [renderState](std::span<ID3DBlob* const> _shaders) { return shaderSystem.CreateMaterialPipeline(ShaderUsage::Model, _shaders[0], _shaders[1], renderState, ColorTargetParam::GBuffer); });
+#endif
 	return handle;
 }
 

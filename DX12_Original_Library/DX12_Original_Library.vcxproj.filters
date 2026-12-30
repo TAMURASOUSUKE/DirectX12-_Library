@@ -97,6 +97,18 @@
     <Filter Include="Src\Graphics\DrawDebug">
       <UniqueIdentifier>{3e6efd2a-fe26-46e7-b751-08def8129635}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Src\Graphics\ShaderReload">
+      <UniqueIdentifier>{11fd4726-21ac-5a42-aede-0ca5dd498c7b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Src\VFX\Editor">
+      <UniqueIdentifier>{5ab3f395-f9c7-5d16-8a7e-4abad64a539b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Src\VFX\Layer">
+      <UniqueIdentifier>{3cd3ef49-a626-5ef9-ad61-0051bfb43b2e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Src\VFX">
+      <UniqueIdentifier>{538eb7e3-ab01-53cc-8b8b-cc097b6997d9}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Src\Navigation\NavAvoidance.h">
@@ -504,6 +516,12 @@
     <ClInclude Include="Src\Core\Handle\UIButtonHandle.h">
       <Filter>Src\Core\Handle</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Core\Handle\VFXEffectHandle.h">
+      <Filter>Src\Core\Handle</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Core\Handle\VFXEffectPlayHandle.h">
+      <Filter>Src\Core\Handle</Filter>
+    </ClInclude>
     <ClInclude Include="Src\UI\UIButtonSystem.h">
       <Filter>Src\UI</Filter>
     </ClInclude>
@@ -511,6 +529,12 @@
       <Filter>Src\UI</Filter>
     </ClInclude>
     <ClInclude Include="Src\Facade\UIInternal.h">
+      <Filter>Src\Facade</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Facade\VFX.h">
+      <Filter>Src\Facade</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Facade\VFXInternal.h">
       <Filter>Src\Facade</Filter>
     </ClInclude>
     <ClInclude Include="Src\UI\UIButtonNavigation.h">
@@ -561,6 +585,9 @@
     <ClInclude Include="Src\Graphics\GraphicsGPUTimingSystem.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Graphics\GraphicsGPUWorkInternalType.h">
+      <Filter>Src\Graphics</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Debug\CPUFrameTimingSystem.h">
       <Filter>Src\Debug</Filter>
     </ClInclude>
@@ -574,6 +601,9 @@
       <Filter>Src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Src\Graphics\UploadSystem.h">
+      <Filter>Src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Graphics\VFXCostInternalType.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Src\Graphics\TerrainSystem.h">
@@ -605,6 +635,90 @@
     </ClInclude>
     <ClInclude Include="Src\Graphics\VFXPlaySystem.h">
       <Filter>Src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\VFXEffect.h">
+      <Filter>Src\VFX</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\VFXEffectDirectory.h">
+      <Filter>Src\VFX</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\VFXEffectInternalConstant.h">
+      <Filter>Src\VFX</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\VFXEffectInternalType.h">
+      <Filter>Src\VFX</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\VFXEffectLayer.h">
+      <Filter>Src\VFX</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\VFXEffectParam.h">
+      <Filter>Src\VFX</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\VFXEffectPlayer.h">
+      <Filter>Src\VFX</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\VFXEffectSystem.h">
+      <Filter>Src\VFX</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\VFXMaterialTable.h">
+      <Filter>Src\VFX</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\Layer\VFXLayer.h">
+      <Filter>Src\VFX\Layer</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\Layer\VFXLayerInternalType.h">
+      <Filter>Src\VFX\Layer</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\Layer\VFXLayerRegistry.h">
+      <Filter>Src\VFX\Layer</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\Layer\VFXParticleLayer.h">
+      <Filter>Src\VFX\Layer</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\Layer\VFXParticleLayerParam.h">
+      <Filter>Src\VFX\Layer</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\Layer\VFXQuadLayer.h">
+      <Filter>Src\VFX\Layer</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\Layer\VFXQuadLayerParam.h">
+      <Filter>Src\VFX\Layer</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\Layer\VFXSlotLayer.h">
+      <Filter>Src\VFX\Layer</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\Layer\VFXTrailLayer.h">
+      <Filter>Src\VFX\Layer</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\Layer\VFXTrailLayerParam.h">
+      <Filter>Src\VFX\Layer</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\Editor\VFXEditor.h">
+      <Filter>Src\VFX\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\Editor\VFXEditorInternalConstant.h">
+      <Filter>Src\VFX\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\Editor\VFXEditorInternalType.h">
+      <Filter>Src\VFX\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\Editor\VFXHierarchyWindow.h">
+      <Filter>Src\VFX\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\Editor\VFXInspectorWindow.h">
+      <Filter>Src\VFX\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\VFX\Editor\VFXPreviewWindow.h">
+      <Filter>Src\VFX\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Graphics\ShaderReload\ShaderReloadInternalConstant.h">
+      <Filter>Src\Graphics\ShaderReload</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Graphics\ShaderReload\ShaderReloadInternalType.h">
+      <Filter>Src\Graphics\ShaderReload</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Graphics\ShaderReload\ShaderReloadSystem.h">
+      <Filter>Src\Graphics\ShaderReload</Filter>
     </ClInclude>
     <ClInclude Include="Src\Graphics\BloomSystem.h">
       <Filter>Src\Graphics</Filter>
@@ -762,6 +876,9 @@
     <ClInclude Include="Src\DebugUI\DebugUIInternalConstant.h">
       <Filter>Src\DebugUI</Filter>
     </ClInclude>
+    <ClInclude Include="Src\DebugUI\DebugUIInternalType.h">
+      <Filter>Src\DebugUI</Filter>
+    </ClInclude>
     <ClInclude Include="Src\DebugUI\DebugUISystem.h">
       <Filter>Src\DebugUI</Filter>
     </ClInclude>
@@ -778,6 +895,9 @@
       <Filter>Src\Param</Filter>
     </ClInclude>
     <ClInclude Include="Src\Param\ParamInternalType.h">
+      <Filter>Src\Param</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Param\ParamMacro.h">
       <Filter>Src\Param</Filter>
     </ClInclude>
     <ClInclude Include="Src\Param\ParamSystem.h">
@@ -805,6 +925,9 @@
       <Filter>Src\Debug</Filter>
     </ClInclude>
     <ClInclude Include="Src\Graphics\SceneDepth.h">
+      <Filter>Src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Graphics\ShaderCompileInternalType.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Src\Graphics\DrawDebug\DebugTexturePreview.h">
@@ -1067,6 +1190,9 @@
     <ClCompile Include="Src\Facade\UI.cpp">
       <Filter>Src\Facade</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Facade\VFX.cpp">
+      <Filter>Src\Facade</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UI\UIButtonInputSource.cpp">
       <Filter>Src\UI</Filter>
     </ClCompile>
@@ -1132,6 +1258,54 @@
     </ClCompile>
     <ClCompile Include="Src\Graphics\VFXPlaySystem.cpp">
       <Filter>Src\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\VFX\VFXEffect.cpp">
+      <Filter>Src\VFX</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\VFX\VFXEffectDirectory.cpp">
+      <Filter>Src\VFX</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\VFX\VFXEffectLayer.cpp">
+      <Filter>Src\VFX</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\VFX\VFXEffectPlayer.cpp">
+      <Filter>Src\VFX</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\VFX\VFXEffectSystem.cpp">
+      <Filter>Src\VFX</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\VFX\VFXMaterialTable.cpp">
+      <Filter>Src\VFX</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\VFX\Layer\VFXLayerRegistry.cpp">
+      <Filter>Src\VFX\Layer</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\VFX\Layer\VFXParticleLayer.cpp">
+      <Filter>Src\VFX\Layer</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\VFX\Layer\VFXQuadLayer.cpp">
+      <Filter>Src\VFX\Layer</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\VFX\Layer\VFXSlotLayer.cpp">
+      <Filter>Src\VFX\Layer</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\VFX\Layer\VFXTrailLayer.cpp">
+      <Filter>Src\VFX\Layer</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\VFX\Editor\VFXEditor.cpp">
+      <Filter>Src\VFX\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\VFX\Editor\VFXHierarchyWindow.cpp">
+      <Filter>Src\VFX\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\VFX\Editor\VFXInspectorWindow.cpp">
+      <Filter>Src\VFX\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\VFX\Editor\VFXPreviewWindow.cpp">
+      <Filter>Src\VFX\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Graphics\ShaderReload\ShaderReloadSystem.cpp">
+      <Filter>Src\Graphics\ShaderReload</Filter>
     </ClCompile>
     <ClCompile Include="Src\Graphics\BloomSystem.cpp">
       <Filter>Src\Graphics</Filter>

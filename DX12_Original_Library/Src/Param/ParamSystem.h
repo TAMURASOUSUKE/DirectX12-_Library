@@ -1,5 +1,7 @@
 #pragma once
+#include <initializer_list>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "../File/FileSystem.h"
 #include "ParamInternalType.h"
@@ -16,6 +18,10 @@ public:
 	void Unregister(const void* _owner);
 	// 調整用のWindowを出す
 	void Draw(DebugUISystem& _debugUI);
+	// 個体の値の欄だけを開いているWindowへ出す 変わったらtrue 専用の欄で出す値の名前は_hiddenNamesへ渡す
+	bool DrawValues(DebugUISystem& _debugUI, void* _owner, std::initializer_list<std::string_view> _hiddenNames = {});
+	// 個体の値がファイルから入ったかを返す
+	ParamFileState GetFileState(const void* _owner);
 	// 個体の今の値を種類のファイルへ保存する
 	bool Save(void* _owner);
 	// 個体の値を同じ種類の全部の個体へ写す
@@ -32,6 +38,8 @@ private:
 	void LoadFile(ParamGroup& _group);
 	// 個体1つ分の欄を出す
 	void DrawOwner(DebugUISystem& _debugUI, const ParamGroup& _group, void* _owner);
+	// 値1つ分の欄を出す 並びは折りたたみの中に全部出す 変わったらtrue
+	bool DrawEntry(DebugUISystem& _debugUI, const ParamEntry& _entry, void* _owner);
 
 private:
 	std::vector<ParamGroup> groups{}; // 種類ごとのまとまり

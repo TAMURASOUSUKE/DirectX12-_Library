@@ -135,6 +135,13 @@ public:
 	void Unload(ComputePipelineHandle _handle);
 	void Unload(GPUBufferHandle _handle);
 
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	// 同じPSOを使っている全部のMaterialとComputePipelineのPSOを入れ替える 古い方はGPUが使い終わってから解放する 使っている物が無ければfalse
+	bool ReplacePipelineState(const ComPtr<ID3D12PipelineState>& _old, const ComPtr<ID3D12PipelineState>& _new);
+	// 台帳にあるコンパイル済みのShaderを入れ替える もう破棄されていれば何もしない
+	void ReplaceShaderBlob(const ComPtr<ID3DBlob>& _old, const ComPtr<ID3DBlob>& _new);
+#endif
+
 	// Texture若しくはBufferを分解して空だったらnullSRV,Lookupに失敗したらTextureならErrorTextureを返すbufferなら空
 	D3D12_GPU_DESCRIPTOR_HANDLE ResolveMaterialResourceSRV(MaterialResourceSlot _resourceSlot);
 	// デフォルト用の白テクスチャを取得する

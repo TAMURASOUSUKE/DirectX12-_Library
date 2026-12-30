@@ -706,7 +706,10 @@ struct VFXPlayData
 	GPUBufferHandle counterBuffer{}; // この枠の空き取り合いカウンタ
 	MaterialHandle material{}; // 定義のMaterialの複製 slot0にこの枠の粒子Bufferを結んである
 	int meshKindIndex{ -1 }; // メッシュの枠ならどの種類か 粒子の枠は-1
-	Quaternion rotation{}; // 板の向き
+	Quaternion rotation{}; // 板の向き 粒子では噴き出す向きに掛ける
+	Vector3 scale{ 1.0f, 1.0f, 1.0f }; // 種類の大きさに掛ける倍率
+	Vector4 color{ 1.0f, 1.0f, 1.0f, 1.0f }; // 種類の色に掛ける色
+	int trailCapacity{ 0 }; // 帯の点の区間の長さ 帯でない枠は0
 	int trailStart{ 0 }; // 帯の点の区間の開始位置
 	int trailHead{ 0 }; // 帯の区間の一番古い点
 	int trailCount{ 0 }; // 今持っている点の数

@@ -2480,6 +2480,45 @@ void GraphicsResourceManager::Unload(GPUBufferHandle _handle)
 	if (gpuBufferSlots[index].generation <= MAX_GENERATION) gpuBufferFreeList.push(index);
 }
 
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+bool GraphicsResourceManager::ReplacePipelineState(const ComPtr<ID3D12PipelineState>& _old, const ComPtr<ID3D12PipelineState>& _new)
+{
+	if (!_old || !_new) return false;
+
+	// 複製したMaterialは同じPSOを指しているので 台帳を全部見て番地が同じ物を全部入れ替える
+	bool isUsed{ false };
+	const auto replace{ [&_old, &_new, &isUsed](ComPtr<ID3D12PipelineState>& _pipelineState)
+		{
+			if (_pipelineState != _old) return;
+			_pipelineState = _new;
+			isUsed = true;
+		} };
+	for (MaterialSlot& slot : materialSlots)
+	{
+		replace(slot.data.pipelineState);
+		replace(slot.data.gbufferPipelineState);
+		replace(slot.data.finalOutputPipelineState);
+	}
+	for (ComputePipelineSlot& slot : computePipelineSlots)
+	{
+		replace(slot.data.pipelineState);
+	}
+
+	// 前のフレームの命令がまだ使っているかもしれないので Fence付きの解放待ちへ移す
+	if (isUsed) pendingRelease.pipelineStates.push_back(_old);
+	return isUsed;
+}
+
+void GraphicsResourceManager::ReplaceShaderBlob(const ComPtr<ID3DBlob>& _old, const ComPtr<ID3DBlob>& _new)
+{
+	// CPU側だけのデータなので すぐに入れ替えてよい
+	for (ShaderSlot& slot : shaderSlots)
+	{
+		if (slot.data.blob == _old) slot.data.blob = _new;
+	}
+}
+#endif
+
 D3D12_GPU_DESCRIPTOR_HANDLE GraphicsResourceManager::ResolveMaterialResourceSRV(MaterialResourceSlot _resourceSlot)
 {
 	if (_resourceSlot.gpuBuffer.IsValid())
