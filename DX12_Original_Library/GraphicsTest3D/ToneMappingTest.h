@@ -5,8 +5,11 @@
 #include <string>
 #include "../Src/Facade/TSLib.h"
 
-// Tone Mappingのテスト 色ごとに明るさを変えた板をカメラの正面へ並べる
-// Uで有り無しを切り替えて見比べる Hで板を隠す
+// Tone MappingとPostEffectの順番のテスト 色ごとに明るさを変えた板をカメラの正面へ並べる
+// UでPostEffectの掛け方を切り替えて見比べる Hで板を隠す
+// Iで露出を1段上げ Kで1段下げる 1段下げると絵が右へ1列ずれて見えれば正しい
+// JでBloomを切り替える Lでしきい値を1と0に切り替える
+// COPYは画面をそのまま写すだけなので 何回掛けてもNONEと同じ絵になれば正しい
 struct ToneMappingTest
 {
 	static constexpr std::array<float, 6> BRIGHTNESS{ 0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f }; // 左から右へ掛ける明るさ
@@ -16,6 +19,34 @@ struct ToneMappingTest
 	{
 		Vector3 color;
 		const char* name;
+	};
+
+	// PostEffectの掛け方
+	struct EffectMode
+	{
+		const char* name;
+		int beforeCopyCount; // Tone Mappingの前にそのまま写す回数
+		int afterCopyCount; // Tone Mappingの後にそのまま写す回数
+		bool isGrayBefore; // Tone Mappingの前に白黒にするか
+		bool isGrayAfter; // Tone Mappingの後に白黒にするか
+	};
+
+	static constexpr std::array<EffectMode, 7> MODES
+	{ {
+		{ "NONE", 0, 0, false, false },
+		{ "COPY x1 BEFORE", 1, 0, false, false },
+		{ "COPY x2 BEFORE", 2, 0, false, false },
+		{ "COPY x1 AFTER", 0, 1, false, false },
+		{ "COPY x2 BEFORE + x3 AFTER", 2, 3, false, false },
+		{ "GRAY BEFORE", 0, 0, true, false },
+		{ "GRAY AFTER", 0, 0, false, true },
+	} };
+
+	// GrayScalePS.hlslのGrayScaleParameterと同じ並び
+	struct alignas(16) GrayScaleParameter
+	{
+		float strength{ 1.0f };
+		float padding[3]{};
 	};
 
 	static constexpr std::size_t ROW_COUNT{ 5 }; // 色の数
@@ -37,29 +68,36 @@ struct ToneMappingTest
 	ShaderHandle colorShader{}; // 頂点色をそのまま返すPixelShader
 	MaterialHandle colorMaterial{}; // 板のMaterial
 	ShaderHandle copyShader{}; // 画面をそのまま写すPixelShader
-	MaterialHandle copyMaterial{}; // Tone Mapping無しで見る時のMaterial
+	MaterialHandle copyMaterial{}; // 画面をそのまま写すMaterial
+	ShaderHandle grayShader{}; // 画面を白黒にするPixelShader
+	MaterialHandle grayMaterial{}; // 画面を白黒にするMaterial
 	bool isVisible{ true }; // 板を表示するか
-	bool isToneMapping{ true }; // Tone Mappingを通すか
+	std::size_t modeIndex{ 0 }; // 今のPostEffectの掛け方
 
 	bool Setup()
 	{
 		colorShader = Gfx::LoadShader(L"VfxMeshTestPS.hlsl", ShaderUsage::VFX, ShaderStage::Pixel);
 		copyShader = Gfx::LoadShader(L"../Src/Shaders/PostEffectPS.hlsl", ShaderUsage::PostEffect, ShaderStage::Pixel);
-		if (!colorShader.IsValid() || !copyShader.IsValid()) return false;
+		grayShader = Gfx::LoadShader(L"../GraphicsTest2D/Shaders/GrayScalePS.hlsl", ShaderUsage::PostEffect, ShaderStage::Pixel);
+		if (!colorShader.IsValid() || !copyShader.IsValid() || !grayShader.IsValid()) return false;
 
 		MaterialRenderDesc colorDesc{};
 		colorDesc.blendMode = MaterialBlendMode::Blend;
 		colorDesc.doubleSided = true;
 		colorMaterial = Gfx::CreateMaterial(colorShader, colorDesc);
 		copyMaterial = Gfx::CreateMaterial(copyShader);
-		return colorMaterial.IsValid() && copyMaterial.IsValid();
+		grayMaterial = Gfx::CreateMaterial(grayShader);
+		if (!colorMaterial.IsValid() || !copyMaterial.IsValid() || !grayMaterial.IsValid()) return false;
+		Gfx::SetMaterialParameter(grayMaterial, GrayScaleParameter{});
+		return true;
 	}
 
 	void Shutdown()
 	{
-		Gfx::SetPostEffect(MaterialHandle{}); // 使っているMaterialを外してから解放する
+		Gfx::Unload(grayMaterial);
 		Gfx::Unload(copyMaterial);
 		Gfx::Unload(colorMaterial);
+		Gfx::Unload(grayShader);
 		Gfx::Unload(copyShader);
 		Gfx::Unload(colorShader);
 	}
@@ -67,16 +105,24 @@ struct ToneMappingTest
 	void Update()
 	{
 		if (Input::IsKeyPushed(KeyCode::Button::H)) isVisible = !isVisible;
-		if (Input::IsKeyPushed(KeyCode::Button::U))
-		{
-			isToneMapping = !isToneMapping;
-			// 利用者のPostEffectを設定するとTone Mappingの代わりに使われるので そのまま写すと無しの絵になる
-			Gfx::SetPostEffect(isToneMapping ? MaterialHandle{} : copyMaterial);
-		}
+		if (Input::IsKeyPushed(KeyCode::Button::U)) modeIndex = (modeIndex + 1) % MODES.size();
+		if (Input::IsKeyPushed(KeyCode::Button::I)) Gfx::SetExposure(Gfx::GetExposure() + 1.0f);
+		if (Input::IsKeyPushed(KeyCode::Button::K)) Gfx::SetExposure(Gfx::GetExposure() - 1.0f);
+
+		BloomDesc bloom{ Gfx::GetBloom() };
+		if (Input::IsKeyPushed(KeyCode::Button::J)) bloom.enabled = !bloom.enabled;
+		if (Input::IsKeyPushed(KeyCode::Button::L)) bloom.threshold = bloom.threshold > 0.0f ? 0.0f : 1.0f;
+		Gfx::SetBloom(bloom);
 	}
 
 	void Draw(const Camera& _camera) const
 	{
+		const EffectMode& mode{ MODES[modeIndex] };
+		for (int i = 0; i < mode.beforeCopyCount; i++) Gfx::DrawPostEffect(copyMaterial, PostEffectTiming::BeforeToneMapping);
+		if (mode.isGrayBefore) Gfx::DrawPostEffect(grayMaterial, PostEffectTiming::BeforeToneMapping);
+		for (int i = 0; i < mode.afterCopyCount; i++) Gfx::DrawPostEffect(copyMaterial, PostEffectTiming::AfterToneMapping);
+		if (mode.isGrayAfter) Gfx::DrawPostEffect(grayMaterial, PostEffectTiming::AfterToneMapping);
+
 		if (!isVisible) return;
 
 		const Quaternion rotation{ _camera.transform.GetRotation() };
@@ -116,8 +162,9 @@ struct ToneMappingTest
 			Gfx::DrawString(label.c_str(), { screenCenter.x + x * pixelPerMeter - 30.0f, labelY });
 		}
 
-		// 今どちらを見ているか
-		const char* mode{ isToneMapping ? "TONE MAPPING : ON   [U] SWITCH  [H] HIDE" : "TONE MAPPING : OFF  [U] SWITCH  [H] HIDE" };
-		Gfx::DrawString(mode, { screenCenter.x + (start.x - CELL_SIZE.x * 0.5f) * pixelPerMeter, labelY - LABEL_GAP * 1.5f });
+		// 今どの掛け方を見ているか
+		const BloomDesc& bloom{ Gfx::GetBloom() };
+		const std::string modeText{ std::format("POST EFFECT : {}  [U] SWITCH  [H] HIDE\nEXPOSURE : {:+.0f}  [I] UP  [K] DOWN\nBLOOM : {}  [J] SWITCH  THRESHOLD : {:.0f}  [L] SWITCH", mode.name, Gfx::GetExposure(), bloom.enabled ? "ON" : "OFF", bloom.threshold) };
+		Gfx::DrawString(modeText.c_str(), { screenCenter.x + (start.x - CELL_SIZE.x * 0.5f) * pixelPerMeter, labelY - LABEL_GAP * 3.5f });
 	}
 };

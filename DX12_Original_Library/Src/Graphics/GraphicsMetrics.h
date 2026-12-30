@@ -20,6 +20,7 @@ enum class GraphicsPass : std::uint8_t
 	Compute, // ComputeShaderの実行(描画ではないが時間と回数を同じ仕組みで計測する)
 	GBuffer, // Deferred用の材質と法線の書き込み
 	DeferredLighting, // GBufferと深度を読む画面単位のライティング
+	Bloom, // 明るい所から周りへ光をにじませる処理(PostEffectの時間にも含まれる)
 	Count
 };
 

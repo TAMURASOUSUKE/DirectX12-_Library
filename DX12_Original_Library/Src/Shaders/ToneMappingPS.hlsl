@@ -1,5 +1,12 @@
 #include "PostEffectContract.hlsli" // 共通項目
 
+// PostEffectSystem.cppのToneMappingParameterと同じ並び
+cbuffer ToneMappingParameter : register(b0, space1)
+{
+	float exposureScale; // 色へ掛ける露出の倍率
+	float3 padding;
+};
+
 static const float REFLECTION_OFFSET = 0.04f; // 色に乗っている表面の反射の分
 static const float REFLECTION_FADE_END = REFLECTION_OFFSET * 2.0f; // これより暗い色は引く量を減らす
 static const float COMPRESSION_START = 0.76f; // 縮め始める明るさ
@@ -39,5 +46,5 @@ float3 ApplyToneMapping(float3 _color)
 float4 main(PostEffectVertexOutput _input) : SV_TARGET
 {
 	const float4 sceneColor = sceneTexture.Sample(sceneSampler, _input.uv);
-	return float4(ApplyToneMapping(sceneColor.rgb), sceneColor.a);
+	return float4(ApplyToneMapping(sceneColor.rgb * exposureScale), sceneColor.a); // 露出の倍率を掛ける
 }

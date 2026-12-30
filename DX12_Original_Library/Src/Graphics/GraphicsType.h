@@ -157,6 +157,23 @@ enum class TextureUsage
 	Data, // ハイトマップやノーマルマップなどの数値データ,Linerとして読み込む	
 };
 
+// PostEffectをToneMappingの前と後のどちらで掛けるか
+enum class PostEffectTiming
+{
+	BeforeToneMapping, // 1を超える明るさが残っている色へ掛ける
+	AfterToneMapping, // 画面に出せる0～1へ収めた後の色へ掛ける
+};
+
+// 明るい所から周りへ光をにじませるBloomの設定
+struct BloomDesc
+{
+	bool enabled{ false }; // Bloomを掛けるか
+	float threshold{ 1.0f }; // にじませ始める明るさ 0にすると画面全部がにじむ
+	float softness{ 0.5f }; // しきい値の境目をなめらかにする割合 0で急に切り替わり1で最もなめらか
+	float strength{ 0.6f }; // にじむ光の強さ
+	float spread{ 0.7f }; // 光の広がり 0で細く1で最も広い
+};
+
 // 不透明モデルとTerrainをどの方法で照らすか
 enum class RenderPath
 {

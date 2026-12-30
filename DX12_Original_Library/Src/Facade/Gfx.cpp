@@ -14,6 +14,7 @@
 #include "../Graphics/DescriptorManager.h"
 #include "../Graphics/ShaderSystem.h"
 #include "../Graphics/PipelineFactory.h"
+#include "../Graphics/PostEffectSystem.h"
 #include "../Graphics/GraphicsResourceManager.h"
 #include "../Graphics/GraphicsGPUTimingSystem.h"
 #include "../Graphics/SpriteBatch.h"
@@ -64,7 +65,7 @@ namespace {
 	D3D12_CPU_DESCRIPTOR_HANDLE finalOutputRTV{}; // ゲームの最後の描き先
 	std::function<void()> onOverlayDraw{}; // 画面の一番上へ描く処理
 	bool isSceneRenderTargetActive{ false }; 	// このフレームでシーンRTを描画先として使用できたか
-	MaterialHandle currentPostEffectMaterial{}; // 現在画面全体へ適用しているポストエフェクトmaterial(無効ハンドルなら内蔵の素通しPSOを使う)
+	PostEffectSystem postEffectSystem{}; // 画面全体への後処理を順番に掛ける
 	DirectionalShadowSettings shadowSettings{}; // 最初は固定範囲でShadow Mappingを検証する
 	RenderPath renderPath{ RenderPath::Forward }; // 不透明モデルとTerrainの照らし方
 	GraphicsGPUTimingSystem gpuTimingSystem; // GPU実行時間を計測するシステム
@@ -178,6 +179,26 @@ namespace {
 		{ .rootSignatureID = RootSigID::PostEffect, .pipelineID = PipelineID::ToneMapping,
 		 .vs = BuiltinShaderID::PostEffectVS, .ps = BuiltinShaderID::ToneMappingPS,
 		 .layout = InputLayout::None, .blend = BlendMode::Opaque, .depth = DepthParam::None, .colorTarget = ColorTargetParam::FinalOutput,
+		 .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE },
+		// 後にPostEffectが続く時のToneMapping
+		{ .rootSignatureID = RootSigID::PostEffect, .pipelineID = PipelineID::ToneMappingSceneColor,
+		 .vs = BuiltinShaderID::PostEffectVS, .ps = BuiltinShaderID::ToneMappingPS,
+		 .layout = InputLayout::None, .blend = BlendMode::Opaque, .depth = DepthParam::None, .colorTarget = ColorTargetParam::SceneColor,
+		 .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE },
+		// Bloom シーンを縮めながら明るい分だけを取り出す
+		{ .rootSignatureID = RootSigID::PostEffect, .pipelineID = PipelineID::BloomPrefilter,
+		 .vs = BuiltinShaderID::PostEffectVS, .ps = BuiltinShaderID::BloomPrefilterPS,
+		 .layout = InputLayout::None, .blend = BlendMode::Opaque, .depth = DepthParam::None, .colorTarget = ColorTargetParam::SceneColor,
+		 .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE },
+		// Bloom 半分に縮める
+		{ .rootSignatureID = RootSigID::PostEffect, .pipelineID = PipelineID::BloomDownsample,
+		 .vs = BuiltinShaderID::PostEffectVS, .ps = BuiltinShaderID::BloomDownsamplePS,
+		 .layout = InputLayout::None, .blend = BlendMode::Opaque, .depth = DepthParam::None, .colorTarget = ColorTargetParam::SceneColor,
+		 .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE },
+		// Bloom 広げながら1つ大きい画像へ足す
+		{ .rootSignatureID = RootSigID::PostEffect, .pipelineID = PipelineID::BloomUpsample,
+		 .vs = BuiltinShaderID::PostEffectVS, .ps = BuiltinShaderID::BloomUpsamplePS,
+		 .layout = InputLayout::None, .blend = BlendMode::Additive, .depth = DepthParam::None, .colorTarget = ColorTargetParam::SceneColor,
 		 .topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE },
 #if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
 		// 描画の途中の画像を見やすい色に変える
@@ -399,6 +420,7 @@ namespace {
 		void ShutdownGfxOwnedResources()
 		{
 			renderDebugSystem.Shutdown();
+			postEffectSystem.Shutdown();
 			shadowSystem.Shutdown();
 			modelRenderSystem.Shutdown();
 			animSystem.Shutdown();
@@ -425,7 +447,6 @@ namespace {
 
 			orthConstantBufferData = ConstantBufferData{};
 			currentRTV = {};
-			currentPostEffectMaterial = {};
 			renderPath = RenderPath::Forward;
 		}
 	}
@@ -462,9 +483,6 @@ bool GfxInternal::Initialize(HWND _hwnd, int _clientWidth, int _clientHeight, in
 		DEBUG_LOG_ERROR("ウィンドウサイズと仮想解像度には0より大きい値を指定してください\n");
 		return false;
 	}
-	// 前回の初期化状態を引き継がない
-	currentPostEffectMaterial = {};
-
 	GraphicsDevice& graphicsDevice{ GraphicsDevice::Instance() };
 	graphicsDevice.Setup(_hwnd, _clientWidth, _clientHeight); // デバイスの初期化
 	if (!graphicsDevice.GetDevice())
@@ -580,6 +598,11 @@ bool GfxInternal::Initialize(HWND _hwnd, int _clientWidth, int _clientHeight, in
 	}
 	//CreateDynamicBufferした後の未定義の中身に対して明示的に0クリアを入れる
 	std::memset(zeroMaterialParameterBuffer.mappedPtr, 0, MAX_MATERIAL_PARAMETER_SIZE);
+	if (!postEffectSystem.Setup(&shaderSystem, &graphicsSystem, &userMaterialParameterRingCBV, zeroMaterialParameterBuffer.resource.Get(), &gpuTimingSystem))
+	{
+		DEBUG_LOG_ERROR("PostEffectSystemの初期化に失敗しました\n");
+		return false;
+	}
 	if (!lightSystem.Setup())
 	{
 		DEBUG_LOG_ERROR("LightSystemの初期化にしっぱいしました\n");
@@ -651,6 +674,7 @@ void GfxInternal::BeginFrame()
 	// 定数バッファのカウンターリセット
 	terrainSystem.Reset();
 	userMaterialParameterRingCBV.Reset();
+	postEffectSystem.Reset();
 	deferredLightingFrameRingCBV.Reset();
 	lightSystem.BeginFrame();
 	shadowSystem.BeginFrame();
@@ -818,102 +842,14 @@ void GfxInternal::EndFrame()
 	// このフレームでオフスクリーンが使われていたら
 	if (isSceneRenderTargetActive)
 	{
-		RenderTargetData* sceneRT{ GraphicsResourceManager::Instance().Lookup(graphicsSystem.GetSceneRenderTarget()) };
-		if (sceneRT)
+		// 描画先をシーンRTから最後の描き先へ変更する
+		currentRTV = GetFinalOutputRTV();
+		const bool gpuTimingStarted{ BeginGPUTimingPass(GraphicsPass::PostEffect) }; // 計測開始
+		const bool isPostEffectRendered{ postEffectSystem.Render(cmd, currentRTV) };
+		EndGPUTimingPass(GraphicsPass::PostEffect, gpuTimingStarted); // 計測終了
+
+		if (isPostEffectRendered)
 		{
-			// 取得に成功した場合のみ計測を行う
-			const bool gpuTimingStarted{ BeginGPUTimingPass(GraphicsPass::PostEffect) };
-
-			// バリアを使ってシーンRTを書き込み先からシェーダーで読む画像へ遷移させる
-			D3D12_RESOURCE_BARRIER toShaderResource{ CD3DX12_RESOURCE_BARRIER::Transition(sceneRT->resource.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE) };
-			cmd->ResourceBarrier(1, &toShaderResource);
-
-			// 描画先をシーンRTから最後の描き先へ変更する
-			currentRTV = GetFinalOutputRTV();
-			// このパスでは深度を使わないのでDSVにはnullを渡す
-			cmd->OMSetRenderTargets(1, &currentRTV, false, nullptr);
-			// シーンRTをフルスクリーン三角形として描画する
-			cmd->SetGraphicsRootSignature(shaderSystem.GetRootSignature(RootSigID::PostEffect));
-			// 最初は内蔵のToneMappingを選び、HDRのシーンRTを画面の範囲へ収める
-			ID3D12PipelineState* postEffectPipeline{ shaderSystem.GetPipeline(PipelineID::ToneMapping) };
-			// パラメータを取り出すために使われているmaterialDataも保持する
-			MaterialData* activePostEffectMaterial{ nullptr }; // このendframeないだけで利用
-			// 外部materialが設定されている場合は台帳から取得
-			if (currentPostEffectMaterial.IsValid())
-			{
-				MaterialData* material{ GraphicsResourceManager::Instance().Lookup(currentPostEffectMaterial) };
-				// 内部要素をチェックして全て通っていたらPSO差し替え
-				if (material && material->usage == ShaderUsage::PostEffect && material->pipelineState)
-				{
-					postEffectPipeline = material->pipelineState.Get();
-					activePostEffectMaterial = material;
-				}
-				else
-				{
-					// Unloadで無効になっていた場合内蔵PSOで描画して次回以降ToneMappingだけに戻す
-					currentPostEffectMaterial = {};
-				}
-			}
-			cmd->SetPipelineState(postEffectPipeline);
-			// SRVヒープをコマンドリストへ設定
-			DescriptorManager::Instance().SetDiscriptor(cmd);
-			// RootSignatureの0番へシーンRTのSRVを渡す
-			cmd->SetGraphicsRootDescriptorTable(0, sceneRT->srvHandle.gpu);
-			constexpr UINT POSTEFFECT_MATERIAL_ROOT_PARAM_BASE{ 1 }; // RootParamの0はシーンRTのため1から始まるようにする
-			constexpr UINT POSTEFFECT_MATERIAL_TEXTURE_ROOT_PARAM_BASE{ 5 }; // ユーザー作成のカスタムテクスチャ開始番号
-			D3D12_GPU_VIRTUAL_ADDRESS zeroParameterAddress{ zeroMaterialParameterBuffer.resource->GetGPUVirtualAddress() }; // 全ての未設定スロットで共有するGPUアドレス
-
-			// GPUへの送信
-			for (size_t i = 0; i < MATERIAL_PARAMETER_SLOT_COUNT; i++)
-			{
-				// 未設定時は必ずゼロダミーCBにする
-				D3D12_GPU_VIRTUAL_ADDRESS parameterAddress{ zeroParameterAddress };
-				if (activePostEffectMaterial)
-				{
-					const MaterialParameterBlock& parameter{ activePostEffectMaterial->parameters[i] };
-					if (parameter.hasParameter)
-					{
-						// materialが設定されていた場合
-						// setup時に0クリアされているので256byte全体を送る
-						const D3D12_GPU_VIRTUAL_ADDRESS updateAddress{ userMaterialParameterRingCBV.Update(parameter.parameterData.data(), static_cast<UINT>(parameter.parameterData.size())) };
-
-						if (updateAddress != 0)
-						{
-							parameterAddress = updateAddress;
-						}
-						else
-						{
-							// Ringの上限超過が起きた場合は不正なGPUアドレスを設定せずにゼロダミーへ戻す
-							DEBUG_LOG_ERROR("MaterialParameterのGPU転送に失敗しました Slot = {}\n", i);
-						}
-					}
-				}
-
-				// Slot0ならRootParam[1]へ設定してHLSL側でb4
-				// Slot1ならRootParam[2]へ設定してHLSL側でb5
-				cmd->SetGraphicsRootConstantBufferView(POSTEFFECT_MATERIAL_ROOT_PARAM_BASE + static_cast<UINT>(i), parameterAddress);
-			}
-
-			if (activePostEffectMaterial)
-			{
-				for (std::size_t i = 0; i < MATERIAL_RESOURCE_PARAMETER_SLOT_COUNT; i++)
-				{
-					// 必要なDescriptorHandleを出す(空ならnullSRV)
-					D3D12_GPU_DESCRIPTOR_HANDLE texture{ GraphicsResourceManager::Instance().ResolveMaterialResourceSRV(activePostEffectMaterial->resourceSlots[i]) };
-					cmd->SetGraphicsRootDescriptorTable(POSTEFFECT_MATERIAL_TEXTURE_ROOT_PARAM_BASE + static_cast<UINT>(i), texture);
-				}
-			}
-
-			cmd->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-			GraphicsMetrics::RecordDrawCall(GraphicsPass::PostEffect); // 計測する
-			cmd->DrawInstanced(3, 1, 0, 0); // 頂点バッファを使わずにSV_VertexIDの0, 1, 2を発生させる
-
-			// 次フレームで再びシーンRTへ描けるようにする
-			D3D12_RESOURCE_BARRIER toRenderTarget{ CD3DX12_RESOURCE_BARRIER::Transition(sceneRT->resource.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET) };
-			cmd->ResourceBarrier(1, &toRenderTarget);
-
-			EndGPUTimingPass(GraphicsPass::PostEffect, gpuTimingStarted);
-
 			// UIは画面用の色で作られているので、HDRの範囲を収めた後の画面へ直接描く
 			// 前面2DSprite
 			{
@@ -1394,14 +1330,14 @@ MaterialHandle Gfx::CreateMaterial(ShaderHandle _vertexShader, ShaderHandle _pix
 		return MaterialHandle{};
 	}
 
-	// Spriteは描く層で描き先の形式が変わるので、前面用のPSOも作っておく
+	// Spriteは描く層で、PostEffectは掛ける順番で描き先の形式が変わるので、最後の描き先用のPSOも作っておく
 	ComPtr<ID3D12PipelineState> finalOutputPipeline{};
-	if (pixelData->usage == ShaderUsage::Sprite)
+	if (pixelData->usage == ShaderUsage::Sprite || pixelData->usage == ShaderUsage::PostEffect)
 	{
-		finalOutputPipeline = shaderSystem.CreateMaterialPipeline(ShaderUsage::Sprite, vertexBlob, pixelData->blob.Get(), renderState, ColorTargetParam::FinalOutput);
+		finalOutputPipeline = shaderSystem.CreateMaterialPipeline(pixelData->usage, vertexBlob, pixelData->blob.Get(), renderState, ColorTargetParam::FinalOutput);
 		if (!finalOutputPipeline)
 		{
-			DEBUG_LOG_ERROR("前面Sprite用PSOの作成に失敗しました\n");
+			DEBUG_LOG_ERROR("最後の描き先用PSOの作成に失敗しました\n");
 			return MaterialHandle{};
 		}
 	}
@@ -2099,35 +2035,29 @@ void Gfx::SetTexture(ModelHandle _model, int _submeshIndex, TexHandle _texture)
 	data->subMeshes[_submeshIndex].material.textures[MaterialTex::BaseColor] = _texture; // 外部テクスチャなのでownerTextureには追加しない
 }
 
-void Gfx::SetPostEffect(MaterialHandle _material)
+void Gfx::DrawPostEffect(MaterialHandle _material, PostEffectTiming _timing)
 {
-	// 空ハンドルは素通しへ
-	if (!_material.IsValid())
-	{
-		currentPostEffectMaterial = {};
-		return;
-	}
-	MaterialData* material{ GraphicsResourceManager::Instance().Lookup(_material) };
-	if (!material)
-	{
-		DEBUG_LOG_ERROR("SetPostEffectに無効なmaterialHandleが渡されました\n");
-		currentPostEffectMaterial = {};
-		return;
-	}
-	// 用途があっているかチェック
-	if (material->usage != ShaderUsage::PostEffect)
-	{
-		DEBUG_LOG_ERROR("PostEffect以外のMaterialがSetPostEffectに渡されました\n");
-		currentPostEffectMaterial = {};
-		return;
-	}
-	if (!material->pipelineState)
-	{
-		DEBUG_LOG_ERROR("PostEffect用MaterialにPSOがありません\n");
-		currentPostEffectMaterial = {};
-		return;
-	}
-	currentPostEffectMaterial = _material;
+	postEffectSystem.Register(_material, _timing);
+}
+
+void Gfx::SetExposure(float _exposure)
+{
+	postEffectSystem.SetExposure(_exposure);
+}
+
+float Gfx::GetExposure()
+{
+	return postEffectSystem.GetExposure();
+}
+
+void Gfx::SetBloom(const BloomDesc& _desc)
+{
+	postEffectSystem.SetBloom(_desc);
+}
+
+const BloomDesc& Gfx::GetBloom()
+{
+	return postEffectSystem.GetBloom();
 }
 
 bool Gfx::SetModelAlphaMode(ModelHandle _model, int _subMeshIndex, ModelAlphaMode _alphaMode, float _alphaCutoff)
@@ -2239,7 +2169,6 @@ void Gfx::Unload(ShaderHandle _handle)
 
 void Gfx::Unload(MaterialHandle _handle)
 {
-	if (currentPostEffectMaterial == _handle) currentPostEffectMaterial = {};
 	GraphicsResourceManager::Instance().Unload(_handle);
 }
 

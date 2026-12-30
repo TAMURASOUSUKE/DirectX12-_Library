@@ -36,6 +36,9 @@
 #include "DeferredLightingPSBytecode.h"
 #include "RenderDebugPSBytecode.h"
 #include "ToneMappingPSBytecode.h"
+#include "BloomPrefilterPSBytecode.h"
+#include "BloomDownsamplePSBytecode.h"
+#include "BloomUpsamplePSBytecode.h"
 
 namespace {
 	// 共通部品作成ヘルパー関数
@@ -154,6 +157,9 @@ namespace {
 		MakeShaderBytecode(g_DeferredLightingPS, sizeof(g_DeferredLightingPS)),
 		MakeShaderBytecode(g_RenderDebugPS, sizeof(g_RenderDebugPS)),
 		MakeShaderBytecode(g_ToneMappingPS, sizeof(g_ToneMappingPS)),
+		MakeShaderBytecode(g_BloomPrefilterPS, sizeof(g_BloomPrefilterPS)),
+		MakeShaderBytecode(g_BloomDownsamplePS, sizeof(g_BloomDownsamplePS)),
+		MakeShaderBytecode(g_BloomUpsamplePS, sizeof(g_BloomUpsamplePS)),
 	};
 
 	// ID追加時にバイトコード表の追加忘れを検出する
@@ -427,7 +433,6 @@ ComPtr<ID3D12PipelineState> ShaderSystem::CreateMaterialPipeline(ShaderUsage _us
 		desc.blend = BlendMode::Opaque;
 		// 画面全体への後処理なので深度は使用しない
 		desc.depth = DepthParam::None;
-		desc.colorTarget = ColorTargetParam::FinalOutput;
 		desc.topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 		desc.fillMode = D3D12_FILL_MODE_SOLID;
 		break;

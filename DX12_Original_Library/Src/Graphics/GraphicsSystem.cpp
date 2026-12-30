@@ -4,6 +4,37 @@
 #include "CameraSystem.h"
 #include "GraphicsSystem.h"
 
+namespace
+{
+	using SceneColorTargets = std::array<RTHandle, SCENE_COLOR_TARGET_COUNT>;
+
+	// 作成済みの画像だけを解放待ちへ送る
+	void UnloadSceneColorTargets(GraphicsResourceManager& _resourceManager, const SceneColorTargets& _targets)
+	{
+		for (const RTHandle target : _targets)
+		{
+			if (target.IsValid()) _resourceManager.Unload(target);
+		}
+	}
+
+	// 同じ大きさと形式の画像を全て作る 途中で失敗したら作った分を解放する
+	bool CreateSceneColorTargets(GraphicsResourceManager& _resourceManager, int _width, int _height, SceneColorTargets& _outTargets)
+	{
+		for (RTHandle& target : _outTargets)
+		{
+			target = _resourceManager.CreateRenderTarget(static_cast<UINT>(_width), static_cast<UINT>(_height), SCENE_COLOR_FORMAT);
+			// 有効ハンドルでも台帳失敗による異常を考える
+			if (!target.IsValid() || !_resourceManager.Lookup(target))
+			{
+				UnloadSceneColorTargets(_resourceManager, _outTargets);
+				_outTargets = {};
+				return false;
+			}
+		}
+		return true;
+	}
+}
+
 bool GraphicsSystem::Setup(GraphicsDevice* _device, GraphicsResourceManager* _resourceManager, CameraSystem* _cameraSystem, int _clientWidth, int _clientHeight, int _virtualWidth, int _virtualHeight)
 {
 	if (!_device || !_resourceManager || !_cameraSystem)
@@ -18,24 +49,17 @@ bool GraphicsSystem::Setup(GraphicsDevice* _device, GraphicsResourceManager* _re
 	}
 
 	// 二重SetupによるSceneRTのリークを防ぐ
-	if (device || resourceManager || cameraSystem || sceneRenderTarget.IsValid())
+	if (device || resourceManager || cameraSystem || sceneColorTargets[0].IsValid())
 	{
 		DEBUG_LOG_ERROR("GraphicsSystemはすでにSetupされています\n");
 		return false;
 	}
 
 	// ポインタ、サイズ設定済み、SceneRTHandle作成失敗という中途半端な状態を作らないように一時変数を使って対応
-	const RTHandle temporarySceneRT{ _resourceManager->CreateRenderTarget(static_cast<UINT>(_clientWidth), static_cast<UINT>(_clientHeight), SCENE_COLOR_FORMAT) };
-	if (!temporarySceneRT.IsValid())
+	SceneColorTargets temporaryTargets{};
+	if (!CreateSceneColorTargets(*_resourceManager, _clientWidth, _clientHeight, temporaryTargets))
 	{
 		DEBUG_LOG_ERROR("GraphicsSystem用SceneRTの作成に失敗しました\n");
-		return false;
-	}
-	// 有効ハンドルでも台帳失敗による異常を考える
-	if (!_resourceManager->Lookup(temporarySceneRT))
-	{
-		DEBUG_LOG_ERROR("GraphicsSystem用SceneRTのLookupに失敗しました\n");
-		_resourceManager->Unload(temporarySceneRT);
 		return false;
 	}
 
@@ -43,7 +67,7 @@ bool GraphicsSystem::Setup(GraphicsDevice* _device, GraphicsResourceManager* _re
 	if (!sceneDepth.Setup(_device->GetDevice(), static_cast<UINT>(_clientWidth), static_cast<UINT>(_clientHeight)))
 	{
 		DEBUG_LOG_ERROR("GraphicsSystem用の深度の作成に失敗しました\n");
-		_resourceManager->Unload(temporarySceneRT);
+		UnloadSceneColorTargets(*_resourceManager, temporaryTargets);
 		return false;
 	}
 
@@ -52,7 +76,7 @@ bool GraphicsSystem::Setup(GraphicsDevice* _device, GraphicsResourceManager* _re
 	{
 		DEBUG_LOG_ERROR("GraphicsSystem用のGBufferの作成に失敗しました\n");
 		sceneDepth.Shutdown();
-		_resourceManager->Unload(temporarySceneRT);
+		UnloadSceneColorTargets(*_resourceManager, temporaryTargets);
 		return false;
 	}
 
@@ -61,7 +85,7 @@ bool GraphicsSystem::Setup(GraphicsDevice* _device, GraphicsResourceManager* _re
 	resourceManager = _resourceManager;
 	cameraSystem = _cameraSystem;
 
-	sceneRenderTarget = temporarySceneRT;
+	sceneColorTargets = temporaryTargets;
 	screenSize = { _clientWidth, _clientHeight };
 	virtualSize = { _virtualWidth, _virtualHeight };
 
@@ -73,11 +97,11 @@ bool GraphicsSystem::Setup(GraphicsDevice* _device, GraphicsResourceManager* _re
 void GraphicsSystem::Shutdown()
 {
 	// ResourceManagerがまだ生存している内に返却する
-	if (resourceManager && sceneRenderTarget.IsValid()) resourceManager->Unload(sceneRenderTarget);
+	if (resourceManager) UnloadSceneColorTargets(*resourceManager, sceneColorTargets);
 
 	gbuffer.Shutdown();
 	sceneDepth.Shutdown();
-	sceneRenderTarget = {};
+	sceneColorTargets = {};
 	screenSize = Vector2Int::Zero;
 	virtualSize = Vector2Int::Zero;
 	pendingResizeSize = Vector2Int::Zero;
@@ -143,17 +167,10 @@ bool GraphicsSystem::Resize(int _width, int _height)
 	if (screenSize.x == _width && screenSize.y == _height) return true;
 
 	// 旧SceneRTを残したまま、新しいSceneRTを作成する
-	const RTHandle temporarySceneRT{ resourceManager->CreateRenderTarget(static_cast<UINT>(_width), static_cast<UINT>(_height), SCENE_COLOR_FORMAT) };
-	if (!temporarySceneRT.IsValid())
+	SceneColorTargets temporaryTargets{};
+	if (!CreateSceneColorTargets(*resourceManager, _width, _height, temporaryTargets))
 	{
 		DEBUG_LOG_ERROR("リサイズ用SceneRTの作成に失敗しました\n");
-		return false;
-	}
-	// 有効ハンドルでも正しく分解して取得できるか確認
-	if (!resourceManager->Lookup(temporarySceneRT))
-	{
-		DEBUG_LOG_ERROR("リサイズ用SceneRTのLookupに失敗しました\n");
-		resourceManager->Unload(temporarySceneRT);
 		return false;
 	}
 
@@ -163,7 +180,7 @@ bool GraphicsSystem::Resize(int _width, int _height)
 	// Deviceリサイズより先に検証可能なCameraを更新する
 	if (!cameraSystem->SetAspectRatio(newAspectRatio)) // アスペクト比を新しくする
 	{
-		resourceManager->Unload(temporarySceneRT);
+		UnloadSceneColorTargets(*resourceManager, temporaryTargets);
 		return false;
 	}
 
@@ -173,7 +190,7 @@ bool GraphicsSystem::Resize(int _width, int _height)
 		DEBUG_LOG_ERROR("GraphicsDeviceのリサイズに失敗しました\n");
 		// カメラの比率を戻す
 		if (!cameraSystem->SetAspectRatio(prevAspectRatio)) DEBUG_LOG_ERROR("カメラのアスペクト比を元に戻せませんでした\n");
-		resourceManager->Unload(temporarySceneRT);
+		UnloadSceneColorTargets(*resourceManager, temporaryTargets);
 		return false;
 	}
 
@@ -183,7 +200,7 @@ bool GraphicsSystem::Resize(int _width, int _height)
 		DEBUG_LOG_ERROR("深度のリサイズに失敗しました\n");
 		// カメラの比率を戻す
 		if (!cameraSystem->SetAspectRatio(prevAspectRatio)) DEBUG_LOG_ERROR("カメラのアスペクト比を元に戻せませんでした\n");
-		resourceManager->Unload(temporarySceneRT);
+		UnloadSceneColorTargets(*resourceManager, temporaryTargets);
 		return false;
 	}
 
@@ -193,16 +210,16 @@ bool GraphicsSystem::Resize(int _width, int _height)
 		DEBUG_LOG_ERROR("GBufferのリサイズに失敗しました\n");
 		// カメラの比率を戻す
 		if (!cameraSystem->SetAspectRatio(prevAspectRatio)) DEBUG_LOG_ERROR("カメラのアスペクト比を元に戻せませんでした\n");
-		resourceManager->Unload(temporarySceneRT);
+		UnloadSceneColorTargets(*resourceManager, temporaryTargets);
 		return false;
 	}
 
 	// ここまで全成功したため、新しい状態を確定する
-	const RTHandle prevSceneRT{ sceneRenderTarget };
-	sceneRenderTarget = temporarySceneRT;
+	const SceneColorTargets prevTargets{ sceneColorTargets };
+	sceneColorTargets = temporaryTargets;
 	screenSize = { _width, _height };
 
 	// 新しいSceneRTへ切り替えた後で旧SceneRTを解放待ちへ送る
-	if (prevSceneRT.IsValid()) resourceManager->Unload(prevSceneRT);
+	UnloadSceneColorTargets(*resourceManager, prevTargets);
 	return true;
 }

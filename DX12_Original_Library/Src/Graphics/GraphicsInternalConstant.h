@@ -7,7 +7,7 @@
 constexpr size_t HEAP_COUNT{ 3 }; // 用意するヒープの数
 constexpr size_t FRAME_BUFFER_COUNT{ 2 }; // バッファ数
 constexpr size_t SHADERVISIBLE_SLOT_COUNT{ 2048 }; // GPU可視のスロット数
-constexpr size_t RTV_SLOT_COUNT{ 32 }; // GPU非可視のスロット数(RenderTargetView)
+constexpr size_t RTV_SLOT_COUNT{ 64 }; // GPU非可視のスロット数(RenderTargetView)
 constexpr size_t DSV_SLOT_COUNT{ 16 }; // GPU非可視のスロット数(DepthStencilView)
 constexpr size_t GBUFFER_RESOURCE_COUNT{ 2 }; // GBufferが持つリソースの枚数
 constexpr float GBUFFER_CLEAR_COLOR[4]{ 0.0f, 0.0f, 0.0f, 0.0f }; // GBufferを消す時の値
@@ -30,7 +30,10 @@ constexpr size_t MAX_COMPUTE_DISPATCH_COUNT{ 256 }; // 1フレームに登録で
 constexpr size_t MAX_MODEL_DRAW_PACKET_COUNT{ 2048 }; // 全サブメッシュの上限
 constexpr UINT SHADOW_MAP_RESOLUTION{ 2048 }; // 影の解像度
 constexpr UINT INVALID_INDEX{ UINT_MAX }; // Descriptorハンドルのindex無効値
-constexpr size_t MAX_RENDER_TARGET_COUNT{ 16 }; // 登録できるRenderTargetの最大数
+constexpr size_t MAX_RENDER_TARGET_COUNT{ 32 }; // 登録できるRenderTargetの最大数
+constexpr size_t SCENE_COLOR_TARGET_COUNT{ 2 }; // PostEffectで読む画像と書く画像を交互に使うための枚数
+constexpr size_t MAX_POST_EFFECT_COUNT{ 16 }; // 1フレームに掛けられるPostEffectの最大数
+constexpr size_t BLOOM_LEVEL_COUNT{ 6 }; // Bloomで半分ずつ縮める回数
 constexpr DXGI_FORMAT SCENE_COLOR_FORMAT{ DXGI_FORMAT_R16G16B16A16_FLOAT }; // sceneRTとそこへ描くPSOのformat
 constexpr DXGI_FORMAT FINAL_OUTPUT_FORMAT{ DXGI_FORMAT_R8G8B8A8_UNORM_SRGB }; // 最後の描き先としてのformat
 constexpr size_t MAX_CUSTOM_SHADER_COUNT{ 128 }; // 登録できるShaderの最大数
@@ -49,7 +52,7 @@ constexpr UINT PRIMITIVE_3D_CYLINDER_DIVISION{ 32 }; // 3D円柱の円周方向�
 constexpr UINT64 DEFAULT_UPLOAD_PAGE_SIZE{ 4ull * 1024 * 1024 }; // 通常の転送用Pageの容量 4Mib
 constexpr UINT64 MAX_UPLOAD_POOL_BYTES{ 256ull * 1024 * 1024 }; // 転送用Bufferの確保容量の合計上限256Mib
 // 1フレームで発生しうるMaterialParamerter更新の最大数
-// 全Spriteが別Runかつ4スロット全使用する最悪条件にPostEffectの4スロットを追加する
-constexpr size_t MAX_MATERIAL_PARAMETER_UPDATE_PER_FRAME{ MAX_SPRITE_COUNT * SPRITE_BATCH_COUNT * MATERIAL_PARAMETER_SLOT_COUNT + MATERIAL_PARAMETER_SLOT_COUNT };
+// 全Spriteが別Runかつ4スロット全使用する最悪条件に全PostEffectの4スロットとBloomの描画回数(縮める回数と広げる回数)を追加する
+constexpr size_t MAX_MATERIAL_PARAMETER_UPDATE_PER_FRAME{ MAX_SPRITE_COUNT * SPRITE_BATCH_COUNT * MATERIAL_PARAMETER_SLOT_COUNT + MAX_POST_EFFECT_COUNT * MATERIAL_PARAMETER_SLOT_COUNT + BLOOM_LEVEL_COUNT * 2 };
 // 全Modelが別のPacketかつ全て異なる値の場合の最悪条件の4スロット + 1ゼロダミー用
 constexpr size_t MAX_MODEL_MATERIAL_PARAMETER_UPDATE_PER_FRAME{ MAX_MODEL_DRAW_PACKET_COUNT * MATERIAL_PARAMETER_SLOT_COUNT + 1 };

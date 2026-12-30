@@ -1,7 +1,9 @@
 #pragma once
+#include <array>
 #include "../Core/Handle/RTHandle.h"
 #include "../Math/Vector/Vector2Int.h"
 #include "GBuffer.h"
+#include "GraphicsInternalConstant.h"
 #include "SceneDepth.h"
 
 // ポインタとして保持するだけなので前方宣言
@@ -36,7 +38,9 @@ public:
 	// 2D描画で使用する仮想解像度
 	Vector2Int GetVirtualSize() const { return virtualSize; }
 	// Scene全体を描く内部RenderTarget
-	RTHandle GetSceneRenderTarget() const { return sceneRenderTarget; }
+	RTHandle GetSceneRenderTarget() const { return sceneColorTargets[0]; }
+	// PostEffectで交互に使う画像 0番はSceneを描いた画像
+	const std::array<RTHandle, SCENE_COLOR_TARGET_COUNT>& GetSceneColorTargets() const { return sceneColorTargets; }
 	// Scene全体で使う深度
 	SceneDepth& GetSceneDepth() { return sceneDepth; }
 	// Deferredで使う2枚の描画先
@@ -52,7 +56,7 @@ private:
 	GraphicsResourceManager* resourceManager{ nullptr }; // グラフィックに関するリソース管理の集約
 	CameraSystem* cameraSystem{ nullptr }; // カメラを制御するシステム
 
-	RTHandle sceneRenderTarget{}; // GraphicsSystemが所有するサイズ依存リソース
+	std::array<RTHandle, SCENE_COLOR_TARGET_COUNT> sceneColorTargets{}; // GraphicsSystemが所有するサイズ依存リソース 0番がSceneRT
 	SceneDepth sceneDepth{}; // SceneRTと同じサイズの深度
 	GBuffer gbuffer{}; // SceneRTと同じサイズのGBuffer
 

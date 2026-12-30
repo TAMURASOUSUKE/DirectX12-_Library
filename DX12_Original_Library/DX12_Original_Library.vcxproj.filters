@@ -573,6 +573,12 @@
     <ClInclude Include="Src\Graphics\VFXPlaySystem.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Graphics\BloomSystem.h">
+      <Filter>Src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Graphics\PostEffectSystem.h">
+      <Filter>Src\Graphics</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Core\Handle\VFXMeshKindHandle.h">
       <Filter>Src\Core\Handle</Filter>
     </ClInclude>
@@ -1091,6 +1097,12 @@
     <ClCompile Include="Src\Graphics\VFXPlaySystem.cpp">
       <Filter>Src\Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Graphics\BloomSystem.cpp">
+      <Filter>Src\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Graphics\PostEffectSystem.cpp">
+      <Filter>Src\Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Physics\PhysicsSystem.cpp">
       <Filter>Src\Physics</Filter>
     </ClCompile>
@@ -1258,6 +1270,15 @@
     <FxCompile Include="Src\Shaders\RenderDebugPS.hlsl">
       <Filter>Src\Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="Src\Shaders\BloomPrefilterPS.hlsl">
+      <Filter>Src\Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\BloomDownsamplePS.hlsl">
+      <Filter>Src\Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Src\Shaders\BloomUpsamplePS.hlsl">
+      <Filter>Src\Shaders</Filter>
+    </FxCompile>
     <FxCompile Include="Src\Shaders\ToneMappingPS.hlsl">
       <Filter>Src\Shaders</Filter>
     </FxCompile>
@@ -1273,6 +1294,9 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Src\Shaders\Terrain.hlsli">
+      <Filter>Src\Shaders</Filter>
+    </None>
+    <None Include="Src\Shaders\BloomContract.hlsli">
       <Filter>Src\Shaders</Filter>
     </None>
     <None Include="Src\Shaders\PostEffectContract.hlsli">

@@ -195,8 +195,16 @@ namespace Gfx
 	void SetBaseColor(ModelHandle _model, int _submeshIndex, Vector4 _color);
 	// テクスチャの変更(今後は引数を変更) : セットしたモデルがUnloadされた場合セットしたTextureは解放されません(個別で解放が必要)
 	void SetTexture(ModelHandle _model, int _submeshIndex, TexHandle _texture);
-	// 画面全体へ適用するポストエフェクトmaterialを設定する(無効ハンドルを渡した場合は内蔵の素通し描画へ戻します)
-	void SetPostEffect(MaterialHandle _material);
+	// 画面全体へPostEffectを掛ける(掛けたいフレームだけ毎フレーム呼ぶ 同じタイミングの中では呼んだ順に掛かる 前面のSpriteと図形と文字には掛からない)
+	void DrawPostEffect(MaterialHandle _material, PostEffectTiming _timing = PostEffectTiming::AfterToneMapping);
+	// 画面の露出を段で設定する(0が元の明るさ 1段上げると2倍 1段下げると半分 次に設定するまで残る)
+	void SetExposure(float _exposure);
+	// 今の露出を段で返す
+	float GetExposure();
+	// Bloomの設定を変える(最初は掛からない 次に設定するまで残る)
+	void SetBloom(const BloomDesc& _desc);
+	// 今のBloomの設定を返す
+	const BloomDesc& GetBloom();
 	// モデルのサブメッシュが使用するAlphaModeを変更するMaskの場合はalphaCutoff未満のピクセルを破棄する
 	bool SetModelAlphaMode(ModelHandle _model, int _subMeshIndex, ModelAlphaMode _alphaMode, float _alphaCutoff = 0.5f);
 
