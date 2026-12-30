@@ -174,6 +174,17 @@ struct BloomDesc
 	float spread{ 0.7f }; // 光の広がり 0で細く1で最も広い
 };
 
+// 画面全体の色を整える色調補正の設定
+struct ColorGradingDesc
+{
+	bool enabled{ false }; // 色調補正を掛けるか
+	Vector4 shadowColor{ 0.72f, 0.86f, 1.0f, 1.0f }; // 影を寄せる色 白なら変わらない
+	Vector4 highlightColor{ 1.0f, 0.95f, 0.86f, 1.0f }; // 明るい所を寄せる色 白なら変わらない
+	float balance{ 0.18f }; // 影の色と明るい所の色が半分ずつ混ざる明るさ
+	float contrast{ 1.1f }; // 明暗の差 1で変わらない
+	float saturation{ 1.05f }; // 色の鮮やかさ 0で白黒 1で変わらない
+};
+
 // 不透明モデルとTerrainをどの方法で照らすか
 enum class RenderPath
 {

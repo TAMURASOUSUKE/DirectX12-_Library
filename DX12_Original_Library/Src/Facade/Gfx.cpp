@@ -1027,6 +1027,11 @@ double GfxInternal::GetLastVFXFlushCpuMilliseconds()
 	return lastVFXFlushCpuMilliseconds;
 }
 
+PostEffectParam& GfxInternal::GetPostEffectParam()
+{
+	return postEffectSystem.GetParam();
+}
+
 RenderDebugSystem& GfxInternal::GetRenderDebugSystem()
 {
 	return renderDebugSystem;
@@ -2055,9 +2060,19 @@ void Gfx::SetBloom(const BloomDesc& _desc)
 	postEffectSystem.SetBloom(_desc);
 }
 
-const BloomDesc& Gfx::GetBloom()
+BloomDesc Gfx::GetBloom()
 {
 	return postEffectSystem.GetBloom();
+}
+
+void Gfx::SetColorGrading(const ColorGradingDesc& _desc)
+{
+	postEffectSystem.SetColorGrading(_desc);
+}
+
+ColorGradingDesc Gfx::GetColorGrading()
+{
+	return postEffectSystem.GetColorGrading();
 }
 
 bool Gfx::SetModelAlphaMode(ModelHandle _model, int _subMeshIndex, ModelAlphaMode _alphaMode, float _alphaCutoff)

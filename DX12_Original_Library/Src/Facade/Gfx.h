@@ -204,7 +204,11 @@ namespace Gfx
 	// Bloomの設定を変える(最初は掛からない 次に設定するまで残る)
 	void SetBloom(const BloomDesc& _desc);
 	// 今のBloomの設定を返す
-	const BloomDesc& GetBloom();
+	BloomDesc GetBloom();
+	// 色調補正の設定を変える(最初は掛からない 次に設定するまで残る)
+	void SetColorGrading(const ColorGradingDesc& _desc);
+	// 今の色調補正の設定を返す
+	ColorGradingDesc GetColorGrading();
 	// モデルのサブメッシュが使用するAlphaModeを変更するMaskの場合はalphaCutoff未満のピクセルを破棄する
 	bool SetModelAlphaMode(ModelHandle _model, int _subMeshIndex, ModelAlphaMode _alphaMode, float _alphaCutoff = 0.5f);
 

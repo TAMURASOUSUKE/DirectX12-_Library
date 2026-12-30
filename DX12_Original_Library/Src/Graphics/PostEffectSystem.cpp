@@ -19,14 +19,21 @@ namespace
 	constexpr UINT MATERIAL_ROOT_PARAM_BASE{ 1 }; // MaterialのパラメータはRootParam[1]から始まる
 	constexpr UINT MATERIAL_TEXTURE_ROOT_PARAM_BASE{ 5 }; // MaterialのテクスチャはRootParam[5]から始まる
 	constexpr float MAX_EXPOSURE{ 16.0f }; // 露出の段の上限 下限は符号を逆にした値
+	constexpr float MIN_GRADING_VALUE{ 0.01f }; // 0で割る計算を避けるための下限
 
 	// ToneMappingPS.hlslのToneMappingParameterと同じ並び
 	struct ToneMappingParameter
 	{
 		float exposureScale{ 1.0f }; // 色へ掛ける露出の倍率
-		float padding[3]{};
+		float gradingEnabled{ 0.0f }; // 色調補正を掛けるなら1
+		float contrast{ 1.0f }; // 明暗の差
+		float saturation{ 1.0f }; // 色の鮮やかさ
+		float shadowColor[3]{ 1.0f, 1.0f, 1.0f }; // 影を寄せる色
+		float balance{ 0.18f }; // 2つの色が半分ずつ混ざる明るさ
+		float highlightColor[3]{ 1.0f, 1.0f, 1.0f }; // 明るい所を寄せる色
+		float padding{ 0.0f };
 	};
-	static_assert(sizeof(ToneMappingParameter) == 16, "ToneMappingParameterのサイズがHLSLと一致しません");
+	static_assert(sizeof(ToneMappingParameter) == 48, "ToneMappingParameterのサイズがHLSLと一致しません");
 
 	// 露出の段を色へ掛ける倍率に変える
 	float CalculateExposureScale(float _exposure)
@@ -65,8 +72,6 @@ bool PostEffectSystem::Setup(const ShaderSystem* _shaderSystem, const GraphicsSy
 		Shutdown();
 		return false;
 	}
-
-	SetExposure(0.0f); // 0段は明るさを変えない
 
 	// フレーム中に確保が起きないように先に上限まで取っておく
 	beforeToneMapping.reserve(MAX_POST_EFFECT_COUNT);
@@ -130,10 +135,59 @@ void PostEffectSystem::SetExposure(float _exposure)
 		DEBUG_LOG_ERROR("露出に不正な値が渡されました\n");
 		return;
 	}
-	exposure = std::clamp(_exposure, -MAX_EXPOSURE, MAX_EXPOSURE);
+	param.exposure = std::clamp(_exposure, -MAX_EXPOSURE, MAX_EXPOSURE);
+}
 
-	// 画素ごとに計算しないように、倍率はここで1回だけ求めて渡す
-	const ToneMappingParameter parameter{ .exposureScale = CalculateExposureScale(exposure) };
+void PostEffectSystem::SetBloom(const BloomDesc& _desc)
+{
+	param.bloomEnabled = _desc.enabled;
+	param.bloomThreshold = _desc.threshold;
+	param.bloomSoftness = _desc.softness;
+	param.bloomStrength = _desc.strength;
+	param.bloomSpread = _desc.spread;
+}
+
+BloomDesc PostEffectSystem::GetBloom() const
+{
+	return { param.bloomEnabled, param.bloomThreshold, param.bloomSoftness, param.bloomStrength, param.bloomSpread };
+}
+
+void PostEffectSystem::SetColorGrading(const ColorGradingDesc& _desc)
+{
+	for (float value : { _desc.shadowColor.x, _desc.shadowColor.y, _desc.shadowColor.z, _desc.highlightColor.x, _desc.highlightColor.y, _desc.highlightColor.z, _desc.balance, _desc.contrast, _desc.saturation })
+	{
+		if (std::isfinite(value)) continue;
+		DEBUG_LOG_ERROR("色調補正に不正な値が渡されました\n");
+		return;
+	}
+	param.gradingEnabled = _desc.enabled;
+	param.shadowColor = _desc.shadowColor;
+	param.highlightColor = _desc.highlightColor;
+	param.gradingBalance = _desc.balance;
+	param.gradingContrast = _desc.contrast;
+	param.gradingSaturation = _desc.saturation;
+}
+
+ColorGradingDesc PostEffectSystem::GetColorGrading() const
+{
+	return { param.gradingEnabled, param.shadowColor, param.highlightColor, param.gradingBalance, param.gradingContrast, param.gradingSaturation };
+}
+
+void PostEffectSystem::ApplyParam()
+{
+	bloomSystem.SetDesc(GetBloom());
+
+	// 画素ごとに計算しないように、倍率は1フレームに1回だけ求めて渡す
+	const ToneMappingParameter parameter
+	{
+		.exposureScale = CalculateExposureScale(param.exposure),
+		.gradingEnabled = param.gradingEnabled ? 1.0f : 0.0f,
+		.contrast = (std::max)(param.gradingContrast, MIN_GRADING_VALUE),
+		.saturation = (std::max)(param.gradingSaturation, 0.0f),
+		.shadowColor = { param.shadowColor.x, param.shadowColor.y, param.shadowColor.z },
+		.balance = (std::max)(param.gradingBalance, MIN_GRADING_VALUE),
+		.highlightColor = { param.highlightColor.x, param.highlightColor.y, param.highlightColor.z },
+	};
 	MaterialParameterBlock& block{ toneMappingPass.parameters[0] };
 	std::memcpy(block.parameterData.data(), &parameter, sizeof(parameter));
 	block.parameterSize = sizeof(parameter);
@@ -147,6 +201,8 @@ bool PostEffectSystem::Render(ID3D12GraphicsCommandList* _cmd, D3D12_CPU_DESCRIP
 		DEBUG_LOG_ERROR("PostEffectSystemが描画できる状態ではありません\n");
 		return false;
 	}
+
+	ApplyParam(); // Windowで直接変わる事もあるので毎フレーム今の値を使う
 
 	// 画像を作ると台帳の中身が動く事があるので、下で取り出す前に済ませる
 	const Vector2Int screenSize{ graphicsSystem->GetScreenSize() };

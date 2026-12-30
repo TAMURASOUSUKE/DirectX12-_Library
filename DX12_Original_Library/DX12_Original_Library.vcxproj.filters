@@ -576,6 +576,9 @@
     <ClInclude Include="Src\Graphics\BloomSystem.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Graphics\PostEffectParam.h">
+      <Filter>Src\Graphics</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Graphics\PostEffectSystem.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>

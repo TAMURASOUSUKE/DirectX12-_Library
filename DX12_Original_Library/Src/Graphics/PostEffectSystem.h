@@ -6,6 +6,7 @@
 #include "BloomSystem.h"
 #include "GraphicsInternalType.h"
 #include "GraphicsType.h"
+#include "PostEffectParam.h"
 #include "../Core/Handle/MaterialHandle.h"
 
 // ポインタや参照で受け取るだけなので前方宣言
@@ -46,15 +47,23 @@ public:
 	// 露出を段で設定する 1段上げると明るさが2倍 次に設定するまで残る
 	void SetExposure(float _exposure);
 	// 今の露出を段で返す
-	float GetExposure() const { return exposure; }
+	float GetExposure() const { return param.exposure; }
 	// Bloomの設定を変える 次に設定するまで残る
-	void SetBloom(const BloomDesc& _desc) { bloomSystem.SetDesc(_desc); }
+	void SetBloom(const BloomDesc& _desc);
 	// 今のBloomの設定を返す
-	const BloomDesc& GetBloom() const { return bloomSystem.GetDesc(); }
+	BloomDesc GetBloom() const;
+	// 色調補正の設定を変える 次に設定するまで残る
+	void SetColorGrading(const ColorGradingDesc& _desc);
+	// 今の色調補正の設定を返す
+	ColorGradingDesc GetColorGrading() const;
+	// Paramへ登録するために値の実体を返す
+	PostEffectParam& GetParam() { return param; }
 	// 登録された効果とToneMappingを掛けて最後の描き先へ出す
 	bool Render(ID3D12GraphicsCommandList* _cmd, D3D12_CPU_DESCRIPTOR_HANDLE _finalOutput);
 
 private:
+	// 今の値をBloomとToneMappingのShaderへ渡す形にまとめる
+	void ApplyParam();
 	// 掛ける順番に並べる ToneMappingの前 ToneMapping ToneMappingの後
 	void CollectPasses();
 	// 2枚の画像を交互に使いながら、並べた効果を順番に掛ける
@@ -74,7 +83,7 @@ private:
 	ID3D12Resource* zeroParameterBuffer{ nullptr }; // 未設定のスロットへ渡すゼロ埋めCB
 
 	PostEffectPass toneMappingPass{}; // 内蔵のToneMapping
-	float exposure{ 0.0f }; // 今の露出の段
+	PostEffectParam param{}; // 露出とBloomと色調補正の今の値 ゲームもParamのWindowもここを書き換える
 	BloomSystem bloomSystem{}; // ToneMappingの直前に光をにじませる
 	std::vector<PostEffectPass> beforeToneMapping{}; // HDRのまま掛ける効果
 	std::vector<PostEffectPass> afterToneMapping{}; // 0～1へ収めた後に掛ける効果

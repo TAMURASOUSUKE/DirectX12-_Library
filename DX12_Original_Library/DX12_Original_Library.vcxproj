@@ -410,6 +410,7 @@
     <ClInclude Include="Src\Graphics\VFXMeshSystem.h" />
     <ClInclude Include="Src\Graphics\VFXPlaySystem.h" />
     <ClInclude Include="Src\Graphics\BloomSystem.h" />
+    <ClInclude Include="Src\Graphics\PostEffectParam.h" />
     <ClInclude Include="Src\Graphics\PostEffectSystem.h" />
     <ClInclude Include="Src\Input\ActionInput.h" />
     <ClInclude Include="Src\Input\InputType.h" />
