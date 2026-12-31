@@ -56,5 +56,5 @@ float4 main(VFXVertexOutput _input) : SV_Target
 	float mask = saturate(1.0f - abs(_input.uv.y * 2.0f - 1.0f));
 
 	// 頂点色のαは帯の新しさ（板は常に1）
-	return float4(baseColor.rgb, baseColor.a * mask * remain * _input.color.a);
+	return float4(baseColor.rgb * _input.color.rgb, baseColor.a * mask * remain * _input.color.a);
 }
