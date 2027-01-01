@@ -3,6 +3,7 @@
 #include <cstddef>
 #include "../Debug/DebugLogs.h"
 #include "GraphicsDevice.h"
+#include "GraphicsGPUTimingSystem.h"
 #include "GraphicsResourceManager.h"
 #include "GraphicsMetrics.h"
 #include "VFXMeshSystem.h"
@@ -272,7 +273,13 @@ bool VFXMeshSystem::Flush(const Mat4x4& _viewProjection, const Vector3& _cameraP
 		view.SizeInBytes = packet.vertexCount * VERTEX_STRIDE;
 		view.StrideInBytes = VERTEX_STRIDE;
 		cmd->IASetVertexBuffers(0, 1, &view);
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+		if (gpuTimingSystem) gpuTimingSystem->BeginWork(cmd, GraphicsGPUWorkKey{ .material = packet.material }, packet.vertexCount * packet.instanceCount); // Materialは再生枠ごとの複製なので どの枠の描画かが分かる
+#endif
 		cmd->DrawInstanced(packet.vertexCount, packet.instanceCount, 0, 0);
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+		if (gpuTimingSystem) gpuTimingSystem->EndWork(cmd);
+#endif
 		GraphicsMetrics::RecordDrawCall(GraphicsPass::VFXMesh); // 描画回数の計測
 	}
 
@@ -307,6 +314,19 @@ bool VFXMeshSystem::ComputeQuadAxes(BillboardMode _mode, const Quaternion& _rota
 		break;
 	}
 	return false;
+}
+
+void VFXMeshSystem::ComputeTrailPoint(const Transform& _transform, float _width, Vector3& _outLeft, Vector3& _outRight)
+{
+	const Vector3 right{ _transform.GetRotation().RotateVector(Vector3::Right) }; // 今の向きでの右
+	const float xScale{ _transform.GetScale().x }; // x軸の倍率を取得
+	const Vector3 center{ _transform.GetPosition()}; // 中心
+	const float halfWidth{_width * 0.5f * xScale}; // 半分の幅これに倍率をかける
+	const Vector3 offset{ right * halfWidth }; // 中心からの幅
+
+	// 幅の分だけ左右に進む
+	_outRight = center + offset; 
+	_outLeft = center - offset;
 }
 
 VFXVertex VFXMeshSystem::MakeVertex(const Vector3& _position, float _u, float _v, const Vector4& _color)

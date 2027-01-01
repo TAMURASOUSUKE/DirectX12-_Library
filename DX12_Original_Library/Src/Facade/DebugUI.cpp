@@ -4,6 +4,8 @@
 #include "../AI/BehaviorTreeSystem.h"
 #include "../Debug/DebugLogSystem.h"
 #include "../Graphics/DrawDebug/RenderDebugSystem.h"
+#include "../Graphics/ShaderReload/ShaderReloadSystem.h"
+#include "../VFX/Editor/VFXEditor.h"
 #include "DebugUIInternal.h"
 #include "DebugUI.h"
 
@@ -53,6 +55,16 @@ void DebugUIInternal::DrawProfiler(FrameDebugProfiler& _profiler)
 bool DebugUIInternal::DrawRenderDebug(RenderDebugSystem& _renderDebugSystem, const Vector2Int& _screenSize, RenderPath& _renderPath)
 {
 	return _renderDebugSystem.Draw(debugUISystem, _screenSize, _renderPath);
+}
+
+void DebugUIInternal::DrawVFX(VFXEditor& _editor)
+{
+	_editor.Draw(debugUISystem);
+}
+
+void DebugUIInternal::DrawShaderReload(ShaderReloadSystem& _shaderReloadSystem)
+{
+	_shaderReloadSystem.Draw(debugUISystem);
 }
 
 void DebugUIInternal::Render()
@@ -235,6 +247,9 @@ bool DebugUIInternal::DrawRenderDebug(RenderDebugSystem&, const Vector2Int&, Ren
 {
 	return false;
 }
+
+void DebugUIInternal::DrawVFX(VFXEditor&)
+{}
 
 void DebugUIInternal::Render()
 {}

@@ -17,7 +17,7 @@ cbuffer MaterialCB : register(b1)
 	float4 baseColorFactor; // 基本色
 	float metallic; // 金属色
 	float roughness; // 粗さ
-	float pad0; // パディング
+	float normalStrength; // 法線マップの強さ 0は法線マップを使わない(法線マップか接線が無いモデル)
 	float pad1; // パディング
 	float3 emissiveColorFactor; // 自己発光色
 	float pad2; // パディング
@@ -45,6 +45,7 @@ cbuffer BoneCB : register(b2)
 
 Texture2D baseTex : register(t0);
 Texture2D metallicRoughnessTex : register(t1);
+Texture2D normalTex : register(t3); // 法線マップ(t2はshadowMap) 無いモデルは平らな法線が入る
 SamplerState smp : register(s0);
 
 // ユーザーが作成またはロードしたテクスチャは、
@@ -59,12 +60,14 @@ struct PS_INPUT
 	float3 worldNormal : NORMAL0;
 	float3 worldPosition : POSITION0;
 	float4 shadowPosition : TEXCOORD1;
+	float4 worldTangent : TANGENT; // 接線(xyz)と従法線の向きの符号(w)
 };
 
 struct VS_INPUT
 {
 	float3 position : POSITION; // 位置
 	float3 normal : NORMAL; // 法線
+	float4 tangent : TANGENT; // 接線(xyz)と従法線の向きの符号(w) 接線が無い頂点は全部0
 	float2 uv : TEXCOORD; // テクスチャ
 	float4 weight : WEIGHTS; // 重み
 	uint4 bone : BONES; // ボーン

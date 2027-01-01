@@ -1,5 +1,7 @@
 #define INITGUID
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <filesystem>
 #include <cstring>
 #include <span>
@@ -9,6 +11,7 @@
 #include "../External/Common/d3dx12.h"
 #include "../External/DirectXTex/DirectXTex.h"
 #include "../External/cgltf.h"
+#include "../External/mikktspace.h"
 #include"../Debug/DebugLogs.h"
 #include "../Core/Handle/HandlePacking.h"
 #include "../Math/TSMath.h"
@@ -172,6 +175,113 @@ namespace {
 			localToBone = localToBone * MakeMat4x4FromCglTFFloat(local);
 		}
 		return AncestorBone{}; // Boneの下にいないmesh
+	}
+
+	// 行列が鏡映(左右の反転)を含むなら-1 含まないなら1を返す
+	float GetMirrorSign(const Mat4x4& _mat)
+	{
+		// 変換後の3軸で作った行列式の符号を見る
+		const Vector3 axisX{ _mat.TransformDirection(Vector3{ 1.0f, 0.0f, 0.0f }) };
+		const Vector3 axisY{ _mat.TransformDirection(Vector3{ 0.0f, 1.0f, 0.0f }) };
+		const Vector3 axisZ{ _mat.TransformDirection(Vector3{ 0.0f, 0.0f, 1.0f }) };
+		return Vector3::Dot(Vector3::Cross(axisX, axisY), axisZ) < 0.0f ? -1.0f : 1.0f;
+	}
+
+	// -1~1の値を8bitの符号付き整数へ詰める(DXGI_FORMAT_R8G8B8A8_SNORMの決まりで127が1になる)
+	std::int8_t PackSnorm8(float _value)
+	{
+		return static_cast<std::int8_t>(std::lround(std::clamp(_value, -1.0f, 1.0f) * 127.0f));
+	}
+
+	// 接線がファイルに無いprimitiveの接線をMikkTSpace(法線マップを焼くツールと同じ決まりの計算)で作る 作れたらtrue
+	// 渡される頂点は変換を焼き込んだ後 indexは並べ替えた後の物 1つの頂点に接線が2つ以上要る所は頂点を分けるので両方を書き換える
+	// _tangentSign : 従法線の向きの符号へ掛ける鏡映の符号 ファイルから読む接線と同じ値を渡す
+	bool TryGenerateTangents(std::vector<ModelVertex>& _vertices, std::vector<uint32_t>& _indices, float _tangentSign)
+	{
+		// 三角形が無いか 頂点の数を超えるindexがあれば作らない
+		if (_indices.empty() || *std::max_element(_indices.begin(), _indices.end()) >= _vertices.size()) return false;
+
+		using PackedTangent = std::array<std::int8_t, 4>; // ModelVertexのtangentと同じ並び
+
+		// MikkTSpaceから呼ばれる関数へ渡すデータ
+		struct MikkUserData
+		{
+			const ModelVertex* vertices{ nullptr };
+			const uint32_t* indices{ nullptr };
+			int faceCount{ 0 }; // 三角形の数
+			float tangentSign{ 1.0f };
+			PackedTangent* cornerTangents{ nullptr }; // 三角形の角ごとの結果 indicesと同じ並び
+
+			static MikkUserData& Get(const SMikkTSpaceContext* _context) { return *static_cast<MikkUserData*>(_context->m_pUserData); }
+
+			// 三角形の番号と角の番号(0~2)から頂点を引く
+			const ModelVertex& GetVertex(int _face, int _corner) const { return vertices[indices[_face * 3 + _corner]]; }
+		};
+
+		std::vector<PackedTangent> cornerTangents(_indices.size());
+		MikkUserData userData{ _vertices.data(), _indices.data(), static_cast<int>(_indices.size() / 3), _tangentSign, cornerTangents.data() };
+
+		// MikkTSpaceは頂点の形を知らないので 読み方と結果の受け取り方を関数で渡す
+		SMikkTSpaceInterface callbacks{};
+		callbacks.m_getNumFaces = [](const SMikkTSpaceContext* _context) { return MikkUserData::Get(_context).faceCount; };
+		callbacks.m_getNumVerticesOfFace = [](const SMikkTSpaceContext*, int) { return 3; };
+		callbacks.m_getPosition = [](const SMikkTSpaceContext* _context, float* _outPosition, int _face, int _corner)
+			{
+				std::copy_n(MikkUserData::Get(_context).GetVertex(_face, _corner).position, 3, _outPosition);
+			};
+		callbacks.m_getNormal = [](const SMikkTSpaceContext* _context, float* _outNormal, int _face, int _corner)
+			{
+				std::copy_n(MikkUserData::Get(_context).GetVertex(_face, _corner).normal, 3, _outNormal);
+			};
+		callbacks.m_getTexCoord = [](const SMikkTSpaceContext* _context, float* _outUV, int _face, int _corner)
+			{
+				std::copy_n(MikkUserData::Get(_context).GetVertex(_face, _corner).uv, 2, _outUV);
+			};
+
+		// 返ってくる符号は三角形のuvの回る向きだけで決まる
+		// uvのvが下向きな事で1回 indexの2番目と3番目を入れ替えた事で1回反転するので glTFのファイルに書かれるwと同じ意味の値になる
+		// そのためvは反転させずに渡し 符号にはファイルの接線と同じ鏡映の符号だけを掛ける
+		callbacks.m_setTSpaceBasic = [](const SMikkTSpaceContext* _context, const float* _tangent, float _sign, int _face, int _corner)
+			{
+				const MikkUserData& data{ MikkUserData::Get(_context) };
+				data.cornerTangents[_face * 3 + _corner] = PackedTangent
+				{
+					PackSnorm8(_tangent[0]),
+					PackSnorm8(_tangent[1]),
+					PackSnorm8(_tangent[2]),
+					PackSnorm8(_sign * data.tangentSign),
+				};
+			};
+
+		const SMikkTSpaceContext context{ &callbacks, &userData };
+		if (!genTangSpaceDefault(&context)) return false;
+
+		// 結果は角ごとなので頂点へ戻す 同じ頂点でも角によって接線が違う所(uvが左右反転する境目など)は 頂点を写して末尾へ足しindexを付け替える
+		std::vector<uint32_t> nextCopies(_vertices.size(), 0); // 同じ頂点から作った次の写しの番号 写しは末尾に足すので0番にはならず 0を写しなしの印に使う
+		for (std::size_t i = 0; i < _indices.size(); i++)
+		{
+			const PackedTangent& tangent{ cornerTangents[i] };
+			uint32_t vertexIndex{ _indices[i] };
+
+			// 接線がまだ入っていないか 同じ接線が入っている頂点が見つかるまで写しをたどる(符号のwは必ず1か-1なので 0なら未使用)
+			while (_vertices[vertexIndex].tangent[3] != 0 && !std::equal(tangent.begin(), tangent.end(), _vertices[vertexIndex].tangent))
+			{
+				if (nextCopies[vertexIndex] == 0)
+				{
+					// 接線以外が同じ頂点を末尾へ足す
+					ModelVertex copiedVertex{ _vertices[vertexIndex] };
+					copiedVertex.tangent[3] = 0; // 未使用に戻す
+					nextCopies[vertexIndex] = static_cast<uint32_t>(_vertices.size());
+					_vertices.push_back(copiedVertex);
+					nextCopies.push_back(0);
+				}
+				vertexIndex = nextCopies[vertexIndex];
+			}
+
+			std::copy(tangent.begin(), tangent.end(), _vertices[vertexIndex].tangent);
+			_indices[i] = vertexIndex;
+		}
+		return true;
 	}
 
 	// ボーンをロードするヘルパー関数(コピーコストを完全に0にする + 意図を明確にするため参照で受ける)
@@ -442,6 +552,14 @@ bool GraphicsResourceManager::Setup(ID3D12Device* _device)
 		Shutdown();
 		return false;
 	}
+	// 法線マップが無い時に使う 面の真上(0, 0, 1)を0～1へ収めた色のテクスチャを作成する
+	flatNormalTexture = CreateMetaTexture({ 0.5f, 0.5f, 1.0f });
+	if (!flatNormalTexture.IsValid())
+	{
+		DEBUG_LOG_ERROR("平らな法線のテクスチャ生成に失敗しました\n");
+		Shutdown();
+		return false;
+	}
 
 	// nullSRVの作成(何もリソースが紐づけされていないディスクリプタ)
 	nullTexSRV = DescriptorManager::Instance().Allocate(HeapKind::CBV_SRV_UAV); // ヒープを確保
@@ -622,6 +740,7 @@ void GraphicsResourceManager::Shutdown()
 	}
 	defaultTexture = TexHandle{};
 	errorTexture = TexHandle{};
+	flatNormalTexture = TexHandle{};
 	device = nullptr;
 }
 
@@ -1186,6 +1305,21 @@ ModelHandle GraphicsResourceManager::LoadModel(const char* _filePath)
 		}
 	}
 
+	// スキンがあればボーンを読み込む(接線の符号を決めるのに姿勢が要るので頂点より先に読む)
+	float skinMirrorSign{ 1.0f }; // VSで掛かるスキニング行列が鏡映を含むなら-1
+	if (data->skins_count > 0)
+	{
+		LoadBone(data->skins[0], data, modelData.bones, modelData.skeletonRoot);
+
+		// スキンモデルのZ反転は頂点ではなくskeletonRootに入っているので Rootのボーンのバインド時のスキニング行列で調べる
+		for (const Bone& bone : modelData.bones)
+		{
+			if (bone.parentIndex >= 0) continue;
+			skinMirrorSign = GetMirrorSign(bone.inverseBindMatrix * bone.localPose * modelData.skeletonRoot);
+			break; // ルートは一つ前提
+		}
+	}
+
 	// node配列を見て基準にループする
 	for (cgltf_size i = 0; i < data->nodes_count; i++)
 	{
@@ -1232,6 +1366,7 @@ ModelHandle GraphicsResourceManager::LoadModel(const char* _filePath)
 
 			const cgltf_accessor* positionAccessor{ cgltf_find_accessor(&prim, cgltf_attribute_type_position, 0) }; // ポジションのアクセサ
 			const cgltf_accessor* normalAccessor{ cgltf_find_accessor(&prim, cgltf_attribute_type_normal, 0) }; // 法線のアクセサ
+			const cgltf_accessor* tangentAccessor{ cgltf_find_accessor(&prim, cgltf_attribute_type_tangent, 0) }; // 接線のアクセサ(無くてもよい)
 			const cgltf_accessor* uvAccessor{ cgltf_find_accessor(&prim, cgltf_attribute_type_texcoord, 0) }; // uvのアクセサ
 			const cgltf_accessor* weightAccessor{ cgltf_find_accessor(&prim, cgltf_attribute_type_weights, 0) }; // 重みのアクセサ
 			const cgltf_accessor* boneAccessor{ cgltf_find_accessor(&prim, cgltf_attribute_type_joints, 0) }; // ボーンのアクセサ
@@ -1248,6 +1383,12 @@ ModelHandle GraphicsResourceManager::LoadModel(const char* _filePath)
 			// 属性は型で探す必要がある(順不同)
 			const cgltf_size vertCount{ positionAccessor->count }; // 頂点数の取得
 			const cgltf_size indexCount{ prim.indices ? prim.indices->count : 0 }; // index数の取得
+
+			// 接線のwに掛ける符号 鏡映すると外積の向きが逆になるため 焼き込みとVSのどちらかで1回反転するならwも反転させる
+			float bakedMirrorSign{ 1.0f }; // ここで頂点へ焼き込む行列の分
+			if (isAttachedToBone) bakedMirrorSign = GetMirrorSign(attachMatrix);
+			else if (data->skins_count == 0) bakedMirrorSign = GetMirrorSign(finalMat);
+			const float tangentSign{ bakedMirrorSign * skinMirrorSign };
 
 			std::vector<ModelVertex> verticesData(vertCount); // このprimitive用の頂点配列
 			std::vector<uint32_t> indicesData(indexCount);    // 同上インデックス
@@ -1296,6 +1437,26 @@ ModelHandle GraphicsResourceManager::LoadModel(const char* _filePath)
 					verticesData[k].normal[0] = normal.x;
 					verticesData[k].normal[1] = normal.y;
 					verticesData[k].normal[2] = normal.z;
+				}
+
+				// 接線を読む(ローカル空間の向き) 無ければ0のまま
+				if (tangentAccessor)
+				{
+					float localTangent[4]{};
+					cgltf_accessor_read_float(tangentAccessor, k, localTangent, 4);
+					Vector3 tangent{ localTangent[0], localTangent[1], localTangent[2] };
+
+					// 法線と同じ条件で焼き込む 接線は面に沿う向きなので逆転置行列ではなく位置と同じ行列を使う
+					if (isAttachedToBone || data->skins_count == 0)
+					{
+						const Mat4x4& directionMat{ isAttachedToBone ? attachMatrix : finalMat };
+						tangent = directionMat.TransformDirection(tangent);
+						tangent.Normalize();
+					}
+					verticesData[k].tangent[0] = PackSnorm8(tangent.x);
+					verticesData[k].tangent[1] = PackSnorm8(tangent.y);
+					verticesData[k].tangent[2] = PackSnorm8(tangent.z);
+					verticesData[k].tangent[3] = PackSnorm8(localTangent[3] * tangentSign);
 				}
 
 				// uv
@@ -1352,6 +1513,14 @@ ModelHandle GraphicsResourceManager::LoadModel(const char* _filePath)
 				indicesData[k + 2] = static_cast<std::uint32_t>(cgltf_accessor_read_index(prim.indices, k + 1));
 			}
 
+			// 法線マップを使うのに接線がファイルに無ければ読み込み時に作る
+			bool hasTangent{ tangentAccessor != nullptr };
+			if (!hasTangent && prim.material && prim.material->normal_texture.texture)
+			{
+				hasTangent = TryGenerateTangents(verticesData, indicesData, tangentSign);
+				if (!hasTangent) DEBUG_LOG_WARNING("接線が無いため法線マップを使いません node:{} primitive:{}\n", i, j);
+			}
+
 			// 静的なGPUバッファ作成
 			VertexBuffer vertBuffer{ CreateVertexBuffer(verticesData.data(), static_cast<UINT>(verticesData.size() * sizeof(ModelVertex)), sizeof(ModelVertex)) };
 			IndexBuffer indexBuffer{ CreateIndexBuffer(indicesData.data(), static_cast<UINT>(indicesData.size() * sizeof(uint32_t)), static_cast<UINT>(indicesData.size())) };
@@ -1385,6 +1554,7 @@ ModelHandle GraphicsResourceManager::LoadModel(const char* _filePath)
 				sub.material.baseColorFactor = ToVec4(prim.material->pbr_metallic_roughness.base_color_factor);
 				sub.material.metallic = prim.material->pbr_metallic_roughness.metallic_factor;
 				sub.material.roughness = prim.material->pbr_metallic_roughness.roughness_factor;
+				sub.material.normalScale = hasTangent ? prim.material->normal_texture.scale : 0.0f; // 接線が無ければ法線マップを使わない
 				sub.material.emissiveFactor = ToVec3(prim.material->emissive_factor);
 				sub.material.doubleSided = prim.material->double_sided != 0;	// cgltf_boolをboolへ明示的な変換
 
@@ -1438,11 +1608,9 @@ ModelHandle GraphicsResourceManager::LoadModel(const char* _filePath)
 
 	}
 
-	// スキンがあればボーンを読み込む
+	// スキンがあればsocketとアニメーションを読み込む
 	if (data->skins_count > 0)
 	{
-		LoadBone(data->skins[0], data, modelData.bones, modelData.skeletonRoot);
-
 		// BoneではないがBoneの子孫になっているnodeをsocketとして集める
 		for (cgltf_size i = 0; i < data->nodes_count; i++)
 		{
@@ -2479,6 +2647,45 @@ void GraphicsResourceManager::Unload(GPUBufferHandle _handle)
 	constexpr uint32_t MAX_GENERATION{ static_cast<uint32_t>((std::numeric_limits<int>::max)() >> INDEX_BITS) };
 	if (gpuBufferSlots[index].generation <= MAX_GENERATION) gpuBufferFreeList.push(index);
 }
+
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+bool GraphicsResourceManager::ReplacePipelineState(const ComPtr<ID3D12PipelineState>& _old, const ComPtr<ID3D12PipelineState>& _new)
+{
+	if (!_old || !_new) return false;
+
+	// 複製したMaterialは同じPSOを指しているので 台帳を全部見て番地が同じ物を全部入れ替える
+	bool isUsed{ false };
+	const auto replace{ [&_old, &_new, &isUsed](ComPtr<ID3D12PipelineState>& _pipelineState)
+		{
+			if (_pipelineState != _old) return;
+			_pipelineState = _new;
+			isUsed = true;
+		} };
+	for (MaterialSlot& slot : materialSlots)
+	{
+		replace(slot.data.pipelineState);
+		replace(slot.data.gbufferPipelineState);
+		replace(slot.data.finalOutputPipelineState);
+	}
+	for (ComputePipelineSlot& slot : computePipelineSlots)
+	{
+		replace(slot.data.pipelineState);
+	}
+
+	// 前のフレームの命令がまだ使っているかもしれないので Fence付きの解放待ちへ移す
+	if (isUsed) pendingRelease.pipelineStates.push_back(_old);
+	return isUsed;
+}
+
+void GraphicsResourceManager::ReplaceShaderBlob(const ComPtr<ID3DBlob>& _old, const ComPtr<ID3DBlob>& _new)
+{
+	// CPU側だけのデータなので すぐに入れ替えてよい
+	for (ShaderSlot& slot : shaderSlots)
+	{
+		if (slot.data.blob == _old) slot.data.blob = _new;
+	}
+}
+#endif
 
 D3D12_GPU_DESCRIPTOR_HANDLE GraphicsResourceManager::ResolveMaterialResourceSRV(MaterialResourceSlot _resourceSlot)
 {

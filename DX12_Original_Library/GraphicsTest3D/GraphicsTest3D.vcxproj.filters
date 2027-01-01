@@ -21,6 +21,9 @@
     <FxCompile Include="VfxMeshTestPS.hlsl">
       <Filter>ソース ファイル</Filter>
     </FxCompile>
+    <FxCompile Include="VfxSlashTestPS.hlsl">
+      <Filter>ソース ファイル</Filter>
+    </FxCompile>
     <FxCompile Include="ParticlePS.hlsl">
       <Filter>ソース ファイル</Filter>
     </FxCompile>
@@ -35,6 +38,9 @@
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="VfxEditorTest.h">
+      <Filter>ソース ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="VfxMeshTest.h">
       <Filter>ソース ファイル</Filter>
     </ClInclude>

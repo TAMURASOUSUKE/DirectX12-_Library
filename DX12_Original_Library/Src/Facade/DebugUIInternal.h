@@ -5,6 +5,8 @@ class ParamSystem;
 class BehaviorTreeSystem;
 class FrameDebugProfiler;
 class RenderDebugSystem;
+class ShaderReloadSystem;
+class VFXEditor;
 enum class RenderPath;
 
 // 開発用の画面のユーザーに提供しない部分を作成する
@@ -26,6 +28,12 @@ namespace DebugUIInternal
 	void DrawProfiler(FrameDebugProfiler& _profiler);
 	// 描画の途中の画像を見るWindowを出す BeginFrameの後に呼ぶ 照らし方が選び直されたら_renderPathを書き換えてtrue
 	bool DrawRenderDebug(RenderDebugSystem& _renderDebugSystem, const Vector2Int& _screenSize, RenderPath& _renderPath);
+	// 演出を編集する画面を出す BeginFrameの後に呼ぶ
+	void DrawVFX(VFXEditor& _editor);
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	// 見張っているShaderのWindowを出す BeginFrameの後に呼ぶ
+	void DrawShaderReload(ShaderReloadSystem& _shaderReloadSystem);
+#endif
 	// 溜めた窓を描く
 	void Render();
 	// ウィンドウのメッセージを渡す 処理し終えたらtrue

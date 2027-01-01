@@ -310,10 +310,13 @@ struct ModelVertex
 {
 	float position[3]; // 位置
 	float normal[3]; // 法線
+	std::int8_t tangent[4]; // 接線(xyz)と従法線の向きの符号(w) -1~1を-127~127へ詰めた値 接線が無い頂点は全部0
 	float uv[2]; // uv
 	float weight[4]; // ボーンの重み
 	uint32_t bones[4]; // ボーン
 };
+// PipelineFactory.cppのMODEL_LAYOUTと同じ大きさか確かめる
+static_assert(sizeof(ModelVertex) == 68, "ModelVertexの大きさが入力レイアウトとずれています");
 
 // 3D基礎図形の単位メッシュを構成する頂点
 struct Primitive3DVertex
@@ -360,7 +363,7 @@ struct MaterialCB
 	Vector4 baseColorFactor{ 1.0f, 1.0f, 1.0f, 1.0f }; // 拡散色(デフォルトは白)
 	float metallic{ 1.0f }; //　金属度
 	float roughness{ 1.0f }; // 粗さ
-	float pad0{ 0.0f };
+	float normalStrength{ 0.0f }; // 法線マップの強さ 0は法線マップを使わない
 	float pad1{ 0.0f };
 	Vector3 emissiveFactor{ 0.0f, 0.0f, 0.0f }; // 自己発光色 Vector3はalignas(16)で16byteになるので後ろの4byteがシェーダーのpad2に当たる
 	std::uint32_t alphaMode{ 0 }; // αモード設定
@@ -373,6 +376,7 @@ struct MaterialCB
 static_assert(sizeof(MaterialCB) % 16 == 0, "MaterialCBは16byte境界に合わせる必要があります");
 // シェーダーのModelContract.hlsliのMaterialCBと同じ位置に並んでいるか 大きさだけでは並びのずれを止められないので欄ごとに確かめる
 static_assert(offsetof(MaterialCB, metallic) == 16, "MaterialCBのmetallicの位置がシェーダーとずれています");
+static_assert(offsetof(MaterialCB, normalStrength) == 24, "MaterialCBのnormalStrengthの位置がシェーダーとずれています");
 static_assert(offsetof(MaterialCB, emissiveFactor) == 32, "MaterialCBのemissiveFactorの位置がシェーダーとずれています");
 static_assert(offsetof(MaterialCB, alphaMode) == 48, "MaterialCBのalphaModeの位置がシェーダーとずれています");
 static_assert(offsetof(MaterialCB, alphaCutoff) == 52, "MaterialCBのalphaCutoffの位置がシェーダーとずれています");
@@ -418,6 +422,7 @@ struct Material
 	Vector4 baseColorFactor{ 1.0f, 1.0f, 1.0f, 1.0f }; // 拡散色(デフォルトは白)
 	float metallic{ 1.0f }; //　金属度
 	float roughness{ 1.0f }; // 粗さ
+	float normalScale{ 1.0f }; // glTFのmaterialに書かれた法線マップの強さ 接線が無いサブメッシュは0
 	Vector3 emissiveFactor{ 0.0f, 0.0f, 0.0f }; // 自己発光色
 	bool doubleSided{ false }; // 両面描画を行うか
 	MaterialAlphaMode alphaMode{ MaterialAlphaMode::Opaque }; // Alphaモード
@@ -706,7 +711,10 @@ struct VFXPlayData
 	GPUBufferHandle counterBuffer{}; // この枠の空き取り合いカウンタ
 	MaterialHandle material{}; // 定義のMaterialの複製 slot0にこの枠の粒子Bufferを結んである
 	int meshKindIndex{ -1 }; // メッシュの枠ならどの種類か 粒子の枠は-1
-	Quaternion rotation{}; // 板の向き
+	Quaternion rotation{}; // 板の向き 粒子では噴き出す向きに掛ける
+	Vector3 scale{ 1.0f, 1.0f, 1.0f }; // 種類の大きさに掛ける倍率
+	Vector4 color{ 1.0f, 1.0f, 1.0f, 1.0f }; // 種類の色に掛ける色
+	int trailCapacity{ 0 }; // 帯の点の区間の長さ 帯でない枠は0
 	int trailStart{ 0 }; // 帯の点の区間の開始位置
 	int trailHead{ 0 }; // 帯の区間の一番古い点
 	int trailCount{ 0 }; // 今持っている点の数

@@ -377,8 +377,25 @@ void ParamSystem::Unregister(const void* _owner)
 	ParamGroup* group{ FindGroup(_owner) };
 	if (!group) return;
 
+	// 押されたボタンを呼ぶ前に個体が消える時は呼ばない
+	if (pendingOwner == _owner)
+	{
+		pendingPress = nullptr;
+		pendingOwner = nullptr;
+	}
+
 	// 画面の番号が入れ替わらないように並びを保って消す まとまりは読んだファイルの中身を使い回すために残す
 	std::erase(group->owners, _owner);
+}
+
+ParamFileState ParamSystem::GetFileState(const void* _owner)
+{
+	const ParamGroup* group{ FindGroup(_owner) };
+	if (!group) return ParamFileState::None;
+	if (group->hasDocument) return ParamFileState::Loaded;
+
+	std::error_code error{};
+	return std::filesystem::exists(ToPath(group->filePath), error) ? ParamFileState::Broken : ParamFileState::None;
 }
 
 ParamGroup* ParamSystem::FindGroup(const void* _owner)
@@ -558,40 +575,64 @@ void ParamSystem::DrawOwner(DebugUISystem& _debugUI, const ParamGroup& _group, v
 	{
 		// 絞り込みが空の時は全部の名前に当たる
 		if (entry.name.find(filter) == std::string::npos) continue;
-
-		if (entry.kind == ParamValueKind::Button)
-		{
-			// ここでは覚えるだけ 呼ぶのはWindowを出し終えてから
-			if (_debugUI.Button(entry.name))
-			{
-				pendingPress = entry.press;
-				pendingOwner = _owner;
-			}
-			continue;
-		}
-		if (entry.container == ParamContainerKind::Single)
-		{
-			DrawValue(_debugUI, entry.name, entry, entry.element(_owner, 0));
-			continue;
-		}
-
-		_debugUI.Tree(entry.name, [&_debugUI, &entry, _owner]()
-			{
-				if (entry.resize)
-				{
-					if (_debugUI.Button("追加")) entry.resize(_owner, entry.count(_owner) + 1);
-					_debugUI.SameLine();
-					if (_debugUI.Button("末尾を削除") && entry.count(_owner) > 0) entry.resize(_owner, entry.count(_owner) - 1);
-				}
-
-				// 数を変えた後の数で出す
-				const std::size_t count{ entry.count(_owner) };
-				for (std::size_t i{ 0 }; i < count; i++)
-				{
-					DrawValue(_debugUI, "[" + std::to_string(i) + "]", entry, entry.element(_owner, i));
-				}
-			});
+		DrawEntry(_debugUI, entry, _owner);
 	}
+}
+
+bool ParamSystem::DrawValues(DebugUISystem& _debugUI, void* _owner, std::initializer_list<std::string_view> _hiddenNames)
+{
+	const ParamGroup* group{ FindGroup(_owner) };
+	if (!group) return false;
+
+	bool isChanged{ false };
+	for (const ParamEntry& entry : group->table->entries)
+	{
+		if (std::find(_hiddenNames.begin(), _hiddenNames.end(), entry.name) != _hiddenNames.end()) continue;
+		if (DrawEntry(_debugUI, entry, _owner)) isChanged = true;
+	}
+	return isChanged;
+}
+
+bool ParamSystem::DrawEntry(DebugUISystem& _debugUI, const ParamEntry& _entry, void* _owner)
+{
+	if (_entry.kind == ParamValueKind::Button)
+	{
+		// ここでは覚えるだけ 呼ぶのはWindowを出し終えてから
+		if (_debugUI.Button(_entry.name))
+		{
+			pendingPress = _entry.press;
+			pendingOwner = _owner;
+		}
+		return false;
+	}
+	if (_entry.container == ParamContainerKind::Single) return DrawValue(_debugUI, _entry.name, _entry, _entry.element(_owner, 0));
+
+	bool isChanged{ false };
+	_debugUI.Tree(_entry.name, [&_debugUI, &_entry, &isChanged, _owner]()
+		{
+			if (_entry.resize)
+			{
+				if (_debugUI.Button("追加"))
+				{
+					_entry.resize(_owner, _entry.count(_owner) + 1);
+					isChanged = true;
+				}
+				_debugUI.SameLine();
+				if (_debugUI.Button("末尾を削除") && _entry.count(_owner) > 0)
+				{
+					_entry.resize(_owner, _entry.count(_owner) - 1);
+					isChanged = true;
+				}
+			}
+
+			// 数を変えた後の数で出す
+			const std::size_t count{ _entry.count(_owner) };
+			for (std::size_t i{ 0 }; i < count; i++)
+			{
+				if (DrawValue(_debugUI, "[" + std::to_string(i) + "]", _entry, _entry.element(_owner, i))) isChanged = true;
+			}
+		});
+	return isChanged;
 }
 
 #else
@@ -601,5 +642,15 @@ void ParamSystem::Draw(DebugUISystem&)
 
 void ParamSystem::DrawOwner(DebugUISystem&, const ParamGroup&, void*)
 {}
+
+bool ParamSystem::DrawValues(DebugUISystem&, void*, std::initializer_list<std::string_view>)
+{
+	return false;
+}
+
+bool ParamSystem::DrawEntry(DebugUISystem&, const ParamEntry&, void*)
+{
+	return false;
+}
 
 #endif

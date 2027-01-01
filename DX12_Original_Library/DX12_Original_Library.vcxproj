@@ -232,6 +232,7 @@
     <ClInclude Include="Src\Graphics\DrawDebug\RenderDebugSystem.h" />
     <ClInclude Include="Src\Graphics\GBuffer.h" />
     <ClInclude Include="Src\Graphics\SceneDepth.h" />
+    <ClInclude Include="Src\Graphics\ShaderCompileInternalType.h" />
     <ClInclude Include="Src\Navigation\NavAvoidance.h" />
     <ClInclude Include="Src\Navigation\NavLinkFinder.h" />
     <ClInclude Include="Src\Navigation\NavMoverInternalType.h" />
@@ -306,11 +307,14 @@
     <ClInclude Include="Src\Core\Handle\SoundHandle.h" />
     <ClInclude Include="Src\Core\Handle\TexHandle.h" />
     <ClInclude Include="Src\Core\Handle\UIButtonHandle.h" />
+    <ClInclude Include="Src\Core\Handle\VFXEffectHandle.h" />
+    <ClInclude Include="Src\Core\Handle\VFXEffectPlayHandle.h" />
     <ClInclude Include="Src\Core\Handle\VFXMeshKindHandle.h" />
     <ClInclude Include="Src\Core\Handle\VFXParticleKindHandle.h" />
     <ClInclude Include="Src\Core\Handle\VFXHandle.h" />
     <ClInclude Include="Src\Core\TextEncoding.h" />
     <ClInclude Include="Src\DebugUI\DebugUIInternalConstant.h" />
+    <ClInclude Include="Src\DebugUI\DebugUIInternalType.h" />
     <ClInclude Include="Src\DebugUI\DebugUISystem.h" />
     <ClInclude Include="Src\DebugUI\GameView.h" />
     <ClInclude Include="Src\Debug\CPUFrameTimingSystem.h" />
@@ -329,6 +333,7 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
     </ClInclude>
     <ClInclude Include="Src\External\cgltf.h" />
+    <ClInclude Include="Src\External\mikktspace.h" />
     <ClInclude Include="Src\External\imgui\imconfig.h" />
     <ClInclude Include="Src\External\imgui\imgui.h" />
     <ClInclude Include="Src\External\imgui\imgui_impl_dx12.h" />
@@ -364,6 +369,8 @@
     <ClInclude Include="Src\Facade\TSLib.h" />
     <ClInclude Include="Src\Facade\UI.h" />
     <ClInclude Include="Src\Facade\UIInternal.h" />
+    <ClInclude Include="Src\Facade\VFX.h" />
+    <ClInclude Include="Src\Facade\VFXInternal.h" />
     <ClInclude Include="Src\File\BCryptInternalType.h" />
     <ClInclude Include="Src\File\CSVParser.h" />
     <ClInclude Include="Src\File\FileCrypto.h" />
@@ -385,6 +392,7 @@
     <ClInclude Include="Src\Graphics\GraphicsInternalConstant.h" />
     <ClInclude Include="Src\Graphics\GraphicsDevice.h" />
     <ClInclude Include="Src\Graphics\GraphicsGPUTimingSystem.h" />
+    <ClInclude Include="Src\Graphics\GraphicsGPUWorkInternalType.h" />
     <ClInclude Include="Src\Graphics\GraphicsMetrics.h" />
     <ClInclude Include="Src\Graphics\GraphicsInternalType.h" />
     <ClInclude Include="Src\Graphics\GraphicsResourceManager.h" />
@@ -393,6 +401,7 @@
     <ClInclude Include="Src\Graphics\LightSystem.h" />
     <ClInclude Include="Src\Graphics\ModelDrawPacket.h" />
     <ClInclude Include="Src\Graphics\ModelRenderer.h" />
+    <ClInclude Include="Src\Graphics\ModelRenderParam.h" />
     <ClInclude Include="Src\Graphics\ModelRenderQueue.h" />
     <ClInclude Include="Src\Graphics\ModelRenderSystem.h" />
     <ClInclude Include="Src\Graphics\Primitive3DBatch.h" />
@@ -405,10 +414,39 @@
     <ClInclude Include="Src\Graphics\SpriteBatch.h" />
     <ClInclude Include="Src\Graphics\TerrainSystem.h" />
     <ClInclude Include="Src\Graphics\UploadSystem.h" />
+    <ClInclude Include="Src\Graphics\VFXCostInternalType.h" />
     <ClInclude Include="Src\Graphics\UploadInternalType.h" />
     <ClInclude Include="Src\Graphics\VFXDrawPacket.h" />
     <ClInclude Include="Src\Graphics\VFXMeshSystem.h" />
     <ClInclude Include="Src\Graphics\VFXPlaySystem.h" />
+    <ClInclude Include="Src\VFX\VFXEffect.h" />
+    <ClInclude Include="Src\VFX\VFXEffectDirectory.h" />
+    <ClInclude Include="Src\VFX\VFXEffectInternalConstant.h" />
+    <ClInclude Include="Src\VFX\VFXEffectInternalType.h" />
+    <ClInclude Include="Src\VFX\VFXEffectLayer.h" />
+    <ClInclude Include="Src\VFX\VFXEffectParam.h" />
+    <ClInclude Include="Src\VFX\VFXEffectPlayer.h" />
+    <ClInclude Include="Src\VFX\VFXEffectSystem.h" />
+    <ClInclude Include="Src\VFX\VFXMaterialTable.h" />
+    <ClInclude Include="Src\VFX\Layer\VFXLayer.h" />
+    <ClInclude Include="Src\VFX\Layer\VFXLayerInternalType.h" />
+    <ClInclude Include="Src\VFX\Layer\VFXLayerRegistry.h" />
+    <ClInclude Include="Src\VFX\Layer\VFXParticleLayer.h" />
+    <ClInclude Include="Src\VFX\Layer\VFXParticleLayerParam.h" />
+    <ClInclude Include="Src\VFX\Layer\VFXQuadLayer.h" />
+    <ClInclude Include="Src\VFX\Layer\VFXQuadLayerParam.h" />
+    <ClInclude Include="Src\VFX\Layer\VFXSlotLayer.h" />
+    <ClInclude Include="Src\VFX\Layer\VFXTrailLayer.h" />
+    <ClInclude Include="Src\VFX\Layer\VFXTrailLayerParam.h" />
+    <ClInclude Include="Src\VFX\Editor\VFXEditor.h" />
+    <ClInclude Include="Src\VFX\Editor\VFXEditorInternalConstant.h" />
+    <ClInclude Include="Src\VFX\Editor\VFXEditorInternalType.h" />
+    <ClInclude Include="Src\VFX\Editor\VFXHierarchyWindow.h" />
+    <ClInclude Include="Src\VFX\Editor\VFXInspectorWindow.h" />
+    <ClInclude Include="Src\VFX\Editor\VFXPreviewWindow.h" />
+    <ClInclude Include="Src\Graphics\ShaderReload\ShaderReloadInternalConstant.h" />
+    <ClInclude Include="Src\Graphics\ShaderReload\ShaderReloadInternalType.h" />
+    <ClInclude Include="Src\Graphics\ShaderReload\ShaderReloadSystem.h" />
     <ClInclude Include="Src\Graphics\BloomSystem.h" />
     <ClInclude Include="Src\Graphics\PostEffectParam.h" />
     <ClInclude Include="Src\Graphics\PostEffectSystem.h" />
@@ -449,6 +487,7 @@
     <ClInclude Include="Src\Math\Vector\Vector4Format.h" />
     <ClInclude Include="Src\Param\ParamInternalConstant.h" />
     <ClInclude Include="Src\Param\ParamInternalType.h" />
+    <ClInclude Include="Src\Param\ParamMacro.h" />
     <ClInclude Include="Src\Param\ParamSystem.h" />
     <ClInclude Include="Src\Param\ParamType.h" />
     <ClInclude Include="Src\Physics\PhysicsInternalConstant.h" />
@@ -538,6 +577,7 @@
     <ClCompile Include="Src\Debug\FrameDebugProfiler.cpp" />
     <ClCompile Include="Src\Debug\FrameDebugSystem.cpp" />
     <ClCompile Include="Src\External\CgltfEnable.cpp" />
+    <ClCompile Include="Src\External\mikktspace.c" />
     <ClCompile Include="Src\External\imgui\imgui.cpp" />
     <ClCompile Include="Src\External\imgui\imgui_demo.cpp" />
     <ClCompile Include="Src\External\imgui\imgui_draw.cpp" />
@@ -560,6 +600,7 @@
     <ClCompile Include="Src\Facade\TSTime.cpp" />
     <ClCompile Include="Src\Facade\TSLib.cpp" />
     <ClCompile Include="Src\Facade\UI.cpp" />
+    <ClCompile Include="Src\Facade\VFX.cpp" />
     <ClCompile Include="Src\File\CSVParser.cpp" />
     <ClCompile Include="Src\File\FileCrypto.cpp" />
     <ClCompile Include="Src\File\FileSystem.cpp" />
@@ -595,6 +636,22 @@
     <ClCompile Include="Src\Graphics\UploadSystem.cpp" />
     <ClCompile Include="Src\Graphics\VFXMeshSystem.cpp" />
     <ClCompile Include="Src\Graphics\VFXPlaySystem.cpp" />
+    <ClCompile Include="Src\VFX\VFXEffect.cpp" />
+    <ClCompile Include="Src\VFX\VFXEffectDirectory.cpp" />
+    <ClCompile Include="Src\VFX\VFXEffectLayer.cpp" />
+    <ClCompile Include="Src\VFX\VFXEffectPlayer.cpp" />
+    <ClCompile Include="Src\VFX\VFXEffectSystem.cpp" />
+    <ClCompile Include="Src\VFX\VFXMaterialTable.cpp" />
+    <ClCompile Include="Src\VFX\Layer\VFXLayerRegistry.cpp" />
+    <ClCompile Include="Src\VFX\Layer\VFXParticleLayer.cpp" />
+    <ClCompile Include="Src\VFX\Layer\VFXQuadLayer.cpp" />
+    <ClCompile Include="Src\VFX\Layer\VFXSlotLayer.cpp" />
+    <ClCompile Include="Src\VFX\Layer\VFXTrailLayer.cpp" />
+    <ClCompile Include="Src\VFX\Editor\VFXEditor.cpp" />
+    <ClCompile Include="Src\VFX\Editor\VFXHierarchyWindow.cpp" />
+    <ClCompile Include="Src\VFX\Editor\VFXInspectorWindow.cpp" />
+    <ClCompile Include="Src\VFX\Editor\VFXPreviewWindow.cpp" />
+    <ClCompile Include="Src\Graphics\ShaderReload\ShaderReloadSystem.cpp" />
     <ClCompile Include="Src\Graphics\BloomSystem.cpp" />
     <ClCompile Include="Src\Graphics\PostEffectSystem.cpp" />
     <ClCompile Include="Src\Input\ActionInput.cpp" />
@@ -733,6 +790,14 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </None>
+    <None Include="Src\Shaders\NormalMapping.hlsli">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Profile|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Profile|x64'">true</ExcludedFromBuild>
     </None>
     <None Include="Src\Shaders\PBRLighting.hlsli">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>

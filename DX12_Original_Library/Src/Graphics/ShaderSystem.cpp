@@ -535,6 +535,7 @@ std::vector<RootSignatureDesc> ShaderSystem::MakeRootSignatureDescs() const
 	{
 		model.parameters.push_back(MakeSRVTable(MATERIAL_TEXTURE_REGISTER_BASE + i, D3D12_SHADER_VISIBILITY_ALL, USER_DEFINE_REGISTER_SPACE_NUM));
 	}
+	model.parameters.push_back(MakeSRVTable(3, D3D12_SHADER_VISIBILITY_PIXEL)); // RootParam[17] 法線マップ(t3) 既存の番号をずらさないように末尾へ足す
 	descs.push_back(std::move(model)); // model変数は使わないのでmoveして空にする(コピーの必要性なし)
 	// Shape用
 	RootSignatureDesc shape{};

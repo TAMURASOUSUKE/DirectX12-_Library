@@ -1,5 +1,6 @@
 #pragma pack_matrix(row_major) // 全ての行列を行優先としてあつかう
 #include "GBuffer.hlsli"
+#include "NormalMapping.hlsli"
 #include "ModelContract.hlsli"
 
 // モデルの色とmetallicとroughnessと法線を読んでRTへ描く
@@ -20,5 +21,9 @@ GBufferOutput main(PS_INPUT _input)
 	// glTFではG = Rougness, B = Metallicが格納されている
 	const float materialRoughness = roughness * metallicRoughnessSample.g;
 	const float materialMetallic = metallic * metallicRoughnessSample.b;
-	return PackGBuffer(baseColor.rgb, materialMetallic, _input.worldNormal, materialRoughness, SHADING_MODEL_DEFAULT);
+	
+	// ライトの計算に使うワールドの法線
+	const float3 normalMapColor = normalTex.Sample(smp, _input.uv).rgb;
+	const float3 surfaceNormal = CalculateNormalMapNormal(_input.worldNormal, _input.worldTangent, normalMapColor, normalStrength);
+	return PackGBuffer(baseColor.rgb, materialMetallic, surfaceNormal, materialRoughness, SHADING_MODEL_DEFAULT);
 }

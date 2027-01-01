@@ -135,12 +135,21 @@ public:
 	void Unload(ComputePipelineHandle _handle);
 	void Unload(GPUBufferHandle _handle);
 
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	// 同じPSOを使っている全部のMaterialとComputePipelineのPSOを入れ替える 古い方はGPUが使い終わってから解放する 使っている物が無ければfalse
+	bool ReplacePipelineState(const ComPtr<ID3D12PipelineState>& _old, const ComPtr<ID3D12PipelineState>& _new);
+	// 台帳にあるコンパイル済みのShaderを入れ替える もう破棄されていれば何もしない
+	void ReplaceShaderBlob(const ComPtr<ID3DBlob>& _old, const ComPtr<ID3DBlob>& _new);
+#endif
+
 	// Texture若しくはBufferを分解して空だったらnullSRV,Lookupに失敗したらTextureならErrorTextureを返すbufferなら空
 	D3D12_GPU_DESCRIPTOR_HANDLE ResolveMaterialResourceSRV(MaterialResourceSlot _resourceSlot);
 	// デフォルト用の白テクスチャを取得する
 	TexHandle GetDefaultTexture() const { return defaultTexture; }
 	// エラー用のピンクテクスチャを取得する
 	TexHandle GetErrorTexture() const { return errorTexture; }
+	// 法線マップが無い時に使う平らな法線のテクスチャを取得する
+	TexHandle GetFlatNormalTexture() const { return flatNormalTexture; }
 private:
 	// コンストラクタ
 	GraphicsResourceManager() = default;
@@ -164,6 +173,7 @@ private:
 
 	TexHandle defaultTexture; // デフォルトの白テクスチャ
 	TexHandle errorTexture; // エラー用のピンクテクスチャ
+	TexHandle flatNormalTexture; // 法線マップが無い時に使う平らな法線のテクスチャ
 	DescriptorHandle nullTexSRV{}; // ユーザー定義TextureのSRVが未入力だった場合に使われるSRV
 	DescriptorHandle nullBufferSRV{}; // ユーザー定義BufferのSRVが未入力だった場合に使われるSRV
 

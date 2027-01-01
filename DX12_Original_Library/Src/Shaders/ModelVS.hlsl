@@ -10,6 +10,7 @@ struct VS_OUTPUT
 	float3 worldNormal : NORMAL0;
 	float3 worldPosition : POSITION0;
 	float4 shadowPosition : TEXCOORD1;
+	float4 worldTangent : TANGENT;
 };
 
 VS_OUTPUT main(VS_INPUT _input)
@@ -44,6 +45,17 @@ VS_OUTPUT main(VS_INPUT _input)
 	output.shadowPosition = mul(worldPosition, lightViewProjection);
 	// モデルの回転と非均一スケールを法線へ反映
 	output.worldNormal = normalize(mul(float4(skinnedNormal, 0.0f), worldInverseTranspose).xyz);
+	// 接線をワールド空間へ移す
+	// 接線も位置ではなく方向のためw = 0
+	const float4 localTangent = float4(_input.tangent.xyz, 0.0f);
+	// 接線も同じ4本のボーンに追従させる
+	const float3 skinnedTangent =
+		mul(localTangent, boneMatrices[_input.bone.x]).xyz * _input.weight.x +
+		mul(localTangent, boneMatrices[_input.bone.y]).xyz * _input.weight.y +
+		mul(localTangent, boneMatrices[_input.bone.z]).xyz * _input.weight.z +
+		mul(localTangent, boneMatrices[_input.bone.w]).xyz * _input.weight.w;
+	// 接線は面に沿う方向のため、位置と同じworldで移す wは従法線の向きの符号なのでそのまま渡す
+	output.worldTangent = float4(mul(float4(skinnedTangent, 0.0f), world).xyz, _input.tangent.w);
 	output.uv = _input.uv;
 	return output;
 }

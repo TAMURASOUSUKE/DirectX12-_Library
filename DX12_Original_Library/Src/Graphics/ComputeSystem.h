@@ -5,6 +5,7 @@
 #include "GraphicsInternalType.h"
 #include "RingConstantBuffer.h"
 
+class GraphicsGPUTimingSystem;
 
 // Compute実行要求の登録とCommandListへの記録を担当する
 class ComputeSystem
@@ -34,6 +35,11 @@ public:
 	// 未実行の要求があるかどうか
 	bool HasPendingDispatch() const { return !commands.empty(); }
 
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	// Dispatch1回ごとのGPU時間を測る仕組みを受け取る
+	void SetGPUTimingSystem(GraphicsGPUTimingSystem& _gpuTimingSystem) { gpuTimingSystem = &_gpuTimingSystem; }
+#endif
+
 private:
 	ID3D12Device* device{ nullptr }; // デバイス(非所有)
 	std::vector<ComputeDispatchCommand> commands{}; // 実行要求の配列
@@ -42,6 +48,10 @@ private:
 
 	DescriptorHandle nullSRV{}; // 未設定の入力スロットへ設定するnullSRV
 	DescriptorHandle nullUAV{}; // 未設定の入力スロットへ設定するnullUAV
+
+#if defined(_DEBUG) || defined(TSLIB_ENABLE_PROFILING)
+	GraphicsGPUTimingSystem* gpuTimingSystem{ nullptr }; // 非所有 Dispatch1回ごとのGPU時間を測る
+#endif
 
 	bool isInitialize{ false }; // 初期化されたか
 	bool isFlush{ false }; // Flushを実行したか

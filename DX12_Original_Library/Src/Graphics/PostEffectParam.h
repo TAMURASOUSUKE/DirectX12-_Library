@@ -1,6 +1,6 @@
 #pragma once
 #include "GraphicsType.h"
-#include "../Facade/Param.h"
+#include "../Param/ParamMacro.h"
 
 // 露出とBloomと色調補正の調整する値 1行足すとParamのWindowの欄と保存が付く
 // 最初の値はGraphicsType.hのDescに書いた物を使い、2か所に同じ数を書かない

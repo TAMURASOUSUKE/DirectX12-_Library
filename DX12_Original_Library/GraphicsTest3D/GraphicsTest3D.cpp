@@ -4,6 +4,7 @@
 #include "VfxMeshTest.h"
 #include "VfxParticleTest.h"
 #include "VfxStressTest.h"
+#include "VfxEditorTest.h"
 #include "ToneMappingTest.h"
 #include "SocketTest.h"
 #include "CrossFadeTest.h"
@@ -72,6 +73,14 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	Transform gamePlayerTransform{};
 	gamePlayerTransform.SetPosition({2.0f, 1.0f, 0.0f});
 	Gfx::PlayAnim(gamePlayerInstance, 0, true);
+
+	// 法線マップと接線の両方が入ったモデル
+	ModelHandle normalMapModel{ Gfx::LoadModel("Res/Gargoyle.glb") };
+	AnimInstanceHandle normalMapInstance{ Gfx::CreateAnimInstance(normalMapModel) };
+	Transform normalMapTransform{};
+	normalMapTransform.SetPosition({ -5.0f, 0.0f, 4.0f }); // 最初のカメラの左奥に全身が入る位置
+	constexpr int NORMAL_MAP_IDLE_ANIM{ 18 }; // 陰影を見比べやすい待機の動き
+	Gfx::PlayAnim(normalMapInstance, NORMAL_MAP_IDLE_ANIM, true);
 	SocketTest socketTest{};
 	if (!socketTest.Setup(gamePlayerInstance)) DEBUG_LOG_ERROR("SocketTestの初期化に失敗しました\n");
 	CrossFadeTest crossFadeTest{};
@@ -197,6 +206,9 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 
 	VfxStressTest vfxStressTest{};
 	if (!vfxStressTest.Setup()) DEBUG_LOG_ERROR("VfxStressTestの初期化に失敗しました\n");
+
+	VfxEditorTest vfxEditorTest{};
+	if (!vfxEditorTest.Setup(vfxParticleTest)) DEBUG_LOG_ERROR("VfxEditorTestの初期化に失敗しました\n");
 
 	ToneMappingTest toneMappingTest{};
 	if (!toneMappingTest.Setup()) DEBUG_LOG_ERROR("ToneMappingTestの初期化に失敗しました\n");
@@ -345,6 +357,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 		toneMappingTest.Update();
 
 		Gfx::UpdateAnim(gamePlayerInstance, Time::DeltaTime());
+		Gfx::UpdateAnim(normalMapInstance, Time::DeltaTime());
 
 		rootMotionTest.Update(gamePlayerInstance, gamePlayerTransform, Time::DeltaTime());
 		socketTest.Update(gamePlayerInstance, gamePlayerTransform, Time::DeltaTime());
@@ -354,6 +367,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 		
 		Gfx::DrawAnimatedModel(alienModelAnim, objectPosition); // 3Dモデルアニメーション
 		Gfx::DrawAnimatedModel(gamePlayerInstance, gamePlayerTransform);
+		Gfx::DrawAnimatedModel(normalMapInstance, normalMapTransform);
 
 		if (!useThreeTone) Gfx::DrawAnimatedModel(toonModelAnim, toonTransform); // 静的モデル(非toon)
 		else Gfx::DrawAnimatedModel(toonModelAnim, toonTransform, threeToneMaterial); // 静的モデル(toon)
@@ -414,6 +428,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 	}
 
 	toneMappingTest.Shutdown();
+	vfxEditorTest.Shutdown();
 	vfxStressTest.Shutdown();
 	vfxMeshTest.Shutdown();
 	vfxParticleTest.Shutdown();
