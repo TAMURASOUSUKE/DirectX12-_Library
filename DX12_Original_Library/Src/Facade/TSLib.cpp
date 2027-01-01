@@ -9,6 +9,7 @@
 #include "GfxInternal.h"
 #include "Param.h"
 #include "../Graphics/PostEffectParam.h"
+#include "../Graphics/ModelRenderParam.h"
 #include "ComputeInternal.h"
 #include "Gfx.h" // デバッグシステムとつなぐために必要
 #include "InputInternal.h"
@@ -309,6 +310,7 @@ bool TSLib::Initialize(const wchar_t* _title, int _virtualWidth, int _virtualHei
 	if (!result) return result;
 
 	Param::Register(&GfxInternal::GetPostEffectParam(), "PostEffect"); // 露出とBloomと色調補正をParamのWindowへ出し、保存した値を入れる
+	Param::Register(&GfxInternal::GetModelRenderParam(), "ModelRender"); // 法線マップの強さをParamのWindowへ出し 保存した値を入れる
 	result = VFXInternal::Initialize(GfxInternal::GetVFXPlaySystem(), ParamInternal::GetSystem()); // 演出の層が使う再生枠と値の調整を渡す
 	DEBUG_ASSERT(result && "演出の機能の初期化に失敗しました\n");
 	if (!result) return result;
@@ -435,6 +437,7 @@ void TSLib::EndFrame()
 void TSLib::Finish()
 {
 	VFXInternal::Finish(); // 演出の終了 再生枠と値の登録を返す
+	Param::Unregister(&GfxInternal::GetModelRenderParam()); // 値の調整の登録を外す
 	Param::Unregister(&GfxInternal::GetPostEffectParam()); // 値の調整の登録を外す
 	NavigationInternal::Finish(); // 経路探索の終了
 	AIInternal::Finish(); // AIの終了

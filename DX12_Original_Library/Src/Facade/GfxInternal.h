@@ -10,6 +10,7 @@ struct GraphicsFrameMetrics;
 struct GraphicsGPUTimingFrame;
 struct PostEffectParam;
 class GraphicsGPUTimingSystem;
+struct ModelRenderParam;
 class RenderDebugSystem;
 class ShaderReloadSystem;
 class VFXPlaySystem;
@@ -70,4 +71,6 @@ namespace GfxInternal
 #endif
 	// Paramへ登録するために後処理の値の実体を返す
 	PostEffectParam& GetPostEffectParam();
+	// Paramへ登録するためにモデル描画の値の実体を返す
+	ModelRenderParam& GetModelRenderParam();
 }

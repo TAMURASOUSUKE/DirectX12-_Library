@@ -43,6 +43,9 @@ public:
 	// カメラ距離に応じたモデルを一つ選び描画依頼として登録する
 	bool RegisterLOD(std::span<const ModelLODLevel> _levels, ModelLODState& _state, const Transform& _transform, float _hysteresisDistance);
 
+	// Paramへ登録するために値の実体を返す
+	ModelRenderParam& GetParam() { return renderer.GetParam(); }
+
 private:
 	// 渡されたデータから静的かスキニングかを判断してサブメッシュへ展開する
 	bool AppendDrawPackets(const ModelData& _model, const AnimInstanceData* _animation, const Transform& _transform, MaterialHandle _drawMaterialOverride);

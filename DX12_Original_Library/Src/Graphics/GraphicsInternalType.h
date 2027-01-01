@@ -310,10 +310,13 @@ struct ModelVertex
 {
 	float position[3]; // 位置
 	float normal[3]; // 法線
+	std::int8_t tangent[4]; // 接線(xyz)と従法線の向きの符号(w) -1~1を-127~127へ詰めた値 接線が無い頂点は全部0
 	float uv[2]; // uv
 	float weight[4]; // ボーンの重み
 	uint32_t bones[4]; // ボーン
 };
+// PipelineFactory.cppのMODEL_LAYOUTと同じ大きさか確かめる
+static_assert(sizeof(ModelVertex) == 68, "ModelVertexの大きさが入力レイアウトとずれています");
 
 // 3D基礎図形の単位メッシュを構成する頂点
 struct Primitive3DVertex
@@ -360,7 +363,7 @@ struct MaterialCB
 	Vector4 baseColorFactor{ 1.0f, 1.0f, 1.0f, 1.0f }; // 拡散色(デフォルトは白)
 	float metallic{ 1.0f }; //　金属度
 	float roughness{ 1.0f }; // 粗さ
-	float pad0{ 0.0f };
+	float normalStrength{ 0.0f }; // 法線マップの強さ 0は法線マップを使わない
 	float pad1{ 0.0f };
 	Vector3 emissiveFactor{ 0.0f, 0.0f, 0.0f }; // 自己発光色 Vector3はalignas(16)で16byteになるので後ろの4byteがシェーダーのpad2に当たる
 	std::uint32_t alphaMode{ 0 }; // αモード設定
@@ -373,6 +376,7 @@ struct MaterialCB
 static_assert(sizeof(MaterialCB) % 16 == 0, "MaterialCBは16byte境界に合わせる必要があります");
 // シェーダーのModelContract.hlsliのMaterialCBと同じ位置に並んでいるか 大きさだけでは並びのずれを止められないので欄ごとに確かめる
 static_assert(offsetof(MaterialCB, metallic) == 16, "MaterialCBのmetallicの位置がシェーダーとずれています");
+static_assert(offsetof(MaterialCB, normalStrength) == 24, "MaterialCBのnormalStrengthの位置がシェーダーとずれています");
 static_assert(offsetof(MaterialCB, emissiveFactor) == 32, "MaterialCBのemissiveFactorの位置がシェーダーとずれています");
 static_assert(offsetof(MaterialCB, alphaMode) == 48, "MaterialCBのalphaModeの位置がシェーダーとずれています");
 static_assert(offsetof(MaterialCB, alphaCutoff) == 52, "MaterialCBのalphaCutoffの位置がシェーダーとずれています");
@@ -418,6 +422,7 @@ struct Material
 	Vector4 baseColorFactor{ 1.0f, 1.0f, 1.0f, 1.0f }; // 拡散色(デフォルトは白)
 	float metallic{ 1.0f }; //　金属度
 	float roughness{ 1.0f }; // 粗さ
+	float normalScale{ 1.0f }; // glTFのmaterialに書かれた法線マップの強さ 接線が無いサブメッシュは0
 	Vector3 emissiveFactor{ 0.0f, 0.0f, 0.0f }; // 自己発光色
 	bool doubleSided{ false }; // 両面描画を行うか
 	MaterialAlphaMode alphaMode{ MaterialAlphaMode::Opaque }; // Alphaモード

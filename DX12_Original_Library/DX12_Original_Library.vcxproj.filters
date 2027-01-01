@@ -489,6 +489,9 @@
     <ClInclude Include="Src\Graphics\LightSystem.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Graphics\ModelRenderParam.h">
+      <Filter>Src\Graphics</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Graphics\ModelRenderer.h">
       <Filter>Src\Graphics</Filter>
     </ClInclude>
@@ -1558,6 +1561,9 @@
       <Filter>Src\Shaders</Filter>
     </None>
     <None Include="Src\Shaders\ShadowSampling.hlsli">
+      <Filter>Src\Shaders</Filter>
+    </None>
+    <None Include="Src\Shaders\NormalMapping.hlsli">
       <Filter>Src\Shaders</Filter>
     </None>
   </ItemGroup>

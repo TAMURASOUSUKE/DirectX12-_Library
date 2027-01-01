@@ -97,6 +97,16 @@ namespace
 			D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
 			0
 		},
+		// 接線
+		{
+			"TANGENT", // HLSL側のセマンティクス
+			0, // セマンティクス番号
+			DXGI_FORMAT_R8G8B8A8_SNORM, // 8bit * 4 シェーダーには-1~1のfloat4で届く
+			0, // 入力スロット
+			D3D12_APPEND_ALIGNED_ELEMENT, // 頂点構造体のオフセット
+			D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
+			0
+		},
 		// UV
 		{
 			"TEXCOORD", // HLSL側のセマンティクス

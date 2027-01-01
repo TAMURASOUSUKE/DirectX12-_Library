@@ -1,6 +1,7 @@
 // テクスチャを表示するための基本的なシェーダー
 #include "Lighting.hlsli"
 #include "PBRLighting.hlsli"
+#include "NormalMapping.hlsli"
 #include "ModelContract.hlsli"
 #pragma pack_matrix(row_major) // 全ての行列を行優先としてあつかう
 
@@ -23,7 +24,10 @@ float4 main(PS_INPUT _input) : SV_Target
 	const float materialRoughness = roughness * metallicRoughnessSample.g;
 	const float materialMetallic = metallic * metallicRoughnessSample.b;
 	
-	const PBRGeometry geometry = MakePBRGeometry(_input.worldNormal, _input.worldPosition, cameraPosition.xyz, directionalDirectionAndIntensity.xyz);
+	// ライトの計算に使うワールドの法線
+	const float3 normalMapColor = normalTex.Sample(smp, _input.uv).rgb;
+	const float3 surfaceNormal = CalculateNormalMapNormal(_input.worldNormal, _input.worldTangent, normalMapColor, normalStrength);
+	const PBRGeometry geometry = MakePBRGeometry(surfaceNormal, _input.worldPosition, cameraPosition.xyz, directionalDirectionAndIntensity.xyz);
 	const float3 directLight = CalculateCookTorranceDirectLight(geometry, baseColor.rgb, materialMetallic, materialRoughness, directionalColor.rgb, directionalDirectionAndIntensity.w);
 
 	// どのくらい影がかかっているか

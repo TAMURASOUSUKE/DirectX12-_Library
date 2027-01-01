@@ -207,6 +207,7 @@ bool ModelRenderer::DrawSubMesh(const ModelDrawPacket& _packet, GraphicsPass _pa
 
 	constexpr UINT MODEL_MATERIAL_ROOT_PARAM_BASE{ 9 }; // モデル用ルートパラメータ先頭番号
 	constexpr UINT MODEL_MATERIAL_TEXTURE_ROOT_PARAM_BASE{ 13 }; // モデル用ユーザーテクスチャ先頭番号
+	constexpr UINT MODEL_NORMAL_TEXTURE_ROOT_PARAM{ 17 }; // 法線マップの番号(ユーザーテクスチャの後ろ)
 	// ユーザーが設定したカスタムMaterialが有効な場合それをGPUに送るループを行う
 	if (activeMaterial)
 	{
@@ -247,11 +248,19 @@ bool ModelRenderer::DrawSubMesh(const ModelDrawPacket& _packet, GraphicsPass _pa
 	// World行列と法線用の逆転置行列
 	cmd->SetGraphicsRootConstantBufferView(5, _packet.preparedData.objectAddress); // (b4) 
 
+	// 法線マップはt3 無ければ平らな法線を渡し 強さも0にして使わないことをシェーダーへ伝える
+	const TexHandle normalHandle{ subMesh.material.textures[MaterialTex::Normal] };
+	TextureData* normalTexture{ nullptr };
+	if (normalHandle.IsValid()) normalTexture = GraphicsResourceManager::Instance().Lookup(normalHandle);
+	const float normalStrength{ normalTexture ? subMesh.material.normalScale * param.normalStrength : 0.0f }; // materialごとの強さ * 全体の強さ
+	if (!normalTexture) normalTexture = GraphicsResourceManager::Instance().Lookup(GraphicsResourceManager::Instance().GetFlatNormalTexture());
+
 	// materialはサブメッシュごとに転送
 	MaterialCB materialCB{};
 	materialCB.baseColorFactor = subMesh.material.baseColorFactor;
 	materialCB.metallic = subMesh.material.metallic;
 	materialCB.roughness = subMesh.material.roughness;
+	materialCB.normalStrength = normalStrength;
 	materialCB.alphaMode = static_cast<std::uint32_t>(subMesh.material.alphaMode); // 32bit値へ変換を掛ける
 	materialCB.alphaCutoff = subMesh.material.alphaCutoff;
 
@@ -292,6 +301,7 @@ bool ModelRenderer::DrawSubMesh(const ModelDrawPacket& _packet, GraphicsPass _pa
 		metallicRoughnessTexture = GraphicsResourceManager::Instance().Lookup(GraphicsResourceManager::Instance().GetDefaultTexture());
 	}
 	cmd->SetGraphicsRootDescriptorTable(6, metallicRoughnessTexture->srvHandle.gpu); // (t1)
+	cmd->SetGraphicsRootDescriptorTable(MODEL_NORMAL_TEXTURE_ROOT_PARAM, normalTexture->srvHandle.gpu); // (t3)
 
 	cmd->IASetVertexBuffers(0, 1, &subMesh.vertexBuffer.vertexView); // InputAssemblerへ登録
 	cmd->IASetIndexBuffer(&subMesh.indexBuffer.indexView); // 頂点Indexを登録(読み込み時点で右手系から左手系にしている)

@@ -1083,6 +1083,11 @@ void GfxInternal::SetVFXBackground(const Vector4& _color)
 }
 #endif
 
+ModelRenderParam& GfxInternal::GetModelRenderParam()
+{
+	return modelRenderSystem.GetParam();
+}
+
 RenderDebugSystem& GfxInternal::GetRenderDebugSystem()
 {
 	return renderDebugSystem;

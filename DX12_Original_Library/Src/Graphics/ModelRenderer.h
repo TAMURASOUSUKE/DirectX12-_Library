@@ -4,6 +4,7 @@
 #include "ModelDrawPacket.h"
 #include "RingConstantBuffer.h"
 #include "GraphicsMetrics.h"
+#include "ModelRenderParam.h"
 
 // 不完全な型でよいかつ、外部に参照を漏らさないために前方宣言
 class Transform;
@@ -38,6 +39,9 @@ public:
 	// パケット内のサブメッシュをShadowMapへ描画する
 	bool DrawShadowSubMesh(const ModelDrawPacket& _packet);
 
+	// Paramへ登録するために値の実体を返す
+	ModelRenderParam& GetParam() { return param; }
+
 private:
 	// フレームデータを1度だけ転送するヘルパー
 	D3D12_GPU_VIRTUAL_ADDRESS GetSceneFrameGPUAddress();
@@ -47,6 +51,8 @@ private:
 	ShaderSystem* shaderSystem{ nullptr };
 	CameraSystem* cameraSystem{ nullptr };
 	LightSystem* lightSystem{ nullptr };
+
+	ModelRenderParam param{}; // 法線マップの強さの今の値 ParamのWindowもここを書き換える
 
 	// ModelRendererが所有するGPU転送領域
 	RingConstantBuffer sceneFrameRingCBV{};

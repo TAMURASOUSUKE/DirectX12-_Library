@@ -148,6 +148,8 @@ public:
 	TexHandle GetDefaultTexture() const { return defaultTexture; }
 	// エラー用のピンクテクスチャを取得する
 	TexHandle GetErrorTexture() const { return errorTexture; }
+	// 法線マップが無い時に使う平らな法線のテクスチャを取得する
+	TexHandle GetFlatNormalTexture() const { return flatNormalTexture; }
 private:
 	// コンストラクタ
 	GraphicsResourceManager() = default;
@@ -171,6 +173,7 @@ private:
 
 	TexHandle defaultTexture; // デフォルトの白テクスチャ
 	TexHandle errorTexture; // エラー用のピンクテクスチャ
+	TexHandle flatNormalTexture; // 法線マップが無い時に使う平らな法線のテクスチャ
 	DescriptorHandle nullTexSRV{}; // ユーザー定義TextureのSRVが未入力だった場合に使われるSRV
 	DescriptorHandle nullBufferSRV{}; // ユーザー定義BufferのSRVが未入力だった場合に使われるSRV
 
