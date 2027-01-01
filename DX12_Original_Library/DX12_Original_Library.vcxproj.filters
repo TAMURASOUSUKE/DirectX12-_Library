@@ -366,6 +366,9 @@
     <ClInclude Include="Src\External\cgltf.h">
       <Filter>Src\Facade\Exturnal</Filter>
     </ClInclude>
+    <ClInclude Include="Src\External\mikktspace.h">
+      <Filter>Src\Facade\Exturnal</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Core\Handle\ModelHandle.h">
       <Filter>Src\Core\Handle</Filter>
     </ClInclude>
@@ -1104,6 +1107,9 @@
       <Filter>Src\Graphics</Filter>
     </ClCompile>
     <ClCompile Include="Src\External\CgltfEnable.cpp">
+      <Filter>Src\Facade\Exturnal</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\External\mikktspace.c">
       <Filter>Src\Facade\Exturnal</Filter>
     </ClCompile>
     <ClCompile Include="Src\Graphics\ShapeBatch.cpp">

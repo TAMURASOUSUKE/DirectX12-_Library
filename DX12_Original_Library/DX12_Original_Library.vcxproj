@@ -333,6 +333,7 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
     </ClInclude>
     <ClInclude Include="Src\External\cgltf.h" />
+    <ClInclude Include="Src\External\mikktspace.h" />
     <ClInclude Include="Src\External\imgui\imconfig.h" />
     <ClInclude Include="Src\External\imgui\imgui.h" />
     <ClInclude Include="Src\External\imgui\imgui_impl_dx12.h" />
@@ -576,6 +577,7 @@
     <ClCompile Include="Src\Debug\FrameDebugProfiler.cpp" />
     <ClCompile Include="Src\Debug\FrameDebugSystem.cpp" />
     <ClCompile Include="Src\External\CgltfEnable.cpp" />
+    <ClCompile Include="Src\External\mikktspace.c" />
     <ClCompile Include="Src\External\imgui\imgui.cpp" />
     <ClCompile Include="Src\External\imgui\imgui_demo.cpp" />
     <ClCompile Include="Src\External\imgui\imgui_draw.cpp" />
